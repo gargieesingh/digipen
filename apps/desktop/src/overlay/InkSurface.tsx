@@ -11,6 +11,12 @@ interface InkSurfaceProps {
   drawing: boolean;
 }
 
+function cursorFor(drawing: boolean, toolState: ToolState): string {
+  if (!drawing) return "default";
+  // The eraser draws its own circle.
+  return toolState.tool === "eraser" ? "none" : "crosshair";
+}
+
 /** The drawing surface for one monitor: committed ink below, live ink on top. */
 export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
   const committedRef = useRef<HTMLCanvasElement>(null);
@@ -46,11 +52,12 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
       <canvas
         ref={liveRef}
         className="absolute inset-0 h-full w-full"
-        style={{ touchAction: "none", cursor: drawing ? "crosshair" : "default" }}
+        style={{ touchAction: "none", cursor: cursorFor(drawing, toolState) }}
         onPointerDown={(e) => controller.pointerDown(e.nativeEvent, e.currentTarget)}
         onPointerMove={(e) => controller.pointerMove(e.nativeEvent)}
         onPointerUp={() => controller.pointerUp()}
         onPointerCancel={() => controller.pointerUp()}
+        onPointerLeave={() => controller.pointerLeave()}
         onContextMenu={(e) => e.preventDefault()}
       />
     </>
