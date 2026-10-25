@@ -12,7 +12,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{
-    input,
+    history, input,
     mode::{Effect, Intent, ModeController},
     windows_mgr,
 };
@@ -116,7 +116,11 @@ fn apply(app: &AppHandle, effect: Effect) {
             }
         }
         Effect::HideToolbar => windows_mgr::hide_toolbar(app),
-        Effect::DestroyWindows => windows_mgr::destroy_all(app),
+        Effect::DestroyWindows => {
+            windows_mgr::destroy_all(app);
+            // The ink is gone, so nothing is left to undo.
+            history::clear(app);
+        }
         Effect::CreateWindows => {
             if let Err(err) = windows_mgr::create_all(app) {
                 eprintln!("DigiPen: failed to create windows: {err}");
