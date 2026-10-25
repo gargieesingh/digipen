@@ -49,6 +49,26 @@ export function drawLiveStroke(ctx: CanvasRenderingContext2D, stroke: LiveStroke
   fillStroke(ctx, new Path2D(outlineToSvgPath(outline)), stroke.tool, stroke.color);
 }
 
+/** Draws the eraser outline: dark and light rings so it shows on any background. */
+export function drawEraserCircle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+): void {
+  ctx.save();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.beginPath();
+  ctx.arc(x, y, radius + 1, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(38,38,38,0.85)";
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Draws every element in z-order, skipping `hidden` ids. */
 export function drawScene(
   ctx: CanvasRenderingContext2D,

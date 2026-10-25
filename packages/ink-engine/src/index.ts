@@ -7,3 +7,4 @@ export { Scene } from "./scene";
 export * from "./changes";
 export * from "./editor";
 export * from "./render";
+export * from "./erase";

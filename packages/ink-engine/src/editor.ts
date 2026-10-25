@@ -1,9 +1,10 @@
 import { ChangeTracker, applyChange, revertChange, type Change } from "./changes";
+import { cutStroke, eraserTouches } from "./erase";
 import { bboxOfPoints } from "./geometry";
 import { newId } from "./ids";
 import { Scene } from "./scene";
-import { DEFAULT_TOOL_STATE, type ToolState } from "./toolState";
-import type { Point, StrokeElement } from "./types";
+import { DEFAULT_TOOL_STATE, type EraserMode, type ToolState } from "./toolState";
+import type { Point, StrokeElement, Vec2 } from "./types";
 
 export interface PointerSample {
   x: number;
@@ -16,6 +17,8 @@ export interface PointerSample {
 export interface PointerInfo {
   pointerType: "pen" | "mouse" | "touch";
   shift: boolean;
+  /** The pen's eraser end or eraser (barrel) button is in use: erase partially. */
+  eraserButton?: boolean;
 }
 
 /** The stroke being drawn right now, for the live layer. */
@@ -27,9 +30,18 @@ export interface LiveStroke {
   smoothing: StrokeElement["smoothing"];
 }
 
+/** The eraser circle, for the live layer. */
+export interface LiveEraser {
+  x: number;
+  y: number;
+  radius: number;
+}
+
 export interface EditorEvents {
   /** A finished, undoable edit was applied to the scene. */
   onCommit?(change: Change): void;
+  /** The scene changed during a gesture (e.g. while erasing); redraw it. */
+  onSceneChange?(): void;
 }
 
 /** Pressure used when there is no real pen pressure (mouse, or pressure turned off). */
@@ -42,7 +54,15 @@ const REMEMBERED_CHANGES = 64;
 /** Points closer than this to the previous one (CSS px) add nothing and are dropped. */
 const MIN_POINT_DISTANCE = 0.5;
 
-type Gesture = { kind: "stroke"; stroke: LiveStroke & { points: Point[] }; info: PointerInfo };
+type Gesture =
+  | { kind: "stroke"; stroke: LiveStroke & { points: Point[] }; info: PointerInfo }
+  | {
+      kind: "erase";
+      mode: EraserMode;
+      radius: number;
+      last: Vec2;
+      tracker: ChangeTracker;
+    };
 
 /**
  * The drawing engine for one monitor: owns the scene and turns pointer input into elements
@@ -73,9 +93,25 @@ export class Editor {
     return this.gesture?.kind === "stroke" ? this.gesture.stroke : null;
   }
 
+  /** The eraser circle while erasing. */
+  get liveEraser(): LiveEraser | null {
+    const g = this.gesture;
+    return g?.kind === "erase" ? { x: g.last.x, y: g.last.y, radius: g.radius } : null;
+  }
+
   pointerDown(sample: PointerSample, info: PointerInfo): void {
     this.cancel();
-    if (this.state.tool === "pen") {
+    if (info.eraserButton || this.state.tool === "eraser") {
+      const point = { x: sample.x, y: sample.y };
+      this.gesture = {
+        kind: "erase",
+        mode: info.eraserButton ? "partial" : this.state.eraserMode,
+        radius: this.state.widths.eraser / 2,
+        last: point,
+        tracker: new ChangeTracker(this.scene),
+      };
+      this.eraseAlong(point, point);
+    } else if (this.state.tool === "pen") {
       this.gesture = {
         kind: "stroke",
         info,
@@ -93,7 +129,9 @@ export class Editor {
   pointerMove(samples: readonly PointerSample[]): void {
     const gesture = this.gesture;
     if (!gesture) return;
-    if (gesture.kind === "stroke") {
+    if (gesture.kind === "erase") {
+      for (const sample of samples) this.eraseAlong(gesture.last, { x: sample.x, y: sample.y });
+    } else if (gesture.kind === "stroke") {
       for (const sample of samples) {
         const point = this.toPoint(sample, gesture.info);
         const last = gesture.stroke.points[gesture.stroke.points.length - 1]!;
@@ -108,6 +146,7 @@ export class Editor {
     const gesture = this.gesture;
     this.gesture = null;
     if (gesture?.kind === "stroke") this.finishStroke(gesture.stroke);
+    if (gesture?.kind === "erase") this.record(gesture.tracker);
   }
 
   /** Reverts one of this editor's changes. Returns false if it is unknown. */
@@ -128,9 +167,45 @@ export class Editor {
     return true;
   }
 
-  /** Abandons the current gesture without changing the scene. */
+  /** Abandons the current gesture. An erase in progress is kept and recorded. */
   cancel(): void {
+    const gesture = this.gesture;
     this.gesture = null;
+    if (gesture?.kind === "erase") this.record(gesture.tracker);
+  }
+
+  /** Erases everything under the eraser moving from `a` to `b`. */
+  private eraseAlong(a: Vec2, b: Vec2): void {
+    const gesture = this.gesture;
+    if (gesture?.kind !== "erase") return;
+    gesture.last = b;
+    let changed = false;
+    for (const id of this.scene.ids()) {
+      const element = this.scene.get(id);
+      if (!element) continue;
+      if (gesture.mode === "partial" && element.kind === "stroke") {
+        const pieces = cutStroke(element, a, b, gesture.radius);
+        if (!pieces) continue;
+        gesture.tracker.touch(id);
+        const index = this.scene.remove(id);
+        pieces.forEach((points, i) => {
+          const piece: StrokeElement = {
+            ...element,
+            id: newId(),
+            points,
+            bbox: bboxOfPoints(points, element.style.width / 2 + 1),
+          };
+          this.scene.add(piece, index + i);
+          gesture.tracker.created(piece.id);
+        });
+        changed = true;
+      } else if (eraserTouches(element, a, b, gesture.radius)) {
+        gesture.tracker.touch(id);
+        this.scene.remove(id);
+        changed = true;
+      }
+    }
+    if (changed) this.events.onSceneChange?.();
   }
 
   private toPoint(sample: PointerSample, info: PointerInfo): Point {
@@ -170,6 +245,11 @@ export class Editor {
   protected commit(edit: (tracker: ChangeTracker) => void): Change | null {
     const tracker = new ChangeTracker(this.scene);
     edit(tracker);
+    return this.record(tracker);
+  }
+
+  /** Turns tracked edits into a change and reports it. */
+  private record(tracker: ChangeTracker): Change | null {
     const change = tracker.finish(newId());
     if (change) {
       this.remember(change);
