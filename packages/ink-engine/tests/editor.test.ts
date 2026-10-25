@@ -74,3 +74,38 @@ describe("Editor pen tool", () => {
     expect(editor.scene.size).toBe(0);
   });
 });
+
+describe("Editor undo/redo", () => {
+  it("reverts and re-applies its own changes by id", () => {
+    const changes: Change[] = [];
+    const editor = new Editor({ onCommit: (c) => changes.push(c) });
+    drawLine(editor, pen);
+    drawLine(editor, pen);
+    expect(editor.scene.size).toBe(2);
+
+    expect(editor.undo(changes[1]!.id)).toBe(true);
+    expect(editor.scene.size).toBe(1);
+    expect(editor.undo(changes[0]!.id)).toBe(true);
+    expect(editor.scene.size).toBe(0);
+    expect(editor.redo(changes[0]!.id)).toBe(true);
+    expect(editor.redo(changes[1]!.id)).toBe(true);
+    expect([...editor.scene].map((e) => e.id)).toEqual(changes.map((c) => c.after[0]!.element.id));
+  });
+
+  it("ignores unknown change ids", () => {
+    const editor = new Editor();
+    expect(editor.undo("nope")).toBe(false);
+    expect(editor.redo("nope")).toBe(false);
+  });
+
+  it("cancels a gesture in progress before undoing", () => {
+    const changes: Change[] = [];
+    const editor = new Editor({ onCommit: (c) => changes.push(c) });
+    drawLine(editor, pen);
+    editor.pointerDown(sample(0, 0), pen);
+    editor.undo(changes[0]!.id);
+    expect(editor.isActive).toBe(false);
+    editor.pointerUp();
+    expect(editor.scene.size).toBe(0);
+  });
+});

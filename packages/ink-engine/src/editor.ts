@@ -1,4 +1,4 @@
-import { ChangeTracker, type Change } from "./changes";
+import { ChangeTracker, applyChange, revertChange, type Change } from "./changes";
 import { bboxOfPoints } from "./geometry";
 import { newId } from "./ids";
 import { Scene } from "./scene";
@@ -34,6 +34,11 @@ export interface EditorEvents {
 
 /** Pressure used when there is no real pen pressure (mouse, or pressure turned off). */
 export const DEFAULT_PRESSURE = 0.5;
+/**
+ * Changes kept for undo/redo. The global history only reaches back 6 steps, but those can
+ * be spread over several monitors, so each editor keeps more than that.
+ */
+const REMEMBERED_CHANGES = 64;
 /** Points closer than this to the previous one (CSS px) add nothing and are dropped. */
 const MIN_POINT_DISTANCE = 0.5;
 
@@ -47,6 +52,7 @@ export class Editor {
   readonly scene = new Scene();
   private state: ToolState = DEFAULT_TOOL_STATE;
   private gesture: Gesture | null = null;
+  private readonly changes = new Map<string, Change>();
 
   constructor(private readonly events: EditorEvents = {}) {}
 
@@ -104,6 +110,24 @@ export class Editor {
     if (gesture?.kind === "stroke") this.finishStroke(gesture.stroke);
   }
 
+  /** Reverts one of this editor's changes. Returns false if it is unknown. */
+  undo(changeId: string): boolean {
+    const change = this.changes.get(changeId);
+    if (!change) return false;
+    this.cancel();
+    revertChange(this.scene, change);
+    return true;
+  }
+
+  /** Re-applies one of this editor's changes. Returns false if it is unknown. */
+  redo(changeId: string): boolean {
+    const change = this.changes.get(changeId);
+    if (!change) return false;
+    this.cancel();
+    applyChange(this.scene, change);
+    return true;
+  }
+
   /** Abandons the current gesture without changing the scene. */
   cancel(): void {
     this.gesture = null;
@@ -134,12 +158,23 @@ export class Editor {
     });
   }
 
+  private remember(change: Change): void {
+    this.changes.set(change.id, change);
+    if (this.changes.size > REMEMBERED_CHANGES) {
+      const oldest = this.changes.keys().next().value;
+      if (oldest !== undefined) this.changes.delete(oldest);
+    }
+  }
+
   /** Runs an edit, records it as a change and reports it. */
   protected commit(edit: (tracker: ChangeTracker) => void): Change | null {
     const tracker = new ChangeTracker(this.scene);
     edit(tracker);
     const change = tracker.finish(newId());
-    if (change) this.events.onCommit?.(change);
+    if (change) {
+      this.remember(change);
+      this.events.onCommit?.(change);
+    }
     return change;
   }
 }
