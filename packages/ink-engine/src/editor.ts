@@ -111,15 +111,16 @@ export class Editor {
         tracker: new ChangeTracker(this.scene),
       };
       this.eraseAlong(point, point);
-    } else if (this.state.tool === "pen") {
+    } else if (this.state.tool === "pen" || this.state.tool === "highlighter") {
+      const tool = this.state.tool;
       this.gesture = {
         kind: "stroke",
         info,
         stroke: {
-          tool: "pen",
+          tool,
           points: [this.toPoint(sample, info)],
           color: this.state.color,
-          width: this.state.widths.pen,
+          width: this.state.widths[tool],
           smoothing: this.state.smoothing,
         },
       };

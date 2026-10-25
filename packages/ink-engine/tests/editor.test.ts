@@ -109,3 +109,26 @@ describe("Editor undo/redo", () => {
     expect(editor.scene.size).toBe(0);
   });
 });
+
+describe("Editor highlighter", () => {
+  it("draws highlighter strokes with the highlighter width", () => {
+    const editor = new Editor();
+    editor.setToolState(withDefaults({ tool: "highlighter", color: "#FACC15" }));
+    drawLine(editor, pen);
+    const [element] = [...editor.scene];
+    expect(element?.kind === "stroke" && element.tool).toBe("highlighter");
+    expect(element?.style).toEqual({
+      color: "#FACC15",
+      width: DEFAULT_TOOL_STATE.widths.highlighter,
+    });
+  });
+
+  it("laser and select do not draw strokes", () => {
+    for (const tool of ["laser", "select"] as const) {
+      const editor = new Editor();
+      editor.setToolState(withDefaults({ tool }));
+      drawLine(editor, pen);
+      expect(editor.scene.size).toBe(0);
+    }
+  });
+});
