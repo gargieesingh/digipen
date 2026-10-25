@@ -1,5 +1,6 @@
 import {
   Editor,
+  type Change,
   clearCanvas,
   drawLiveStroke,
   drawScene,
@@ -38,6 +39,8 @@ function fitCanvas(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
 export interface InkControllerEvents {
   /** A stroke started (true) or ended (false); mode changes wait for it to end. */
   onStrokeActive?(active: boolean): void;
+  /** A new undoable change was made on this overlay. */
+  onCommit?(change: Change): void;
 }
 
 export class InkController {
@@ -50,7 +53,12 @@ export class InkController {
   private strokeActive = false;
 
   constructor(private readonly events: InkControllerEvents = {}) {
-    this.editor = new Editor({ onCommit: () => this.redrawCommitted() });
+    this.editor = new Editor({
+      onCommit: (change) => {
+        this.redrawCommitted();
+        this.events.onCommit?.(change);
+      },
+    });
   }
 
   attach(committed: HTMLCanvasElement, live: HTMLCanvasElement): () => void {
@@ -116,6 +124,15 @@ export class InkController {
       this.strokeActive = active;
       this.events.onStrokeActive?.(active);
     }
+  }
+
+  /** Undoes or redoes one of this overlay's changes (sent by the global history). */
+  applyHistory(changeId: string, direction: "undo" | "redo"): void {
+    const done = direction === "undo" ? this.editor.undo(changeId) : this.editor.redo(changeId);
+    if (!done) return;
+    this.syncStrokeActive();
+    this.redrawCommitted();
+    this.scheduleLive();
   }
 
   redrawCommitted(): void {
