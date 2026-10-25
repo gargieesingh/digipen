@@ -3,11 +3,13 @@ import type { ReactNode } from "react";
 export function ToolButton({
   label,
   active = false,
+  disabled = false,
   onClick,
   children,
 }: {
   label: string;
   active?: boolean;
+  disabled?: boolean;
   onClick?: () => void;
   children: ReactNode;
 }) {
@@ -17,8 +19,9 @@ export function ToolButton({
       title={label}
       aria-label={label}
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:text-neutral-300 disabled:hover:bg-transparent ${
         active ? "bg-blue-50 text-blue-600" : "hover:bg-neutral-100"
       }`}
     >
@@ -74,4 +77,34 @@ export function Popover({ children }: { children: ReactNode }) {
 
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <div className="mb-2 text-xs font-medium text-neutral-500">{children}</div>;
+}
+
+/** A labelled action in the menu panel. */
+export function MenuItem({
+  label,
+  icon,
+  active = false,
+  disabled = false,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors disabled:text-neutral-300 disabled:hover:bg-transparent ${
+        active ? "bg-blue-50 text-blue-600" : "hover:bg-neutral-100"
+      }`}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
 }

@@ -1,5 +1,7 @@
 import type { ToolState } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { HISTORY_APPLY_EVENT, pushHistory, type HistoryApply } from "../shared/history";
 import { useEffect, useRef, useState } from "react";
 import { InkController } from "./InkController";
 
@@ -18,12 +20,21 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
     () =>
       new InkController({
         onStrokeActive: (active) => void invoke("set_stroke_active", { active }),
+        onCommit: (change) => pushHistory(change.id),
       }),
   );
 
   useEffect(() => {
     if (!committedRef.current || !liveRef.current) return;
     return controller.attach(committedRef.current, liveRef.current);
+  }, [controller]);
+
+  useEffect(() => {
+    // Only this overlay receives history events for its own changes.
+    const unlisten = listen<HistoryApply>(HISTORY_APPLY_EVENT, (e) =>
+      controller.applyHistory(e.payload.changeId, e.payload.direction),
+    );
+    return () => void unlisten.then((stop) => stop());
   }, [controller]);
 
   useEffect(() => controller.setToolState(toolState), [controller, toolState]);

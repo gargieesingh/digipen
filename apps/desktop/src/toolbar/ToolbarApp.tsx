@@ -1,13 +1,14 @@
-import { widthToolFor, type ToolName } from "@digipen/ink-engine";
+import type { ToolName } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
 import { ChevronDown, Eraser, Menu, PenLine, Shapes, Sparkles, Undo2, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { undo, useHistoryState } from "../shared/history";
 import { useMode } from "../shared/mode";
 import { useToolState } from "../shared/toolState";
 import { ColorsPanel } from "./ColorsPanel";
 import { QUICK_COLORS, isQuickColor, sameColor } from "./colors";
 import { ColorSwatch, Divider, Popover, ToolButton } from "./controls";
-import { WidthControl } from "./WidthControl";
+import { MenuPanel } from "./MenuPanel";
 
 type Panel = "colors" | "menu";
 
@@ -40,6 +41,7 @@ function useFitWindowHeight(content: React.RefObject<HTMLDivElement | null>) {
 export function ToolbarApp() {
   const mode = useMode();
   const [state, update] = useToolState();
+  const history = useHistoryState();
   const [panel, setPanel] = useState<Panel | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   useFitWindowHeight(contentRef);
@@ -56,7 +58,6 @@ export function ToolbarApp() {
     update({ tool });
     setPanel(null);
   };
-  const widthTool = widthToolFor(state.tool);
 
   return (
     <div
@@ -129,7 +130,7 @@ export function ToolbarApp() {
 
           <Divider />
 
-          <ToolButton label="Undo">
+          <ToolButton label="Undo" disabled={!history.canUndo} onClick={undo}>
             <Undo2 size={18} strokeWidth={1.75} />
           </ToolButton>
           <ToolButton label="Menu" active={panel === "menu"} onClick={() => toggle("menu")}>
@@ -157,15 +158,7 @@ export function ToolbarApp() {
 
         {panel === "menu" && (
           <Popover>
-            {widthTool ? (
-              <WidthControl
-                tool={widthTool}
-                width={state.widths[widthTool]}
-                onChange={(width) => update({ widths: { [widthTool]: width } })}
-              />
-            ) : (
-              <div className="text-neutral-500">This tool has no width.</div>
-            )}
+            <MenuPanel state={state} history={history} update={update} />
           </Popover>
         )}
       </div>
