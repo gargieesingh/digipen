@@ -6,11 +6,12 @@ import { undo, useHistoryState } from "../shared/history";
 import { useMode } from "../shared/mode";
 import { useToolState } from "../shared/toolState";
 import { ColorsPanel } from "./ColorsPanel";
+import { EraserPanel } from "./EraserPanel";
 import { QUICK_COLORS, isQuickColor, sameColor } from "./colors";
 import { ColorSwatch, Divider, Popover, ToolButton } from "./controls";
 import { MenuPanel } from "./MenuPanel";
 
-type Panel = "colors" | "menu";
+type Panel = "colors" | "eraser" | "menu";
 
 /** Closes the overlays and toolbar; DigiPen keeps running in the tray. */
 function closeDigiPen() {
@@ -123,7 +124,15 @@ export function ToolbarApp() {
           <ToolButton
             label="Eraser"
             active={state.tool === "eraser"}
-            onClick={() => selectTool("eraser")}
+            onClick={() => {
+              // First click picks the eraser and shows its options; next clicks toggle them.
+              if (state.tool === "eraser") {
+                toggle("eraser");
+              } else {
+                update({ tool: "eraser" });
+                setPanel("eraser");
+              }
+            }}
           >
             <Eraser size={18} strokeWidth={1.75} />
           </ToolButton>
@@ -151,6 +160,18 @@ export function ToolbarApp() {
               onPick={(color, close) => {
                 update({ color });
                 if (close) setPanel(null);
+              }}
+            />
+          </Popover>
+        )}
+
+        {panel === "eraser" && (
+          <Popover>
+            <EraserPanel
+              mode={state.eraserMode}
+              onPick={(eraserMode) => {
+                update({ eraserMode });
+                setPanel(null);
               }}
             />
           </Popover>

@@ -2,6 +2,7 @@ import {
   Editor,
   type Change,
   clearCanvas,
+  drawEraserCircle,
   drawLiveStroke,
   drawScene,
   type PointerInfo,
@@ -13,10 +14,26 @@ function toSample(e: PointerEvent): PointerSample {
   return { x: e.clientX, y: e.clientY, pressure: e.pressure, time: e.timeStamp };
 }
 
+/** Pointer-event button bits for a pen's barrel button and eraser end. */
+const PEN_BARREL_BUTTONS = 2;
+const PEN_ERASER_BUTTONS = 32;
+const PEN_BARREL_BUTTON = 2;
+const PEN_ERASER_BUTTON = 5;
+
+/** True when the pen's eraser end or barrel button is in use. */
+function penEraserActive(e: PointerEvent): boolean {
+  return (
+    e.pointerType === "pen" &&
+    ((e.buttons & (PEN_BARREL_BUTTONS | PEN_ERASER_BUTTONS)) !== 0 ||
+      e.button === PEN_BARREL_BUTTON ||
+      e.button === PEN_ERASER_BUTTON)
+  );
+}
+
 function toInfo(e: PointerEvent): PointerInfo {
   const pointerType =
     e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
-  return { pointerType, shift: e.shiftKey };
+  return { pointerType, shift: e.shiftKey, eraserButton: penEraserActive(e) };
 }
 
 /** Sizes a canvas to the window in device pixels and sets it up to draw in CSS pixels. */
@@ -51,6 +68,9 @@ export class InkController {
   private drawing = false;
 
   private strokeActive = false;
+  private committedFrame: number | null = null;
+  /** Where the eraser circle is shown while hovering (not pressing). */
+  private hover: { x: number; y: number; eraser: boolean } | null = null;
 
   constructor(private readonly events: InkControllerEvents = {}) {
     this.editor = new Editor({
@@ -58,6 +78,7 @@ export class InkController {
         this.redrawCommitted();
         this.events.onCommit?.(change);
       },
+      onSceneChange: () => this.scheduleCommitted(),
     });
   }
 
@@ -73,7 +94,9 @@ export class InkController {
     return () => {
       window.removeEventListener("resize", onResize);
       if (this.frame !== null) cancelAnimationFrame(this.frame);
+      if (this.committedFrame !== null) cancelAnimationFrame(this.committedFrame);
       this.frame = null;
+      this.committedFrame = null;
       this.committed = null;
       this.live = null;
     };
@@ -81,6 +104,7 @@ export class InkController {
 
   setToolState(state: ToolState): void {
     this.editor.setToolState(state);
+    this.scheduleLive();
   }
 
   /** Enables or disables input. Leaving draw mode mid-stroke keeps what was drawn so far. */
@@ -95,8 +119,9 @@ export class InkController {
 
   pointerDown(e: PointerEvent, target: Element): void {
     if (!this.drawing) return;
-    // Mouse: only the primary button draws.
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Mouse: only the primary button draws. Pen: the barrel/eraser buttons erase.
+    if (e.pointerType !== "pen" && e.button !== 0) return;
+    this.hover = null;
     target.setPointerCapture(e.pointerId);
     this.editor.pointerDown(toSample(e), toInfo(e));
     this.syncStrokeActive();
@@ -104,7 +129,10 @@ export class InkController {
   }
 
   pointerMove(e: PointerEvent): void {
-    if (!this.editor.isActive) return;
+    if (!this.editor.isActive) {
+      this.updateHover(e);
+      return;
+    }
     const coalesced = e.getCoalescedEvents?.() ?? [];
     this.editor.pointerMove((coalesced.length > 0 ? coalesced : [e]).map(toSample));
     this.scheduleLive();
@@ -114,6 +142,21 @@ export class InkController {
     if (!this.editor.isActive) return;
     this.editor.pointerUp();
     this.syncStrokeActive();
+    this.scheduleLive();
+  }
+
+  pointerLeave(): void {
+    if (this.hover) {
+      this.hover = null;
+      this.scheduleLive();
+    }
+  }
+
+  /** Shows the eraser circle under a hovering pointer when erasing is what a press would do. */
+  private updateHover(e: PointerEvent): void {
+    const eraser = this.drawing && (this.editor.toolState.tool === "eraser" || penEraserActive(e));
+    if (!eraser && !this.hover) return;
+    this.hover = eraser ? { x: e.clientX, y: e.clientY, eraser } : null;
     this.scheduleLive();
   }
 
@@ -142,6 +185,15 @@ export class InkController {
     drawScene(ctx, this.editor.scene);
   }
 
+  private scheduleCommitted(): void {
+    if (this.committedFrame === null) {
+      this.committedFrame = requestAnimationFrame(() => {
+        this.committedFrame = null;
+        this.redrawCommitted();
+      });
+    }
+  }
+
   private scheduleLive(): void {
     if (this.frame === null) this.frame = requestAnimationFrame(() => this.renderLive());
   }
@@ -153,5 +205,11 @@ export class InkController {
     clearCanvas(ctx);
     const stroke = this.editor.liveStroke;
     if (stroke) drawLiveStroke(ctx, stroke);
+    const eraser = this.editor.liveEraser;
+    if (eraser) {
+      drawEraserCircle(ctx, eraser.x, eraser.y, eraser.radius);
+    } else if (this.hover?.eraser) {
+      drawEraserCircle(ctx, this.hover.x, this.hover.y, this.editor.toolState.widths.eraser / 2);
+    }
   }
 }
