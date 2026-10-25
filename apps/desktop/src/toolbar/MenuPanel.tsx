@@ -1,5 +1,5 @@
 import { widthToolFor, type ToolState } from "@digipen/ink-engine";
-import { Redo2 } from "lucide-react";
+import { Highlighter, Redo2 } from "lucide-react";
 import type { HistoryState } from "../shared/history";
 import { redo } from "../shared/history";
 import type { ToolStatePatch } from "../shared/toolState";
@@ -22,6 +22,12 @@ export function MenuPanel({
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-3 gap-1">
+        <MenuItem
+          label="Highlighter"
+          icon={<Highlighter {...ICON} />}
+          active={state.tool === "highlighter"}
+          onClick={() => update({ tool: "highlighter" })}
+        />
         <MenuItem
           label="Redo"
           icon={<Redo2 {...ICON} />}
