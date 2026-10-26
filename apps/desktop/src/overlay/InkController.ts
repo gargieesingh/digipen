@@ -35,6 +35,11 @@ function fitCanvas(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
  * committed layer (all finished ink) and the live layer (only what is being drawn now).
  * Kept outside React so drawing never waits for a re-render.
  */
+export interface InkControllerEvents {
+  /** A stroke started (true) or ended (false); mode changes wait for it to end. */
+  onStrokeActive?(active: boolean): void;
+}
+
 export class InkController {
   readonly editor: Editor;
   private committed: HTMLCanvasElement | null = null;
@@ -42,7 +47,9 @@ export class InkController {
   private frame: number | null = null;
   private drawing = false;
 
-  constructor() {
+  private strokeActive = false;
+
+  constructor(private readonly events: InkControllerEvents = {}) {
     this.editor = new Editor({ onCommit: () => this.redrawCommitted() });
   }
 
@@ -75,6 +82,7 @@ export class InkController {
       this.editor.pointerUp();
       this.scheduleLive();
     }
+    this.syncStrokeActive();
   }
 
   pointerDown(e: PointerEvent, target: Element): void {
@@ -83,6 +91,7 @@ export class InkController {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     target.setPointerCapture(e.pointerId);
     this.editor.pointerDown(toSample(e), toInfo(e));
+    this.syncStrokeActive();
     this.scheduleLive();
   }
 
@@ -96,7 +105,17 @@ export class InkController {
   pointerUp(): void {
     if (!this.editor.isActive) return;
     this.editor.pointerUp();
+    this.syncStrokeActive();
     this.scheduleLive();
+  }
+
+  /** Reports stroke start/end once per change. */
+  private syncStrokeActive(): void {
+    const active = this.editor.isActive;
+    if (active !== this.strokeActive) {
+      this.strokeActive = active;
+      this.events.onStrokeActive?.(active);
+    }
   }
 
   redrawCommitted(): void {

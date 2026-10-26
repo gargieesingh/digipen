@@ -34,6 +34,20 @@ pub fn close_digipen(app: AppHandle) {
     send(&app, Intent::CloseClicked);
 }
 
+/// Called by an overlay when a stroke (or drag) starts and ends, so mode changes wait for
+/// the stroke to finish instead of cutting it short.
+#[tauri::command]
+pub fn set_stroke_active(app: AppHandle, active: bool) {
+    send(
+        &app,
+        if active {
+            Intent::StrokeStarted
+        } else {
+            Intent::StrokeEnded
+        },
+    );
+}
+
 /// Starts input monitoring and a thread that turns intents into mode changes.
 pub fn start(app: &AppHandle) -> std::io::Result<()> {
     let (intents, received) = mpsc::channel::<Intent>();
