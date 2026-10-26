@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_TOOL_STATE, Editor, withDefaults, type Change, type PointerInfo } from "../src";
+
+const pen: PointerInfo = { pointerType: "pen", shift: false };
+const mouse: PointerInfo = { pointerType: "mouse", shift: false };
+const sample = (x: number, y: number, pressure = 0.8) => ({ x, y, pressure, time: x });
+
+function drawLine(editor: Editor, info: PointerInfo, pressure = 0.8) {
+  editor.pointerDown(sample(0, 0, pressure), info);
+  editor.pointerMove([sample(10, 0, pressure), sample(20, 0, pressure)]);
+  editor.pointerUp();
+}
+
+describe("Editor pen tool", () => {
+  it("adds a stroke with the current color and pen width", () => {
+    const commits: Change[] = [];
+    const editor = new Editor({ onCommit: (c) => commits.push(c) });
+    editor.setToolState(withDefaults({ color: "#123456", widths: { pen: 6 } as never }));
+    drawLine(editor, pen);
+
+    const [element] = [...editor.scene];
+    expect(element?.kind).toBe("stroke");
+    expect(element?.style).toEqual({ color: "#123456", width: 6 });
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.after[0]!.element).toBe(element);
+    expect(editor.isActive).toBe(false);
+  });
+
+  it("uses real pressure only for pens with pressure enabled", () => {
+    const editor = new Editor();
+    drawLine(editor, pen, 0.9);
+    drawLine(editor, mouse, 0.9);
+    editor.setToolState({ ...DEFAULT_TOOL_STATE, pressureEnabled: false });
+    drawLine(editor, pen, 0.9);
+
+    const [penStroke, mouseStroke, flatStroke] = [...editor.scene];
+    const pressures = (e: typeof penStroke) =>
+      e?.kind === "stroke" ? e.points.map((p) => p.p) : [];
+    expect(pressures(penStroke)).toEqual([0.9, 0.9, 0.9]);
+    expect(pressures(mouseStroke)).toEqual([0.5, 0.5, 0.5]);
+    expect(pressures(flatStroke)).toEqual([0.5, 0.5, 0.5]);
+  });
+
+  it("shows the stroke live while drawing", () => {
+    const editor = new Editor();
+    editor.pointerDown(sample(0, 0), pen);
+    editor.pointerMove([sample(5, 5)]);
+    expect(editor.liveStroke?.points).toHaveLength(2);
+    editor.pointerUp();
+    expect(editor.liveStroke).toBeNull();
+  });
+
+  it("drops points that do not move", () => {
+    const editor = new Editor();
+    editor.pointerDown(sample(0, 0), pen);
+    editor.pointerMove([sample(0.1, 0), sample(0.2, 0), sample(3, 0)]);
+    expect(editor.liveStroke?.points).toHaveLength(2);
+  });
+
+  it("turns a tap into a dot", () => {
+    const editor = new Editor();
+    editor.pointerDown(sample(4, 4), pen);
+    editor.pointerUp();
+    const [element] = [...editor.scene];
+    expect(element?.kind === "stroke" && element.points.length).toBe(2);
+  });
+
+  it("cancel leaves the scene untouched", () => {
+    const editor = new Editor();
+    editor.pointerDown(sample(0, 0), pen);
+    editor.pointerMove([sample(10, 10)]);
+    editor.cancel();
+    editor.pointerUp();
+    expect(editor.scene.size).toBe(0);
+  });
+});
