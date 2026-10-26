@@ -8,6 +8,8 @@
 pub enum Reason {
     /// Ctrl+Shift+D. Ends with Esc.
     Hotkey,
+    /// The pen came near the screen. Ends when the mouse or touchpad is used, or with Esc.
+    Pen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +40,14 @@ pub enum Intent {
     HotkeyDraw,
     /// Esc was pressed.
     Escape,
+    /// The pen is near the screen (hovering or touching).
+    PenSeen,
+    /// The mouse or touchpad was used.
+    MouseSeen,
+    /// A stroke (or other drag) started on an overlay.
+    StrokeStarted,
+    /// The stroke ended (pen or mouse button released).
+    StrokeEnded,
     /// The toolbar's close (✕) button was clicked.
     CloseClicked,
     /// "Show toolbar" was chosen in the tray menu.
@@ -66,12 +76,18 @@ pub enum Effect {
 #[derive(Debug)]
 pub struct ModeController {
     mode: Mode,
+    /// A stroke is in progress: mode changes wait until it ends so it is never cut short.
+    stroke_active: bool,
+    /// Leaving draw mode was requested during a stroke.
+    exit_pending: bool,
 }
 
 impl Default for ModeController {
     fn default() -> Self {
         Self {
             mode: Mode::PassThrough,
+            stroke_active: false,
+            exit_pending: false,
         }
     }
 }
@@ -85,45 +101,87 @@ impl ModeController {
     /// Applies an intent and returns the effects needed to reach the new mode.
     /// Returns no effects when the intent does not change the mode.
     pub fn handle(&mut self, intent: Intent) -> Vec<Effect> {
-        let (next, effects) = match (self.mode, intent) {
-            (Mode::PassThrough, Intent::HotkeyDraw) => {
-                let next = Mode::Draw(Reason::Hotkey);
-                (
-                    next,
-                    vec![
-                        Effect::SetClickThrough(false),
-                        Effect::ShowToolbar,
-                        Effect::EmitModeChanged(next),
-                    ],
-                )
+        match (self.mode, intent) {
+            (Mode::Closed, Intent::ShowFromTray) => {
+                // New windows start in pass-through, so no mode-changed event is needed.
+                self.mode = Mode::PassThrough;
+                vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)]
             }
-            (Mode::Draw(_), Intent::Escape) => (
-                Mode::PassThrough,
-                vec![
-                    Effect::SetClickThrough(true),
-                    Effect::HideToolbar,
-                    Effect::EmitModeChanged(Mode::PassThrough),
-                ],
-            ),
-            (Mode::PassThrough | Mode::Draw(_), Intent::CloseClicked) => (
-                Mode::Closed,
-                vec![Effect::SetHotkeysEnabled(false), Effect::DestroyWindows],
-            ),
-            // New windows start in pass-through, so no mode-changed event is needed.
-            (Mode::Closed, Intent::ShowFromTray) => (
-                Mode::PassThrough,
-                vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)],
-            ),
-            (mode, _) => (mode, Vec::new()),
-        };
+            (Mode::Closed, _) => Vec::new(),
+            (_, Intent::CloseClicked) => {
+                self.mode = Mode::Closed;
+                self.stroke_active = false;
+                self.exit_pending = false;
+                vec![Effect::SetHotkeysEnabled(false), Effect::DestroyWindows]
+            }
+
+            (Mode::PassThrough, Intent::HotkeyDraw) => self.enter_draw(Reason::Hotkey),
+            (Mode::PassThrough, Intent::PenSeen) => self.enter_draw(Reason::Pen),
+
+            (Mode::Draw(_), Intent::Escape) => self.request_exit(),
+            (Mode::Draw(Reason::Pen), Intent::MouseSeen) => self.request_exit(),
+
+            (Mode::Draw(_), Intent::StrokeStarted) => {
+                self.stroke_active = true;
+                Vec::new()
+            }
+            (_, Intent::StrokeEnded) => {
+                self.stroke_active = false;
+                if std::mem::take(&mut self.exit_pending) && matches!(self.mode, Mode::Draw(_)) {
+                    self.exit_draw()
+                } else {
+                    Vec::new()
+                }
+            }
+
+            _ => Vec::new(),
+        }
+    }
+
+    fn enter_draw(&mut self, reason: Reason) -> Vec<Effect> {
+        let next = Mode::Draw(reason);
         self.mode = next;
-        effects
+        self.exit_pending = false;
+        vec![
+            Effect::SetClickThrough(false),
+            Effect::ShowToolbar,
+            Effect::EmitModeChanged(next),
+        ]
+    }
+
+    fn request_exit(&mut self) -> Vec<Effect> {
+        if self.stroke_active {
+            self.exit_pending = true;
+            Vec::new()
+        } else {
+            self.exit_draw()
+        }
+    }
+
+    fn exit_draw(&mut self) -> Vec<Effect> {
+        self.mode = Mode::PassThrough;
+        vec![
+            Effect::SetClickThrough(true),
+            Effect::HideToolbar,
+            Effect::EmitModeChanged(Mode::PassThrough),
+        ]
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ENTER_HOTKEY: [Effect; 3] = [
+        Effect::SetClickThrough(false),
+        Effect::ShowToolbar,
+        Effect::EmitModeChanged(Mode::Draw(Reason::Hotkey)),
+    ];
+    const EXIT: [Effect; 3] = [
+        Effect::SetClickThrough(true),
+        Effect::HideToolbar,
+        Effect::EmitModeChanged(Mode::PassThrough),
+    ];
 
     #[test]
     fn starts_in_pass_through() {
@@ -133,45 +191,71 @@ mod tests {
     #[test]
     fn hotkey_enters_draw_mode_captures_input_and_shows_toolbar() {
         let mut ctl = ModeController::default();
-        let effects = ctl.handle(Intent::HotkeyDraw);
+        assert_eq!(ctl.handle(Intent::HotkeyDraw), ENTER_HOTKEY);
         assert_eq!(ctl.mode(), Mode::Draw(Reason::Hotkey));
-        assert_eq!(
-            effects,
-            vec![
-                Effect::SetClickThrough(false),
-                Effect::ShowToolbar,
-                Effect::EmitModeChanged(Mode::Draw(Reason::Hotkey)),
-            ]
-        );
     }
 
     #[test]
     fn escape_returns_to_pass_through_and_hides_toolbar() {
         let mut ctl = ModeController::default();
         ctl.handle(Intent::HotkeyDraw);
-        let effects = ctl.handle(Intent::Escape);
+        assert_eq!(ctl.handle(Intent::Escape), EXIT);
         assert_eq!(ctl.mode(), Mode::PassThrough);
-        assert_eq!(
-            effects,
-            vec![
-                Effect::SetClickThrough(true),
-                Effect::HideToolbar,
-                Effect::EmitModeChanged(Mode::PassThrough),
-            ]
-        );
     }
 
     #[test]
     fn repeated_intents_do_nothing() {
         let mut ctl = ModeController::default();
         assert!(ctl.handle(Intent::Escape).is_empty());
+        assert!(ctl.handle(Intent::MouseSeen).is_empty());
         ctl.handle(Intent::HotkeyDraw);
         assert!(ctl.handle(Intent::HotkeyDraw).is_empty());
+        assert!(ctl.handle(Intent::PenSeen).is_empty());
+    }
+
+    #[test]
+    fn pen_enters_draw_mode_and_mouse_leaves_it() {
+        let mut ctl = ModeController::default();
+        let effects = ctl.handle(Intent::PenSeen);
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Pen));
+        assert_eq!(effects[2], Effect::EmitModeChanged(Mode::Draw(Reason::Pen)));
+        assert_eq!(ctl.handle(Intent::MouseSeen), EXIT);
+        assert_eq!(ctl.mode(), Mode::PassThrough);
+    }
+
+    #[test]
+    fn mouse_does_not_end_hotkey_draw_mode() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::HotkeyDraw);
+        assert!(ctl.handle(Intent::MouseSeen).is_empty());
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Hotkey));
+    }
+
+    #[test]
+    fn leaving_draw_mode_waits_for_the_stroke_to_end() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::HotkeyDraw);
+        ctl.handle(Intent::StrokeStarted);
+        assert!(ctl.handle(Intent::Escape).is_empty());
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Hotkey));
+        assert_eq!(ctl.handle(Intent::StrokeEnded), EXIT);
+        assert_eq!(ctl.mode(), Mode::PassThrough);
+    }
+
+    #[test]
+    fn stroke_end_without_pending_exit_keeps_drawing() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::PenSeen);
+        ctl.handle(Intent::StrokeStarted);
+        assert!(ctl.handle(Intent::StrokeEnded).is_empty());
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Pen));
+        // The next exit applies immediately.
+        assert_eq!(ctl.handle(Intent::MouseSeen), EXIT);
     }
 
     #[test]
     fn close_destroys_windows_and_disables_shortcuts() {
-        for start in [Intent::Escape, Intent::HotkeyDraw] {
+        for start in [Intent::Escape, Intent::HotkeyDraw, Intent::PenSeen] {
             let mut ctl = ModeController::default();
             ctl.handle(start);
             let effects = ctl.handle(Intent::CloseClicked);
@@ -184,13 +268,21 @@ mod tests {
     }
 
     #[test]
-    fn closed_ignores_shortcuts_until_shown_from_tray() {
+    fn closed_ignores_everything_until_shown_from_tray() {
         let mut ctl = ModeController::default();
         ctl.handle(Intent::CloseClicked);
-        assert!(ctl.handle(Intent::HotkeyDraw).is_empty());
-        assert!(ctl.handle(Intent::Escape).is_empty());
-        assert_eq!(ctl.mode(), Mode::Closed);
-
+        for intent in [
+            Intent::HotkeyDraw,
+            Intent::Escape,
+            Intent::PenSeen,
+            Intent::MouseSeen,
+            Intent::StrokeStarted,
+            Intent::StrokeEnded,
+            Intent::CloseClicked,
+        ] {
+            assert!(ctl.handle(intent).is_empty(), "{intent:?}");
+            assert_eq!(ctl.mode(), Mode::Closed);
+        }
         let effects = ctl.handle(Intent::ShowFromTray);
         assert_eq!(ctl.mode(), Mode::PassThrough);
         assert_eq!(
@@ -211,5 +303,6 @@ mod tests {
     fn mode_names_match_the_frontend() {
         assert_eq!(Mode::PassThrough.as_str(), "pass-through");
         assert_eq!(Mode::Draw(Reason::Hotkey).as_str(), "draw");
+        assert_eq!(Mode::Draw(Reason::Pen).as_str(), "draw");
     }
 }

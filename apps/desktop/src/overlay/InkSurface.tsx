@@ -1,4 +1,5 @@
 import type { ToolState } from "@digipen/ink-engine";
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { InkController } from "./InkController";
 
@@ -13,7 +14,12 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
   const committedRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
   // One controller (and scene) for the whole lifetime of the overlay.
-  const [controller] = useState(() => new InkController());
+  const [controller] = useState(
+    () =>
+      new InkController({
+        onStrokeActive: (active) => void invoke("set_stroke_active", { active }),
+      }),
+  );
 
   useEffect(() => {
     if (!committedRef.current || !liveRef.current) return;

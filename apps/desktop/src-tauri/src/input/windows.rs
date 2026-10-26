@@ -1,6 +1,6 @@
-//! Windows low-level keyboard hook (WH_KEYBOARD_LL).
+//! Windows low-level keyboard (WH_KEYBOARD_LL) and mouse (WH_MOUSE_LL) hooks.
 
-use std::sync::{mpsc::Sender, OnceLock};
+use std::sync::{mpsc::Sender, Mutex, OnceLock};
 
 use windows::Win32::{
     Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM},
@@ -11,16 +11,22 @@ use windows::Win32::{
         },
         WindowsAndMessaging::{
             CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-            UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WM_KEYDOWN,
-            WM_SYSKEYDOWN,
+            UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL,
+            WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+            WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_XBUTTONDOWN,
         },
     },
 };
 
-use super::keys::{classify, Modifiers};
+use super::{
+    keys::{classify, Modifiers},
+    pointer::{device_from_extra_info, PointerTracker},
+};
 use crate::mode::Intent;
 
 static INTENTS: OnceLock<Sender<Intent>> = OnceLock::new();
+/// Only touched from the hook thread; the mutex just satisfies `static` rules.
+static POINTER: Mutex<PointerTracker> = Mutex::new(PointerTracker::new());
 
 pub fn start(intents: Sender<Intent>) {
     if INTENTS.set(intents).is_err() {
@@ -34,24 +40,34 @@ pub fn start(intents: Sender<Intent>) {
     }
 }
 
-/// Installs the hook and pumps messages; Windows calls the hook on this thread.
+/// Installs the hooks and pumps messages; Windows calls the hooks on this thread.
 fn run_hook_thread() {
-    // SAFETY: plain Win32 calls; the hook stays installed for the life of this thread.
+    // SAFETY: plain Win32 calls; the hooks stay installed for the life of this thread.
     unsafe {
         let module = GetModuleHandleW(None).ok().map(|m| HINSTANCE(m.0));
-        let hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0) {
-            Ok(hook) => hook,
-            Err(err) => {
-                eprintln!("DigiPen: failed to install the keyboard hook: {err}");
-                return;
-            }
-        };
+        let keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0)
+            .map_err(|err| eprintln!("DigiPen: failed to install the keyboard hook: {err}"))
+            .ok();
+        let mouse = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), module, 0)
+            .map_err(|err| eprintln!("DigiPen: failed to install the mouse hook: {err}"))
+            .ok();
+        if keyboard.is_none() && mouse.is_none() {
+            return;
+        }
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        let _ = UnhookWindowsHookEx(hook);
+        for hook in [keyboard, mouse].into_iter().flatten() {
+            let _ = UnhookWindowsHookEx(hook);
+        }
+    }
+}
+
+fn send(intent: Intent) {
+    if let Some(intents) = INTENTS.get() {
+        let _ = intents.send(intent);
     }
 }
 
@@ -63,11 +79,40 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         let message = wparam.0 as u32;
         let down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
         let decision = classify(info.vkCode, down, modifiers(), super::escape_captured());
-        if let (Some(intent), Some(intents)) = (decision.intent, INTENTS.get()) {
-            let _ = intents.send(intent);
+        if let Some(intent) = decision.intent {
+            send(intent);
         }
         if decision.swallow {
             return LRESULT(1);
+        }
+    }
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Watches which device moves the pointer. Never blocks or changes mouse input.
+unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 && super::hotkeys_enabled() {
+        // SAFETY: for HC_ACTION, lparam points to an MSLLHOOKSTRUCT.
+        let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+        let message = wparam.0 as u32;
+        let button = matches!(
+            message,
+            WM_LBUTTONDOWN
+                | WM_RBUTTONDOWN
+                | WM_MBUTTONDOWN
+                | WM_XBUTTONDOWN
+                | WM_MOUSEWHEEL
+                | WM_MOUSEHWHEEL
+        );
+        if button || message == WM_MOUSEMOVE {
+            let device = device_from_extra_info(info.dwExtraInfo);
+            let intent = POINTER
+                .lock()
+                .ok()
+                .and_then(|mut t| t.observe(device, info.pt.x, info.pt.y, button));
+            if let Some(intent) = intent {
+                send(intent);
+            }
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }

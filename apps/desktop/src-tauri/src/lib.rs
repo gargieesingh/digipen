@@ -15,6 +15,7 @@ pub fn run() {
         .manage(tool_state::SharedToolState::default())
         .invoke_handler(tauri::generate_handler![
             mode_runtime::close_digipen,
+            mode_runtime::set_stroke_active,
             tool_state::get_tool_state,
             tool_state::update_tool_state,
             windows_mgr::resize_toolbar,

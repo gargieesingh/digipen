@@ -1,8 +1,10 @@
-//! Global input monitoring. Turns system-wide keyboard input into mode intents.
+//! Global input monitoring. Turns system-wide keyboard and pointer input into mode intents.
 //!
-//! The hook only watches for DigiPen's own shortcuts; it never records or stores input.
+//! The hooks only watch for DigiPen's own shortcuts and for which device (pen or mouse) is
+//! in use; they never record or store input.
 
 mod keys;
+mod pointer;
 #[cfg(windows)]
 mod windows;
 
