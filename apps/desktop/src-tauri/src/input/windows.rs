@@ -7,26 +7,34 @@ use windows::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::{
         Input::KeyboardAndMouse::{
-            GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+            GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+            KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
+            VK_SHIFT,
         },
         WindowsAndMessaging::{
             CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-            UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL,
-            WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
-            WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_XBUTTONDOWN,
+            UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, MSLLHOOKSTRUCT,
+            WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN,
+            WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+            WM_XBUTTONDOWN,
         },
     },
 };
 
 use super::{
-    keys::{classify, Modifiers},
+    keys::{KeyTracker, Modifiers, VK_LMENU, VK_MENU as ALT, VK_RMENU},
     pointer::{device_from_extra_info, PointerTracker},
 };
 use crate::mode::Intent;
 
 static INTENTS: OnceLock<Sender<Intent>> = OnceLock::new();
-/// Only touched from the hook thread; the mutex just satisfies `static` rules.
+// Only touched from the hook thread; the mutexes just satisfy `static` rules.
 static POINTER: Mutex<PointerTracker> = Mutex::new(PointerTracker::new());
+static KEYS: Mutex<KeyTracker> = Mutex::new(KeyTracker::new());
+
+/// An unassigned virtual key. Tapping it before Alt is released tells Windows that Alt was
+/// used with another key, so the app does not open its menu bar.
+const MENU_MASK_KEY: u16 = 0xE8;
 
 pub fn start(intents: Sender<Intent>) {
     if INTENTS.set(intents).is_err() {
@@ -76,14 +84,26 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
     if code == HC_ACTION as i32 && super::hotkeys_enabled() {
         // SAFETY: for HC_ACTION, lparam points to a KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-        let message = wparam.0 as u32;
-        let down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
-        let decision = classify(info.vkCode, down, modifiers(), super::escape_captured());
-        if let Some(intent) = decision.intent {
-            send(intent);
-        }
-        if decision.swallow {
-            return LRESULT(1);
+        // Ignore synthetic keys (including DigiPen's own menu-mask taps).
+        if info.flags.0 & LLKHF_INJECTED.0 == 0 {
+            let message = wparam.0 as u32;
+            let down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+            let vk = info.vkCode;
+            if !down && matches!(vk, ALT | VK_LMENU | VK_RMENU) && super::take_alt_drawing() {
+                tap_menu_mask_key();
+            }
+            let decision = KEYS
+                .lock()
+                .ok()
+                .map(|mut keys| keys.observe(vk, down, modifiers(), super::escape_captured()));
+            if let Some(decision) = decision {
+                if let Some(intent) = decision.intent {
+                    send(intent);
+                }
+                if decision.swallow {
+                    return LRESULT(1);
+                }
+            }
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
@@ -116,6 +136,24 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+fn tap_menu_mask_key() {
+    let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(MENU_MASK_KEY),
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let inputs = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
+    // SAFETY: `inputs` is a valid array of keyboard INPUT structures.
+    unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
 }
 
 fn modifiers() -> Modifiers {

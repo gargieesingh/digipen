@@ -17,6 +17,8 @@ use crate::mode::Intent;
 
 /// Whether DigiPen's shortcuts are active. False while DigiPen is closed to the tray.
 static HOTKEYS_ENABLED: AtomicBool = AtomicBool::new(true);
+/// Alt is currently being used to draw; its release must not open the app's menu bar.
+static ALT_DRAWING: AtomicBool = AtomicBool::new(false);
 /// Whether Esc is currently DigiPen's (true in draw mode). When false, Esc reaches apps.
 static ESCAPE_CAPTURED: AtomicBool = AtomicBool::new(false);
 
@@ -40,6 +42,17 @@ pub fn set_hotkeys_enabled(enabled: bool) {
 #[cfg_attr(not(windows), allow(dead_code))]
 fn hotkeys_enabled() -> bool {
     HOTKEYS_ENABLED.load(Ordering::Relaxed)
+}
+
+/// Marks that the current Alt press is being used to draw.
+pub fn suppress_alt_menu() {
+    ALT_DRAWING.store(true, Ordering::Relaxed);
+}
+
+/// True once per Alt draw gesture: the caller must suppress the menu bar on Alt release.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn take_alt_drawing() -> bool {
+    ALT_DRAWING.swap(false, Ordering::Relaxed)
 }
 
 /// Sets whether Esc is consumed by DigiPen (draw mode) or passed on to apps.

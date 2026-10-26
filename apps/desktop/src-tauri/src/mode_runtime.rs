@@ -1,8 +1,12 @@
 //! Runs the mode controller: receives intents and applies the resulting effects.
 
-use std::sync::{
-    mpsc::{self, Sender},
-    Mutex,
+use std::{
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, Sender},
+        Mutex,
+    },
+    time::Duration,
 };
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -15,6 +19,13 @@ use crate::{
 
 /// Event sent to every WebView with the new mode name ("draw" or "pass-through").
 pub const MODE_CHANGED_EVENT: &str = "mode-changed";
+
+/// How long Alt must be held on its own before it means "draw". Short enough to feel
+/// instant, long enough that Alt+Tab and other Alt shortcuts never flash the toolbar.
+const ALT_HOLD_DELAY: Duration = Duration::from_millis(200);
+
+/// Bumped on every Alt press, release and combo, so a stale hold timer does nothing.
+static ALT_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Lets the tray and the WebViews send intents to the mode controller.
 struct IntentSender(Mutex<Sender<Intent>>);
@@ -53,11 +64,13 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
     let (intents, received) = mpsc::channel::<Intent>();
     app.manage(IntentSender(Mutex::new(intents.clone())));
     let app = app.clone();
+    let timer_sender = intents.clone();
     std::thread::Builder::new()
         .name("digipen-mode".into())
         .spawn(move || {
             let mut controller = ModeController::default();
             for intent in received {
+                track_alt_hold(intent, &timer_sender);
                 for effect in controller.handle(intent) {
                     apply(&app, effect);
                 }
@@ -65,6 +78,27 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
         })?;
     input::start(intents);
     Ok(())
+}
+
+/// Turns "Alt pressed" into "Alt held" after `ALT_HOLD_DELAY`, unless Alt was released or
+/// combined with another key in the meantime.
+fn track_alt_hold(intent: Intent, sender: &Sender<Intent>) {
+    match intent {
+        Intent::AltDown => {
+            let generation = ALT_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+            let sender = sender.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(ALT_HOLD_DELAY);
+                if ALT_GENERATION.load(Ordering::SeqCst) == generation {
+                    let _ = sender.send(Intent::AltHold);
+                }
+            });
+        }
+        Intent::AltUp | Intent::AltCombo => {
+            ALT_GENERATION.fetch_add(1, Ordering::SeqCst);
+        }
+        _ => {}
+    }
 }
 
 fn apply(app: &AppHandle, effect: Effect) {
@@ -89,6 +123,7 @@ fn apply(app: &AppHandle, effect: Effect) {
             }
         }
         Effect::SetHotkeysEnabled(enabled) => input::set_hotkeys_enabled(enabled),
+        Effect::SuppressAltMenu => input::suppress_alt_menu(),
         Effect::EmitModeChanged(mode) => {
             if let Err(err) = app.emit(MODE_CHANGED_EVENT, mode.as_str()) {
                 eprintln!("DigiPen: failed to emit mode change: {err}");
