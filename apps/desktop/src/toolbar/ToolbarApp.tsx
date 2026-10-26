@@ -1,142 +1,174 @@
-import { Eraser, Menu, PenLine, Shapes, Sparkles, Undo2, X, ChevronDown } from "lucide-react";
+import { widthToolFor, type ToolName } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
-import { useState, type ReactNode } from "react";
+import { ChevronDown, Eraser, Menu, PenLine, Shapes, Sparkles, Undo2, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMode } from "../shared/mode";
-import { QUICK_COLORS } from "./colors";
+import { useToolState } from "../shared/toolState";
+import { ColorsPanel } from "./ColorsPanel";
+import { QUICK_COLORS, isQuickColor, sameColor } from "./colors";
+import { ColorSwatch, Divider, Popover, ToolButton } from "./controls";
+import { WidthControl } from "./WidthControl";
 
-type Tool = "pen" | "shapes" | "laser" | "eraser";
-
-/**
- * Horizontal toolbar shown at the top of the active monitor in draw mode.
- *
- * Tool and color choices are local for now; they are connected to drawing in step 4.
- */
-export function ToolbarApp() {
-  const mode = useMode();
-  const [tool, setTool] = useState<Tool>("pen");
-  const [color, setColor] = useState<string>(QUICK_COLORS[0].value);
-
-  return (
-    <div
-      className={`flex h-full w-full items-center justify-center transition-opacity duration-150 ease-out ${
-        mode === "draw" ? "opacity-100" : "opacity-0"
-      }`}
-    >
-      <div className="flex h-11 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-1.5 text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
-        <ToolButton label="Pen" active={tool === "pen"} onClick={() => setTool("pen")}>
-          <PenLine size={18} strokeWidth={1.75} />
-        </ToolButton>
-
-        <Divider />
-
-        {QUICK_COLORS.map((c) => (
-          <ColorSwatch
-            key={c.value}
-            name={c.name}
-            value={c.value}
-            selected={color === c.value}
-            onClick={() => setColor(c.value)}
-          />
-        ))}
-        <ToolButton label="More colors">
-          <ChevronDown size={16} strokeWidth={1.75} />
-        </ToolButton>
-
-        <Divider />
-
-        <ToolButton label="Shapes" active={tool === "shapes"} onClick={() => setTool("shapes")}>
-          <Shapes size={18} strokeWidth={1.75} />
-        </ToolButton>
-        <ToolButton
-          label="Laser pointer"
-          active={tool === "laser"}
-          onClick={() => setTool("laser")}
-        >
-          <Sparkles size={18} strokeWidth={1.75} />
-        </ToolButton>
-        <ToolButton label="Eraser" active={tool === "eraser"} onClick={() => setTool("eraser")}>
-          <Eraser size={18} strokeWidth={1.75} />
-        </ToolButton>
-
-        <Divider />
-
-        <ToolButton label="Undo">
-          <Undo2 size={18} strokeWidth={1.75} />
-        </ToolButton>
-        <ToolButton label="Menu">
-          <Menu size={18} strokeWidth={1.75} />
-        </ToolButton>
-
-        <Divider />
-
-        <ToolButton label="Close DigiPen" onClick={closeDigiPen}>
-          <X size={18} strokeWidth={1.75} />
-        </ToolButton>
-      </div>
-    </div>
-  );
-}
+type Panel = "colors" | "menu";
 
 /** Closes the overlays and toolbar; DigiPen keeps running in the tray. */
 function closeDigiPen() {
   void invoke("close_digipen");
 }
 
-function ToolButton({
-  label,
-  active = false,
-  onClick,
-  children,
-}: {
-  label: string;
-  active?: boolean;
-  onClick?: () => void;
-  children: ReactNode;
-}) {
+/** Tells the core how tall the toolbar window must be to fit the bar and any open panel. */
+function useFitWindowHeight(content: React.RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (!element) return;
+    let last = 0;
+    const report = () => {
+      const height = Math.ceil(element.getBoundingClientRect().height);
+      if (height !== last) {
+        last = height;
+        void invoke("resize_toolbar", { height });
+      }
+    };
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [content]);
+}
+
+/** Horizontal toolbar shown at the top of the active monitor in draw mode. */
+export function ToolbarApp() {
+  const mode = useMode();
+  const [state, update] = useToolState();
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useFitWindowHeight(contentRef);
+
+  // Panels close whenever the mode changes (the toolbar hides or reappears).
+  const [panelMode, setPanelMode] = useState(mode);
+  if (panelMode !== mode) {
+    setPanelMode(mode);
+    setPanel(null);
+  }
+
+  const toggle = (next: Panel) => setPanel((current) => (current === next ? null : next));
+  const selectTool = (tool: ToolName) => {
+    update({ tool });
+    setPanel(null);
+  };
+  const widthTool = widthToolFor(state.tool);
+
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-        active ? "bg-blue-50 text-blue-600" : "hover:bg-neutral-100"
+    <div
+      className={`flex h-full w-full items-start justify-center transition-opacity duration-150 ease-out ${
+        mode === "draw" ? "opacity-100" : "opacity-0"
       }`}
+      onPointerDown={(e) => {
+        // A click on the empty area around the bar closes any open panel.
+        if (e.target === e.currentTarget) setPanel(null);
+      }}
     >
-      {children}
-    </button>
-  );
-}
+      <div ref={contentRef} className="flex flex-col items-stretch px-2 pt-2 pb-3">
+        <div className="flex h-11 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-1.5 text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
+          <ToolButton label="Pen" active={state.tool === "pen"} onClick={() => selectTool("pen")}>
+            <PenLine size={18} strokeWidth={1.75} />
+          </ToolButton>
 
-function ColorSwatch({
-  name,
-  value,
-  selected,
-  onClick,
-}: {
-  name: string;
-  value: string;
-  selected: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      title={name}
-      aria-label={name}
-      onClick={onClick}
-      className={`flex h-8 w-7 items-center justify-center rounded-lg hover:bg-neutral-100`}
-    >
-      <span
-        className={`h-[18px] w-[18px] rounded-full border border-neutral-300 ${
-          selected ? "ring-2 ring-blue-500 ring-offset-1" : ""
-        }`}
-        style={{ backgroundColor: value }}
-      />
-    </button>
-  );
-}
+          <Divider />
 
-function Divider() {
-  return <span className="mx-1 h-6 w-px bg-neutral-200" />;
+          {QUICK_COLORS.map((c) => (
+            <ColorSwatch
+              key={c.value}
+              name={c.name}
+              value={c.value}
+              selected={sameColor(c.value, state.color)}
+              onClick={() => {
+                update({ color: c.value });
+                setPanel(null);
+              }}
+            />
+          ))}
+          <ToolButton
+            label="More colors"
+            active={panel === "colors"}
+            onClick={() => toggle("colors")}
+          >
+            {isQuickColor(state.color) ? (
+              <ChevronDown size={16} strokeWidth={1.75} />
+            ) : (
+              <span
+                className="h-[18px] w-[18px] rounded-full border border-neutral-300 ring-2 ring-blue-500 ring-offset-1"
+                style={{ backgroundColor: state.color }}
+              />
+            )}
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton
+            label="Shapes"
+            active={state.tool === "shape"}
+            onClick={() => selectTool("shape")}
+          >
+            <Shapes size={18} strokeWidth={1.75} />
+          </ToolButton>
+          <ToolButton
+            label="Laser pointer"
+            active={state.tool === "laser"}
+            onClick={() => selectTool("laser")}
+          >
+            <Sparkles size={18} strokeWidth={1.75} />
+          </ToolButton>
+          <ToolButton
+            label="Eraser"
+            active={state.tool === "eraser"}
+            onClick={() => selectTool("eraser")}
+          >
+            <Eraser size={18} strokeWidth={1.75} />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Undo">
+            <Undo2 size={18} strokeWidth={1.75} />
+          </ToolButton>
+          <ToolButton label="Menu" active={panel === "menu"} onClick={() => toggle("menu")}>
+            <Menu size={18} strokeWidth={1.75} />
+          </ToolButton>
+
+          <Divider />
+
+          <ToolButton label="Close DigiPen" onClick={closeDigiPen}>
+            <X size={18} strokeWidth={1.75} />
+          </ToolButton>
+        </div>
+
+        {panel === "colors" && (
+          <Popover>
+            <ColorsPanel
+              color={state.color}
+              onPick={(color, close) => {
+                update({ color });
+                if (close) setPanel(null);
+              }}
+            />
+          </Popover>
+        )}
+
+        {panel === "menu" && (
+          <Popover>
+            {widthTool ? (
+              <WidthControl
+                tool={widthTool}
+                width={state.widths[widthTool]}
+                onChange={(width) => update({ widths: { [widthTool]: width } })}
+              />
+            ) : (
+              <div className="text-neutral-500">This tool has no width.</div>
+            )}
+          </Popover>
+        )}
+      </div>
+    </div>
+  );
 }
