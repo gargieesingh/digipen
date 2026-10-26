@@ -10,6 +10,8 @@ pub enum Reason {
     Hotkey,
     /// The pen came near the screen. Ends when the mouse or touchpad is used, or with Esc.
     Pen,
+    /// Alt is held down on its own. Ends when Alt is released or another key is pressed.
+    Alt,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +46,14 @@ pub enum Intent {
     PenSeen,
     /// The mouse or touchpad was used.
     MouseSeen,
+    /// Alt was pressed on its own (the hold timer starts).
+    AltDown,
+    /// Alt has been held on its own long enough to mean "draw".
+    AltHold,
+    /// Another key was pressed while Alt was held (Alt+Tab…).
+    AltCombo,
+    /// Alt was released.
+    AltUp,
     /// A stroke (or other drag) started on an overlay.
     StrokeStarted,
     /// The stroke ended (pen or mouse button released).
@@ -71,6 +81,8 @@ pub enum Effect {
     CreateWindows,
     /// Turn DigiPen's global shortcuts on or off.
     SetHotkeysEnabled(bool),
+    /// Alt is being used to draw: stop its release from opening the app's menu bar.
+    SuppressAltMenu,
 }
 
 #[derive(Debug)]
@@ -117,9 +129,15 @@ impl ModeController {
 
             (Mode::PassThrough, Intent::HotkeyDraw) => self.enter_draw(Reason::Hotkey),
             (Mode::PassThrough, Intent::PenSeen) => self.enter_draw(Reason::Pen),
+            (Mode::PassThrough, Intent::AltHold) => {
+                let mut effects = self.enter_draw(Reason::Alt);
+                effects.push(Effect::SuppressAltMenu);
+                effects
+            }
 
             (Mode::Draw(_), Intent::Escape) => self.request_exit(),
             (Mode::Draw(Reason::Pen), Intent::MouseSeen) => self.request_exit(),
+            (Mode::Draw(Reason::Alt), Intent::AltUp | Intent::AltCombo) => self.request_exit(),
 
             (Mode::Draw(_), Intent::StrokeStarted) => {
                 self.stroke_active = true;
@@ -229,6 +247,44 @@ mod tests {
         ctl.handle(Intent::HotkeyDraw);
         assert!(ctl.handle(Intent::MouseSeen).is_empty());
         assert_eq!(ctl.mode(), Mode::Draw(Reason::Hotkey));
+    }
+
+    #[test]
+    fn holding_alt_draws_until_released() {
+        let mut ctl = ModeController::default();
+        assert!(ctl.handle(Intent::AltDown).is_empty());
+        let effects = ctl.handle(Intent::AltHold);
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Alt));
+        assert_eq!(effects.last(), Some(&Effect::SuppressAltMenu));
+        assert_eq!(ctl.handle(Intent::AltUp), EXIT);
+    }
+
+    #[test]
+    fn alt_combo_leaves_alt_draw_mode() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::AltHold);
+        assert_eq!(ctl.handle(Intent::AltCombo), EXIT);
+    }
+
+    #[test]
+    fn alt_does_not_end_other_draw_modes() {
+        for start in [Intent::HotkeyDraw, Intent::PenSeen] {
+            let mut ctl = ModeController::default();
+            ctl.handle(start);
+            assert!(ctl.handle(Intent::AltHold).is_empty());
+            assert!(ctl.handle(Intent::AltUp).is_empty());
+            assert!(ctl.handle(Intent::AltCombo).is_empty());
+            assert!(matches!(ctl.mode(), Mode::Draw(_)));
+        }
+    }
+
+    #[test]
+    fn releasing_alt_mid_stroke_finishes_the_stroke_first() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::AltHold);
+        ctl.handle(Intent::StrokeStarted);
+        assert!(ctl.handle(Intent::AltUp).is_empty());
+        assert_eq!(ctl.handle(Intent::StrokeEnded), EXIT);
     }
 
     #[test]
