@@ -43,6 +43,11 @@ export class Scene {
     return index;
   }
 
+  /** Element ids bottom to top (a copy). */
+  ids(): string[] {
+    return [...this.order];
+  }
+
   indexOf(id: string): number {
     return this.order.indexOf(id);
   }

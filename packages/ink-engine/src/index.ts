@@ -4,3 +4,4 @@ export * from "./geometry";
 export * from "./smoothing";
 export { newId } from "./ids";
 export { Scene } from "./scene";
+export * from "./changes";
