@@ -1,0 +1,121 @@
+import {
+  Editor,
+  clearCanvas,
+  drawLiveStroke,
+  drawScene,
+  type PointerInfo,
+  type PointerSample,
+  type ToolState,
+} from "@digipen/ink-engine";
+
+function toSample(e: PointerEvent): PointerSample {
+  return { x: e.clientX, y: e.clientY, pressure: e.pressure, time: e.timeStamp };
+}
+
+function toInfo(e: PointerEvent): PointerInfo {
+  const pointerType =
+    e.pointerType === "pen" || e.pointerType === "touch" ? e.pointerType : "mouse";
+  return { pointerType, shift: e.shiftKey };
+}
+
+/** Sizes a canvas to the window in device pixels and sets it up to draw in CSS pixels. */
+function fitCanvas(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.round(window.innerWidth * dpr);
+  const height = Math.round(window.innerHeight * dpr);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+/**
+ * Connects one overlay's canvases to its editor: routes pointer input in, and renders the
+ * committed layer (all finished ink) and the live layer (only what is being drawn now).
+ * Kept outside React so drawing never waits for a re-render.
+ */
+export class InkController {
+  readonly editor: Editor;
+  private committed: HTMLCanvasElement | null = null;
+  private live: HTMLCanvasElement | null = null;
+  private frame: number | null = null;
+  private drawing = false;
+
+  constructor() {
+    this.editor = new Editor({ onCommit: () => this.redrawCommitted() });
+  }
+
+  attach(committed: HTMLCanvasElement, live: HTMLCanvasElement): () => void {
+    this.committed = committed;
+    this.live = live;
+    const onResize = () => {
+      this.redrawCommitted();
+      this.scheduleLive();
+    };
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+      this.frame = null;
+      this.committed = null;
+      this.live = null;
+    };
+  }
+
+  setToolState(state: ToolState): void {
+    this.editor.setToolState(state);
+  }
+
+  /** Enables or disables input. Leaving draw mode mid-stroke keeps what was drawn so far. */
+  setDrawing(drawing: boolean): void {
+    this.drawing = drawing;
+    if (!drawing && this.editor.isActive) {
+      this.editor.pointerUp();
+      this.scheduleLive();
+    }
+  }
+
+  pointerDown(e: PointerEvent, target: Element): void {
+    if (!this.drawing) return;
+    // Mouse: only the primary button draws.
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    target.setPointerCapture(e.pointerId);
+    this.editor.pointerDown(toSample(e), toInfo(e));
+    this.scheduleLive();
+  }
+
+  pointerMove(e: PointerEvent): void {
+    if (!this.editor.isActive) return;
+    const coalesced = e.getCoalescedEvents?.() ?? [];
+    this.editor.pointerMove((coalesced.length > 0 ? coalesced : [e]).map(toSample));
+    this.scheduleLive();
+  }
+
+  pointerUp(): void {
+    if (!this.editor.isActive) return;
+    this.editor.pointerUp();
+    this.scheduleLive();
+  }
+
+  redrawCommitted(): void {
+    const ctx = this.committed && fitCanvas(this.committed);
+    if (!ctx) return;
+    clearCanvas(ctx);
+    drawScene(ctx, this.editor.scene);
+  }
+
+  private scheduleLive(): void {
+    if (this.frame === null) this.frame = requestAnimationFrame(() => this.renderLive());
+  }
+
+  private renderLive(): void {
+    this.frame = null;
+    const ctx = this.live && fitCanvas(this.live);
+    if (!ctx) return;
+    clearCanvas(ctx);
+    const stroke = this.editor.liveStroke;
+    if (stroke) drawLiveStroke(ctx, stroke);
+  }
+}
