@@ -15,13 +15,17 @@ use crate::platform;
 pub const TOOLBAR_LABEL: &str = "toolbar";
 
 /// Toolbar window size in logical pixels; the bar itself is drawn centred inside it with
-/// room for its shadow.
+/// room for its shadow. The height grows while a panel is open below the bar.
 const TOOLBAR_WIDTH: f64 = 520.0;
-const TOOLBAR_HEIGHT: f64 = 60.0;
+const TOOLBAR_HEIGHT: f64 = 64.0;
+const TOOLBAR_MAX_HEIGHT: f64 = 640.0;
 /// Gap between the top of the monitor and the toolbar window, in logical pixels.
 const TOOLBAR_TOP_MARGIN: f64 = 8.0;
 /// Matches the toolbar's CSS fade-out so the window hides after the fade finishes.
 const TOOLBAR_FADE_OUT: Duration = Duration::from_millis(160);
+
+/// Height last requested by the toolbar page (logical pixels, stored as f64 bits).
+static TOOLBAR_CONTENT_HEIGHT: AtomicU64 = AtomicU64::new(TOOLBAR_HEIGHT.to_bits());
 
 /// Incremented on every toolbar show/hide so a delayed hide never hides a toolbar that
 /// was shown again in the meantime.
@@ -164,7 +168,34 @@ fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()
     );
     // Position first so a scale-factor change is applied before the size.
     toolbar.set_position(position)?;
-    toolbar.set_size(LogicalSize::new(TOOLBAR_WIDTH, TOOLBAR_HEIGHT))
+    toolbar.set_size(LogicalSize::new(TOOLBAR_WIDTH, toolbar_height()))
+}
+
+fn toolbar_height() -> f64 {
+    f64::from_bits(TOOLBAR_CONTENT_HEIGHT.load(Ordering::Relaxed))
+}
+
+/// Clamps a requested toolbar height to the allowed range.
+fn clamp_toolbar_height(height: f64) -> f64 {
+    if height.is_finite() {
+        height.clamp(TOOLBAR_HEIGHT, TOOLBAR_MAX_HEIGHT)
+    } else {
+        TOOLBAR_HEIGHT
+    }
+}
+
+/// Called by the toolbar page whenever its content (bar plus any open panel) changes height,
+/// so the window only covers what is visible and never blocks drawing below it.
+#[tauri::command]
+pub fn resize_toolbar(app: AppHandle, height: f64) -> Result<(), String> {
+    let height = clamp_toolbar_height(height);
+    TOOLBAR_CONTENT_HEIGHT.store(height.to_bits(), Ordering::Relaxed);
+    let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
+        return Ok(());
+    };
+    toolbar
+        .set_size(LogicalSize::new(TOOLBAR_WIDTH, height))
+        .map_err(|err| err.to_string())
 }
 
 /// Top-centre position of the toolbar on a monitor, in physical pixels.
@@ -189,6 +220,14 @@ mod tests {
         // capabilities/default.json grants permissions to windows labelled "overlay-*".
         assert_eq!(overlay_label(0), "overlay-0");
         assert_eq!(overlay_label(1), "overlay-1");
+    }
+
+    #[test]
+    fn toolbar_height_stays_in_range() {
+        assert_eq!(clamp_toolbar_height(10.0), TOOLBAR_HEIGHT);
+        assert_eq!(clamp_toolbar_height(200.0), 200.0);
+        assert_eq!(clamp_toolbar_height(5000.0), TOOLBAR_MAX_HEIGHT);
+        assert_eq!(clamp_toolbar_height(f64::NAN), TOOLBAR_HEIGHT);
     }
 
     #[test]

@@ -17,6 +17,7 @@ pub fn run() {
             mode_runtime::close_digipen,
             tool_state::get_tool_state,
             tool_state::update_tool_state,
+            windows_mgr::resize_toolbar,
         ])
         .setup(|app| {
             mode_runtime::start(app.handle())?;
