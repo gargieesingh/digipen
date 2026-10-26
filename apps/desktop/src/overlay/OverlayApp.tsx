@@ -1,14 +1,18 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useMode, type Mode } from "../shared/mode";
+import { useToolState } from "../shared/toolState";
 import { monitorIndexFromLabel } from "../shared/windowLabel";
+import { InkSurface } from "./InkSurface";
 
 const monitorIndex = monitorIndexFromLabel(getCurrentWindow().label);
 
 /** Full-screen transparent drawing surface for one monitor. */
 export function OverlayApp() {
   const mode = useMode();
+  const [toolState] = useToolState();
   return (
     <div className="h-full w-full">
+      <InkSurface toolState={toolState} drawing={mode === "draw"} />
       <CoverageOutline monitorNumber={(monitorIndex ?? 0) + 1} mode={mode} />
     </div>
   );
