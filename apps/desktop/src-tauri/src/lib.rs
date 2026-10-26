@@ -2,6 +2,7 @@ mod input;
 mod mode;
 mod mode_runtime;
 mod platform;
+mod tool_state;
 mod tray;
 mod windows_mgr;
 
@@ -11,7 +12,12 @@ pub fn run() {
     tauri::Builder::default()
         // A second launch must not start a second DigiPen.
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
-        .invoke_handler(tauri::generate_handler![mode_runtime::close_digipen])
+        .manage(tool_state::SharedToolState::default())
+        .invoke_handler(tauri::generate_handler![
+            mode_runtime::close_digipen,
+            tool_state::get_tool_state,
+            tool_state::update_tool_state,
+        ])
         .setup(|app| {
             mode_runtime::start(app.handle())?;
             tray::create(app.handle())?;
