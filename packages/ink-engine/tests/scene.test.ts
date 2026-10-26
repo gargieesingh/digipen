@@ -9,6 +9,7 @@ function stroke(id: string): Element {
     style: { color: "#000000", width: 4 },
     bbox: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     points: [],
+    smoothing: "low",
   };
 }
 

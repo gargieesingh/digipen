@@ -33,6 +33,8 @@ export interface StrokeElement extends BaseElement {
   kind: "stroke";
   tool: "pen" | "highlighter";
   points: Point[];
+  /** Smoothing used when the stroke was drawn, so later setting changes keep its look. */
+  smoothing: "off" | "low" | "medium" | "high";
 }
 
 export type ShapeKind = "rectangle" | "square" | "circle" | "triangle" | "line" | "arrow";
