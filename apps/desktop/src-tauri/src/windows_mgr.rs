@@ -32,8 +32,25 @@ pub fn overlay_label(index: usize) -> String {
     format!("overlay-{index}")
 }
 
+/// Creates every DigiPen window: one overlay per monitor plus the hidden toolbar.
+pub fn create_all(app: &AppHandle) -> tauri::Result<()> {
+    create_overlays(app)?;
+    create_toolbar(app)
+}
+
+/// Destroys every DigiPen window. All ink is discarded and the WebViews' memory is freed;
+/// only the tray icon remains.
+pub fn destroy_all(app: &AppHandle) {
+    TOOLBAR_GENERATION.fetch_add(1, Ordering::SeqCst);
+    for (label, window) in app.webview_windows() {
+        if let Err(err) = window.destroy() {
+            eprintln!("DigiPen: failed to close window {label}: {err}");
+        }
+    }
+}
+
 /// Creates one transparent, click-through overlay covering each connected monitor.
-pub fn create_overlays(app: &AppHandle) -> tauri::Result<()> {
+fn create_overlays(app: &AppHandle) -> tauri::Result<()> {
     for (index, monitor) in app.available_monitors()?.iter().enumerate() {
         create_overlay(app, index, monitor)?;
     }
@@ -82,7 +99,7 @@ fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Re
 }
 
 /// Creates the (hidden) toolbar window. It is shown only in draw mode.
-pub fn create_toolbar(app: &AppHandle) -> tauri::Result<()> {
+fn create_toolbar(app: &AppHandle) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, TOOLBAR_LABEL, WebviewUrl::App("toolbar.html".into()))
         .title("DigiPen Toolbar")
         .inner_size(TOOLBAR_WIDTH, TOOLBAR_HEIGHT)

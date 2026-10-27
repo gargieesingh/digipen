@@ -13,6 +13,8 @@ use std::sync::{
 
 use crate::mode::Intent;
 
+/// Whether DigiPen's shortcuts are active. False while DigiPen is closed to the tray.
+static HOTKEYS_ENABLED: AtomicBool = AtomicBool::new(true);
 /// Whether Esc is currently DigiPen's (true in draw mode). When false, Esc reaches apps.
 static ESCAPE_CAPTURED: AtomicBool = AtomicBool::new(false);
 
@@ -23,6 +25,19 @@ pub fn start(intents: Sender<Intent>) {
     // Linux support comes in v2; without hooks the mode simply never changes.
     #[cfg(not(windows))]
     drop(intents);
+}
+
+/// Turns DigiPen's shortcuts on or off. When off, every key reaches apps untouched.
+pub fn set_hotkeys_enabled(enabled: bool) {
+    HOTKEYS_ENABLED.store(enabled, Ordering::Relaxed);
+    if !enabled {
+        ESCAPE_CAPTURED.store(false, Ordering::Relaxed);
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn hotkeys_enabled() -> bool {
+    HOTKEYS_ENABLED.load(Ordering::Relaxed)
 }
 
 /// Sets whether Esc is consumed by DigiPen (draw mode) or passed on to apps.
