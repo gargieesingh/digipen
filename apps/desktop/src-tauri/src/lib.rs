@@ -11,11 +11,11 @@ pub fn run() {
     tauri::Builder::default()
         // A second launch must not start a second DigiPen.
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
+        .invoke_handler(tauri::generate_handler![mode_runtime::close_digipen])
         .setup(|app| {
-            tray::create(app.handle())?;
-            windows_mgr::create_overlays(app.handle())?;
-            windows_mgr::create_toolbar(app.handle())?;
             mode_runtime::start(app.handle())?;
+            tray::create(app.handle())?;
+            windows_mgr::create_all(app.handle())?;
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -16,6 +16,8 @@ pub enum Mode {
     PassThrough,
     /// Overlays capture pen and mouse input.
     Draw(Reason),
+    /// Closed from the toolbar: no windows, shortcuts ignored, only the tray icon remains.
+    Closed,
 }
 
 impl Mode {
@@ -24,6 +26,7 @@ impl Mode {
         match self {
             Mode::PassThrough => "pass-through",
             Mode::Draw(_) => "draw",
+            Mode::Closed => "closed",
         }
     }
 }
@@ -35,6 +38,10 @@ pub enum Intent {
     HotkeyDraw,
     /// Esc was pressed.
     Escape,
+    /// The toolbar's close (✕) button was clicked.
+    CloseClicked,
+    /// "Show toolbar" was chosen in the tray menu.
+    ShowFromTray,
 }
 
 /// What must happen in the real world after a mode change.
@@ -48,6 +55,12 @@ pub enum Effect {
     HideToolbar,
     /// Tell all WebViews the new mode.
     EmitModeChanged(Mode),
+    /// Destroy every overlay and the toolbar, discarding all ink and freeing memory.
+    DestroyWindows,
+    /// Create the overlays and the (hidden) toolbar again.
+    CreateWindows,
+    /// Turn DigiPen's global shortcuts on or off.
+    SetHotkeysEnabled(bool),
 }
 
 #[derive(Debug)]
@@ -72,25 +85,39 @@ impl ModeController {
     /// Applies an intent and returns the effects needed to reach the new mode.
     /// Returns no effects when the intent does not change the mode.
     pub fn handle(&mut self, intent: Intent) -> Vec<Effect> {
-        let next = match (self.mode, intent) {
-            (Mode::PassThrough, Intent::HotkeyDraw) => Mode::Draw(Reason::Hotkey),
-            (Mode::Draw(_), Intent::Escape) => Mode::PassThrough,
-            (mode, _) => mode,
+        let (next, effects) = match (self.mode, intent) {
+            (Mode::PassThrough, Intent::HotkeyDraw) => {
+                let next = Mode::Draw(Reason::Hotkey);
+                (
+                    next,
+                    vec![
+                        Effect::SetClickThrough(false),
+                        Effect::ShowToolbar,
+                        Effect::EmitModeChanged(next),
+                    ],
+                )
+            }
+            (Mode::Draw(_), Intent::Escape) => (
+                Mode::PassThrough,
+                vec![
+                    Effect::SetClickThrough(true),
+                    Effect::HideToolbar,
+                    Effect::EmitModeChanged(Mode::PassThrough),
+                ],
+            ),
+            (Mode::PassThrough | Mode::Draw(_), Intent::CloseClicked) => (
+                Mode::Closed,
+                vec![Effect::SetHotkeysEnabled(false), Effect::DestroyWindows],
+            ),
+            // New windows start in pass-through, so no mode-changed event is needed.
+            (Mode::Closed, Intent::ShowFromTray) => (
+                Mode::PassThrough,
+                vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)],
+            ),
+            (mode, _) => (mode, Vec::new()),
         };
-        if next == self.mode {
-            return Vec::new();
-        }
         self.mode = next;
-        let drawing = matches!(next, Mode::Draw(_));
-        vec![
-            Effect::SetClickThrough(!drawing),
-            if drawing {
-                Effect::ShowToolbar
-            } else {
-                Effect::HideToolbar
-            },
-            Effect::EmitModeChanged(next),
-        ]
+        effects
     }
 }
 
@@ -140,6 +167,44 @@ mod tests {
         assert!(ctl.handle(Intent::Escape).is_empty());
         ctl.handle(Intent::HotkeyDraw);
         assert!(ctl.handle(Intent::HotkeyDraw).is_empty());
+    }
+
+    #[test]
+    fn close_destroys_windows_and_disables_shortcuts() {
+        for start in [Intent::Escape, Intent::HotkeyDraw] {
+            let mut ctl = ModeController::default();
+            ctl.handle(start);
+            let effects = ctl.handle(Intent::CloseClicked);
+            assert_eq!(ctl.mode(), Mode::Closed);
+            assert_eq!(
+                effects,
+                vec![Effect::SetHotkeysEnabled(false), Effect::DestroyWindows]
+            );
+        }
+    }
+
+    #[test]
+    fn closed_ignores_shortcuts_until_shown_from_tray() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::CloseClicked);
+        assert!(ctl.handle(Intent::HotkeyDraw).is_empty());
+        assert!(ctl.handle(Intent::Escape).is_empty());
+        assert_eq!(ctl.mode(), Mode::Closed);
+
+        let effects = ctl.handle(Intent::ShowFromTray);
+        assert_eq!(ctl.mode(), Mode::PassThrough);
+        assert_eq!(
+            effects,
+            vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)]
+        );
+    }
+
+    #[test]
+    fn show_from_tray_does_nothing_while_open() {
+        let mut ctl = ModeController::default();
+        assert!(ctl.handle(Intent::ShowFromTray).is_empty());
+        ctl.handle(Intent::HotkeyDraw);
+        assert!(ctl.handle(Intent::ShowFromTray).is_empty());
     }
 
     #[test]

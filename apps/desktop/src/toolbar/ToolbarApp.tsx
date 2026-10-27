@@ -1,4 +1,5 @@
 import { Eraser, Menu, PenLine, Shapes, Sparkles, Undo2, X, ChevronDown } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { useState, type ReactNode } from "react";
 import { useMode } from "../shared/mode";
 import { QUICK_COLORS } from "./colors";
@@ -68,12 +69,17 @@ export function ToolbarApp() {
 
         <Divider />
 
-        <ToolButton label="Close DigiPen">
+        <ToolButton label="Close DigiPen" onClick={closeDigiPen}>
           <X size={18} strokeWidth={1.75} />
         </ToolButton>
       </div>
     </div>
   );
+}
+
+/** Closes the overlays and toolbar; DigiPen keeps running in the tray. */
+function closeDigiPen() {
+  void invoke("close_digipen");
 }
 
 function ToolButton({
