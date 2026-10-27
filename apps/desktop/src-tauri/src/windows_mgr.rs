@@ -1,8 +1,31 @@
 //! Creates and arranges DigiPen's windows.
 
-use tauri::{AppHandle, Manager, Monitor, WebviewUrl, WebviewWindowBuilder};
+use std::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
+
+use tauri::{
+    AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
 
 use crate::platform;
+
+pub const TOOLBAR_LABEL: &str = "toolbar";
+
+/// Toolbar window size in logical pixels; the bar itself is drawn centred inside it with
+/// room for its shadow.
+const TOOLBAR_WIDTH: f64 = 520.0;
+const TOOLBAR_HEIGHT: f64 = 60.0;
+/// Gap between the top of the monitor and the toolbar window, in logical pixels.
+const TOOLBAR_TOP_MARGIN: f64 = 8.0;
+/// Matches the toolbar's CSS fade-out so the window hides after the fade finishes.
+const TOOLBAR_FADE_OUT: Duration = Duration::from_millis(160);
+
+/// Incremented on every toolbar show/hide so a delayed hide never hides a toolbar that
+/// was shown again in the meantime.
+static TOOLBAR_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Window label for the overlay on the monitor at `index` (as listed by the OS).
 pub fn overlay_label(index: usize) -> String {
@@ -58,6 +81,88 @@ fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Re
     Ok(())
 }
 
+/// Creates the (hidden) toolbar window. It is shown only in draw mode.
+pub fn create_toolbar(app: &AppHandle) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, TOOLBAR_LABEL, WebviewUrl::App("toolbar.html".into()))
+        .title("DigiPen Toolbar")
+        .inner_size(TOOLBAR_WIDTH, TOOLBAR_HEIGHT)
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focusable(false)
+        .focused(false)
+        .visible(false)
+        .build()?;
+    Ok(())
+}
+
+/// Shows the toolbar centred at the top of the monitor the cursor is on.
+pub fn show_toolbar(app: &AppHandle) -> tauri::Result<()> {
+    TOOLBAR_GENERATION.fetch_add(1, Ordering::SeqCst);
+    let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
+        return Ok(());
+    };
+    if let Some(monitor) = active_monitor(app)? {
+        place_toolbar(&toolbar, &monitor)?;
+    }
+    toolbar.show()?;
+    platform::raise_toolbar_window(&toolbar)
+}
+
+/// Hides the toolbar once its fade-out animation has finished.
+pub fn hide_toolbar(app: &AppHandle) {
+    let generation = TOOLBAR_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(TOOLBAR_FADE_OUT);
+        if TOOLBAR_GENERATION.load(Ordering::SeqCst) != generation {
+            return; // Shown again (or hidden again) since; that call wins.
+        }
+        if let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) {
+            if let Err(err) = toolbar.hide() {
+                eprintln!("DigiPen: failed to hide the toolbar: {err}");
+            }
+        }
+    });
+}
+
+/// The monitor under the mouse/pen cursor, falling back to the primary monitor.
+fn active_monitor(app: &AppHandle) -> tauri::Result<Option<Monitor>> {
+    let cursor = app.cursor_position()?;
+    match app.monitor_from_point(cursor.x, cursor.y)? {
+        Some(monitor) => Ok(Some(monitor)),
+        None => app.primary_monitor(),
+    }
+}
+
+fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()> {
+    let position = toolbar_position(
+        monitor.position().x,
+        monitor.position().y,
+        monitor.size().width,
+        monitor.scale_factor(),
+    );
+    // Position first so a scale-factor change is applied before the size.
+    toolbar.set_position(position)?;
+    toolbar.set_size(LogicalSize::new(TOOLBAR_WIDTH, TOOLBAR_HEIGHT))
+}
+
+/// Top-centre position of the toolbar on a monitor, in physical pixels.
+fn toolbar_position(
+    monitor_x: i32,
+    monitor_y: i32,
+    monitor_width: u32,
+    scale: f64,
+) -> PhysicalPosition<i32> {
+    let width = (TOOLBAR_WIDTH * scale).round() as i32;
+    let x = monitor_x + (monitor_width as i32 - width) / 2;
+    let y = monitor_y + (TOOLBAR_TOP_MARGIN * scale).round() as i32;
+    PhysicalPosition::new(x, y)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,5 +172,24 @@ mod tests {
         // capabilities/default.json grants permissions to windows labelled "overlay-*".
         assert_eq!(overlay_label(0), "overlay-0");
         assert_eq!(overlay_label(1), "overlay-1");
+    }
+
+    #[test]
+    fn toolbar_is_centred_at_the_top_of_the_monitor() {
+        // 1920 px wide monitor at 100%: (1920 - 520) / 2 = 700.
+        assert_eq!(
+            toolbar_position(0, 0, 1920, 1.0),
+            PhysicalPosition::new(700, 8)
+        );
+        // Second monitor to the right, 150% scaling: width 780, margin 12.
+        assert_eq!(
+            toolbar_position(1920, 0, 2880, 1.5),
+            PhysicalPosition::new(1920 + 1050, 12)
+        );
+        // Monitor above-left of the primary (negative coordinates).
+        assert_eq!(
+            toolbar_position(-1280, -1024, 1280, 1.0),
+            PhysicalPosition::new(-1280 + 380, -1024 + 8)
+        );
     }
 }

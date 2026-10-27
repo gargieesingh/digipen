@@ -42,6 +42,10 @@ pub enum Intent {
 pub enum Effect {
     /// Make every overlay click-through (true) or input-capturing (false).
     SetClickThrough(bool),
+    /// Show the toolbar at the top of the monitor the cursor is on.
+    ShowToolbar,
+    /// Fade out and hide the toolbar.
+    HideToolbar,
     /// Tell all WebViews the new mode.
     EmitModeChanged(Mode),
 }
@@ -77,8 +81,14 @@ impl ModeController {
             return Vec::new();
         }
         self.mode = next;
+        let drawing = matches!(next, Mode::Draw(_));
         vec![
-            Effect::SetClickThrough(next == Mode::PassThrough),
+            Effect::SetClickThrough(!drawing),
+            if drawing {
+                Effect::ShowToolbar
+            } else {
+                Effect::HideToolbar
+            },
             Effect::EmitModeChanged(next),
         ]
     }
@@ -94,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn hotkey_enters_draw_mode_and_captures_input() {
+    fn hotkey_enters_draw_mode_captures_input_and_shows_toolbar() {
         let mut ctl = ModeController::default();
         let effects = ctl.handle(Intent::HotkeyDraw);
         assert_eq!(ctl.mode(), Mode::Draw(Reason::Hotkey));
@@ -102,13 +112,14 @@ mod tests {
             effects,
             vec![
                 Effect::SetClickThrough(false),
+                Effect::ShowToolbar,
                 Effect::EmitModeChanged(Mode::Draw(Reason::Hotkey)),
             ]
         );
     }
 
     #[test]
-    fn escape_returns_to_pass_through() {
+    fn escape_returns_to_pass_through_and_hides_toolbar() {
         let mut ctl = ModeController::default();
         ctl.handle(Intent::HotkeyDraw);
         let effects = ctl.handle(Intent::Escape);
@@ -117,6 +128,7 @@ mod tests {
             effects,
             vec![
                 Effect::SetClickThrough(true),
+                Effect::HideToolbar,
                 Effect::EmitModeChanged(Mode::PassThrough),
             ]
         );
