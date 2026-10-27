@@ -14,6 +14,7 @@ pub fn run() {
         .setup(|app| {
             tray::create(app.handle())?;
             windows_mgr::create_overlays(app.handle())?;
+            windows_mgr::create_toolbar(app.handle())?;
             mode_runtime::start(app.handle())?;
             Ok(())
         })

@@ -40,6 +40,12 @@ fn apply(app: &AppHandle, effect: Effect) {
             // In draw mode Esc belongs to DigiPen; otherwise it goes to apps.
             input::set_escape_captured(!click_through);
         }
+        Effect::ShowToolbar => {
+            if let Err(err) = windows_mgr::show_toolbar(app) {
+                eprintln!("DigiPen: failed to show the toolbar: {err}");
+            }
+        }
+        Effect::HideToolbar => windows_mgr::hide_toolbar(app),
         Effect::EmitModeChanged(mode) => {
             if let Err(err) = app.emit(MODE_CHANGED_EVENT, mode.as_str()) {
                 eprintln!("DigiPen: failed to emit mode change: {err}");

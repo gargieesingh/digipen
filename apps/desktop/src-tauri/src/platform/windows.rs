@@ -2,8 +2,9 @@ use tauri::WebviewWindow;
 use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_LAYERED,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     },
 };
 
@@ -34,6 +35,33 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
                 style &= !pass_through;
             }
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+        }
+    })
+}
+
+/// Showing a window through the windowing library resets its extended style, so the
+/// toolbar's no-activate and tool-window bits are re-applied after every show. The toolbar
+/// is then moved to the top of the always-on-top band so it sits above the overlays.
+pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0 as isize;
+    window.run_on_main_thread(move || {
+        let hwnd = HWND(hwnd as *mut _);
+        // SAFETY: `hwnd` is a live window owned by this process; only style bits and
+        // z-order change.
+        unsafe {
+            let mut style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            style |= (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
+            style &= !((WS_EX_APPWINDOW.0 | WS_EX_TRANSPARENT.0) as isize);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
         }
     })
 }

@@ -22,3 +22,18 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
         window.set_ignore_cursor_events(click_through)
     }
 }
+
+/// Applies the toolbar window behaviour: never takes focus from the app underneath, hidden
+/// from the taskbar and Alt+Tab, and raised above the overlays.
+///
+/// Call this every time after the toolbar is shown.
+pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
+    #[cfg(windows)]
+    {
+        windows::raise_toolbar_window(window)
+    }
+    #[cfg(not(windows))]
+    {
+        window.set_always_on_top(true)
+    }
+}
