@@ -1,4 +1,7 @@
-#[allow(dead_code)] // Wired to the keyboard hook in a following commit.
+// Wired into the app in the following commit.
+#[allow(dead_code)]
+mod input;
+#[allow(dead_code)]
 mod mode;
 mod platform;
 mod tray;
