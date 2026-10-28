@@ -41,10 +41,10 @@ fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Re
     window.set_position(*monitor.position())?;
     window.set_size(*monitor.size())?;
 
-    platform::make_overlay_window(&window)?;
-    // Pass-through by default: clicks reach the apps underneath.
-    window.set_ignore_cursor_events(true)?;
     window.show()?;
+    // Pass-through by default: clicks reach the apps underneath. Applied after `show()`
+    // because showing the window resets its extended style.
+    platform::set_overlay_click_through(&window, true)?;
     Ok(())
 }
 
