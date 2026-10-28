@@ -1,8 +1,6 @@
-// Wired into the app in the following commit.
-#[allow(dead_code)]
 mod input;
-#[allow(dead_code)]
 mod mode;
+mod mode_runtime;
 mod platform;
 mod tray;
 mod windows_mgr;
@@ -16,6 +14,7 @@ pub fn run() {
         .setup(|app| {
             tray::create(app.handle())?;
             windows_mgr::create_overlays(app.handle())?;
+            mode_runtime::start(app.handle())?;
             Ok(())
         })
         .build(tauri::generate_context!())

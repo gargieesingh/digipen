@@ -1,6 +1,6 @@
 //! Creates and arranges DigiPen's windows.
 
-use tauri::{AppHandle, Monitor, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, Monitor, WebviewUrl, WebviewWindowBuilder};
 
 use crate::platform;
 
@@ -13,6 +13,16 @@ pub fn overlay_label(index: usize) -> String {
 pub fn create_overlays(app: &AppHandle) -> tauri::Result<()> {
     for (index, monitor) in app.available_monitors()?.iter().enumerate() {
         create_overlay(app, index, monitor)?;
+    }
+    Ok(())
+}
+
+/// Switches every overlay between pass-through (true) and capturing input (false).
+pub fn set_overlays_click_through(app: &AppHandle, click_through: bool) -> tauri::Result<()> {
+    for (label, window) in app.webview_windows() {
+        if label.starts_with("overlay-") {
+            platform::set_overlay_click_through(&window, click_through)?;
+        }
     }
     Ok(())
 }
