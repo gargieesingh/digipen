@@ -60,6 +60,7 @@ impl Default for ModeController {
 }
 
 impl ModeController {
+    #[cfg(test)]
     pub fn mode(&self) -> Mode {
         self.mode
     }
