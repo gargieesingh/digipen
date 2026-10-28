@@ -1,19 +1,39 @@
 use tauri::WebviewWindow;
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW,
+use windows::Win32::{
+    Foundation::HWND,
+    UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_LAYERED,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    },
 };
 
-/// WS_EX_NOACTIVATE: clicking the window never activates it, so the app underneath keeps focus.
-/// WS_EX_TOOLWINDOW (without WS_EX_APPWINDOW): hidden from the taskbar and Alt+Tab.
-pub fn set_no_activate_tool_window(window: &WebviewWindow) -> tauri::Result<()> {
-    let hwnd = window.hwnd()?;
-    // SAFETY: `hwnd` is a live window owned by this process; we only flip extended style bits.
-    unsafe {
-        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        let style = (style | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize)
-            & !(WS_EX_APPWINDOW.0 as isize);
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
-    }
-    Ok(())
+/// DigiPen owns the overlay's extended style instead of going through
+/// `set_ignore_cursor_events`: the windowing library rebuilds the whole extended style from
+/// its own flags on every change, which would drop WS_EX_TOOLWINDOW. Overlays are never
+/// shown/hidden or restyled by the library after creation, so these bits stay as set here.
+///
+/// - WS_EX_NOACTIVATE: clicking never activates the overlay; the app underneath keeps focus.
+/// - WS_EX_TOOLWINDOW (without WS_EX_APPWINDOW): hidden from the taskbar and Alt+Tab.
+/// - WS_EX_TRANSPARENT | WS_EX_LAYERED: input passes through to the windows below.
+pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) -> tauri::Result<()> {
+    // HWND is not Send; pass the raw handle value to the event-loop thread.
+    let hwnd = window.hwnd()?.0 as isize;
+    // Run on the event-loop thread so this is ordered after any pending window updates
+    // (such as `show()`) that would otherwise overwrite the style.
+    window.run_on_main_thread(move || {
+        let hwnd = HWND(hwnd as *mut _);
+        let pass_through = (WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0) as isize;
+        // SAFETY: `hwnd` is a live window owned by this process; only style bits change.
+        unsafe {
+            let mut style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            style |= (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
+            style &= !(WS_EX_APPWINDOW.0 as isize);
+            if click_through {
+                style |= pass_through;
+            } else {
+                style &= !pass_through;
+            }
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+        }
+    })
 }
