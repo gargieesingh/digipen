@@ -1,3 +1,5 @@
+#[allow(dead_code)] // Wired to the keyboard hook in a following commit.
+mod mode;
 mod platform;
 mod tray;
 mod windows_mgr;
