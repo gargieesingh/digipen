@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Windows are transparent by default; each page paints only what it needs. */
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
