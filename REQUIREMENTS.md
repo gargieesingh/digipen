@@ -51,7 +51,7 @@ without the client's confirmation. Items marked **OPEN** still need an answer.
   + custom color picker).
 - **Shapes button:** opens a small list of all shapes.
 - **Menu (everything else):** highlighter, text, select, redo, width, fill/outline, screenshot,
-  hide ink, clear. (**OPEN:** confirm exact menu contents.)
+  hide ink, clear.
 - **Close (✕):** closes toolbar and overlays and frees memory; DigiPen keeps running in the
   Windows tray ("show hidden icons"). While closed, pen hover does nothing.
   Reopened from the tray icon.
@@ -77,7 +77,7 @@ without the client's confirmation. Items marked **OPEN** still need an answer.
 - **Multi-monitor:** supported in v1.
 - **Autostart:** starts automatically with Windows after install (can be toggled in tray).
 - **Tray menu:** show toolbar, hide toolbar, hide ink, clear all, pressure on/off,
-  smoothing level, autostart on/off, check for updates, quit.
+  smoothing level, autostart on/off, send usage & crash reports on/off, quit.
 - **Hide ink:** option to hide ink without deleting it.
 - **Persistence:** **nothing is saved.** Reopening DigiPen starts with a blank screen.
 - **Screenshot:** annotated screen copied to the clipboard.
@@ -89,11 +89,10 @@ without the client's confirmation. Items marked **OPEN** still need an answer.
 - **Ink feel:** should feel like real ink (very low latency).
 - **Resources:** low RAM and CPU usage.
 - **Global input hook:** approved (needed for pen auto-draw).
-- **Telemetry:** Sentry — crash reports + usage stats; the user can turn it off.
-- **Auto-update:** wanted. Repo is private; updates will be served from a future public
-  `digipen-releases` repo.
+- **Telemetry:** Sentry — crash reports + usage stats; the user can turn it off from the tray menu.
+- **Auto-update:** not in v1 (future version, via a public `digipen-releases` repo).
 - **Code signing:** none for now (SmartScreen "unknown publisher" warning is acceptable).
-- **Accessibility:** **OPEN.**
+- **Accessibility:** none in v1.
 
 ## 8. Process
 
@@ -104,13 +103,10 @@ without the client's confirmation. Items marked **OPEN** still need an answer.
 
 ## 9. Future (not in v1 — listed only so the architecture allows them)
 
-Whiteboard, saving (local PNG), notes mode (notes saved), live collaboration over the
+Auto-update, whiteboard, saving (local PNG), notes mode (notes saved), live collaboration over the
 internet, stickers, rulers/protractors, math recognition, profiles, mobile/web version,
 touch input, Linux (v2), macOS.
 
 ## 10. Open questions
 
-1. Accessibility needs for v1.
-2. Exact contents of the toolbar's menu (section 4).
-3. Where the telemetry on/off switch lives (tray menu does not list it yet).
-4. Auto-update in v1 before `digipen-releases` exists: build it now and activate later, or postpone?
+None.
