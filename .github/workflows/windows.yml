@@ -1,8 +1,10 @@
 name: Windows build
 
+# Feature branches are built through their pull request; pushes to main build after merge.
+# Building on both "push" and "pull_request" for the same branch would run everything twice.
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
