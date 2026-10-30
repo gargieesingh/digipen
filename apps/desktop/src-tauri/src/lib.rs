@@ -1,4 +1,6 @@
+mod platform;
 mod tray;
+mod windows_mgr;
 
 use tauri::RunEvent;
 
@@ -8,6 +10,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
         .setup(|app| {
             tray::create(app.handle())?;
+            windows_mgr::create_overlays(app.handle())?;
             Ok(())
         })
         .build(tauri::generate_context!())
