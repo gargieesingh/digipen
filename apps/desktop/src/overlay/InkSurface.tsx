@@ -43,6 +43,13 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
     return () => void unlisten.then((stop) => stop());
   }, [controller]);
 
+  useEffect(() => {
+    const unlisten = listen<boolean>("shift-changed", (e) =>
+      controller.setExternalShift(e.payload),
+    );
+    return () => void unlisten.then((stop) => stop());
+  }, [controller]);
+
   useEffect(() => controller.setToolState(toolState), [controller, toolState]);
   useEffect(() => controller.setDrawing(drawing), [controller, drawing]);
 

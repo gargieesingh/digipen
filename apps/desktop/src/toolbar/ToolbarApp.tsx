@@ -7,11 +7,12 @@ import { useMode } from "../shared/mode";
 import { useToolState } from "../shared/toolState";
 import { ColorsPanel } from "./ColorsPanel";
 import { EraserPanel } from "./EraserPanel";
+import { ShapesPanel } from "./ShapesPanel";
 import { QUICK_COLORS, isQuickColor, sameColor } from "./colors";
 import { ColorSwatch, Divider, Popover, ToolButton } from "./controls";
 import { MenuPanel } from "./MenuPanel";
 
-type Panel = "colors" | "eraser" | "menu";
+type Panel = "colors" | "shapes" | "eraser" | "menu";
 
 /** Closes the overlays and toolbar; DigiPen keeps running in the tray. */
 function closeDigiPen() {
@@ -55,6 +56,15 @@ export function ToolbarApp() {
   }
 
   const toggle = (next: Panel) => setPanel((current) => (current === next ? null : next));
+  /** First click picks the tool and shows its options; later clicks toggle the options. */
+  const toolWithOptions = (tool: ToolName, options: Panel) => {
+    if (state.tool === tool) {
+      toggle(options);
+    } else {
+      update({ tool });
+      setPanel(options);
+    }
+  };
   const selectTool = (tool: ToolName) => {
     update({ tool });
     setPanel(null);
@@ -110,7 +120,7 @@ export function ToolbarApp() {
           <ToolButton
             label="Shapes"
             active={state.tool === "shape"}
-            onClick={() => selectTool("shape")}
+            onClick={() => toolWithOptions("shape", "shapes")}
           >
             <Shapes size={18} strokeWidth={1.75} />
           </ToolButton>
@@ -124,15 +134,7 @@ export function ToolbarApp() {
           <ToolButton
             label="Eraser"
             active={state.tool === "eraser"}
-            onClick={() => {
-              // First click picks the eraser and shows its options; next clicks toggle them.
-              if (state.tool === "eraser") {
-                toggle("eraser");
-              } else {
-                update({ tool: "eraser" });
-                setPanel("eraser");
-              }
-            }}
+            onClick={() => toolWithOptions("eraser", "eraser")}
           >
             <Eraser size={18} strokeWidth={1.75} />
           </ToolButton>
@@ -160,6 +162,18 @@ export function ToolbarApp() {
               onPick={(color, close) => {
                 update({ color });
                 if (close) setPanel(null);
+              }}
+            />
+          </Popover>
+        )}
+
+        {panel === "shapes" && (
+          <Popover>
+            <ShapesPanel
+              shape={state.shape}
+              onPick={(shape) => {
+                update({ shape });
+                setPanel(null);
               }}
             />
           </Popover>

@@ -3,6 +3,7 @@ import {
   type Change,
   clearCanvas,
   drawEraserCircle,
+  drawLiveShape,
   drawLiveStroke,
   drawScene,
   type PointerInfo,
@@ -71,6 +72,8 @@ export class InkController {
   private committedFrame: number | null = null;
   /** Where the eraser circle is shown while hovering (not pressing). */
   private hover: { x: number; y: number; eraser: boolean } | null = null;
+  /** Shift as reported by the core's keyboard hook (pen events may not carry it). */
+  private externalShift = false;
 
   constructor(private readonly events: InkControllerEvents = {}) {
     this.editor = new Editor({
@@ -123,7 +126,10 @@ export class InkController {
     if (e.pointerType !== "pen" && e.button !== 0) return;
     this.hover = null;
     target.setPointerCapture(e.pointerId);
-    this.editor.pointerDown(toSample(e), toInfo(e));
+    const info = toInfo(e);
+    info.shift ||= this.externalShift;
+    this.editor.setShift(info.shift);
+    this.editor.pointerDown(toSample(e), info);
     this.syncStrokeActive();
     this.scheduleLive();
   }
@@ -133,6 +139,7 @@ export class InkController {
       this.updateHover(e);
       return;
     }
+    this.editor.setShift(e.shiftKey || this.externalShift);
     const coalesced = e.getCoalescedEvents?.() ?? [];
     this.editor.pointerMove((coalesced.length > 0 ? coalesced : [e]).map(toSample));
     this.scheduleLive();
@@ -143,6 +150,15 @@ export class InkController {
     this.editor.pointerUp();
     this.syncStrokeActive();
     this.scheduleLive();
+  }
+
+  /** Shift state from the core; updates a shape being dragged right away. */
+  setExternalShift(shift: boolean): void {
+    this.externalShift = shift;
+    if (this.editor.isActive) {
+      this.editor.setShift(shift);
+      this.scheduleLive();
+    }
   }
 
   pointerLeave(): void {
@@ -205,6 +221,8 @@ export class InkController {
     clearCanvas(ctx);
     const stroke = this.editor.liveStroke;
     if (stroke) drawLiveStroke(ctx, stroke);
+    const shape = this.editor.liveShape;
+    if (shape) drawLiveShape(ctx, shape);
     const eraser = this.editor.liveEraser;
     if (eraser) {
       drawEraserCircle(ctx, eraser.x, eraser.y, eraser.radius);
