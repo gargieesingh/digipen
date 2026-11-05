@@ -62,6 +62,9 @@ jobs:
 
       - name: Build installer
         run: pnpm build
+        env:
+          # Crash reports and usage stats are only sent when this secret is set.
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
 
       - name: Upload installer
         uses: actions/upload-artifact@v4

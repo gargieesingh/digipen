@@ -2,6 +2,7 @@ import { withDefaults, type ToolState } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
+import { track } from "./telemetry";
 
 /** Must match `tool_state::TOOL_STATE_EVENT` in the Rust core. */
 export const TOOL_STATE_EVENT = "tool-state";
@@ -12,6 +13,8 @@ export type ToolStatePatch = Partial<Omit<ToolState, "widths">> & {
 
 /** Sends a partial update; the core merges it and broadcasts the full state to every window. */
 export function updateToolState(patch: ToolStatePatch): void {
+  if (patch.tool) track(`tool:${patch.tool}`);
+  if (patch.shape) track(`shape:${patch.shape}`);
   void invoke("update_tool_state", { patch });
 }
 
