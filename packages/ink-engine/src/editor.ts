@@ -2,6 +2,7 @@ import { ChangeTracker, applyChange, revertChange, type Change } from "./changes
 import { cutStroke, eraserTouches } from "./erase";
 import { bboxOfPoints, distance } from "./geometry";
 import { newId } from "./ids";
+import { LaserTrail } from "./laser";
 import { Scene } from "./scene";
 import { DEFAULT_TOOL_STATE, type EraserMode, type ToolState } from "./toolState";
 import { constrainShape, shapeBBox } from "./shapes";
@@ -60,6 +61,7 @@ const MIN_POINT_DISTANCE = 0.5;
 type Gesture =
   | { kind: "stroke"; stroke: LiveStroke & { points: Point[] }; info: PointerInfo }
   | { kind: "shape"; from: Vec2; to: Vec2 }
+  | { kind: "laser" }
   | {
       kind: "erase";
       mode: EraserMode;
@@ -74,6 +76,8 @@ type Gesture =
  */
 export class Editor {
   readonly scene = new Scene();
+  /** The laser pointer's fading trail (never part of the scene). */
+  readonly laser = new LaserTrail();
   private state: ToolState = DEFAULT_TOOL_STATE;
   private gesture: Gesture | null = null;
   private readonly changes = new Map<string, Change>();
@@ -127,6 +131,9 @@ export class Editor {
         tracker: new ChangeTracker(this.scene),
       };
       this.eraseAlong(point, point);
+    } else if (this.state.tool === "laser") {
+      this.gesture = { kind: "laser" };
+      this.laser.start({ x: sample.x, y: sample.y, t: sample.time });
     } else if (this.state.tool === "shape") {
       const point = { x: sample.x, y: sample.y };
       this.shift = info.shift;
@@ -150,7 +157,9 @@ export class Editor {
   pointerMove(samples: readonly PointerSample[]): void {
     const gesture = this.gesture;
     if (!gesture) return;
-    if (gesture.kind === "shape") {
+    if (gesture.kind === "laser") {
+      for (const s of samples) this.laser.add({ x: s.x, y: s.y, t: s.time });
+    } else if (gesture.kind === "shape") {
       const last = samples[samples.length - 1];
       if (last) gesture.to = { x: last.x, y: last.y };
     } else if (gesture.kind === "erase") {
