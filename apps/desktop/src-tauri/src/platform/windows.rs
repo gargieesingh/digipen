@@ -1,10 +1,12 @@
+use std::sync::atomic::{AtomicIsize, Ordering};
+
 use tauri::WebviewWindow;
 use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        GetForegroundWindow, GetWindowLongPtrW, SetForegroundWindow, SetWindowLongPtrW,
+        SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     },
 };
 
@@ -62,6 +64,46 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
+        }
+    })
+}
+
+/// The window that had focus before an overlay took it for typing.
+static PREVIOUS_FOREGROUND: AtomicIsize = AtomicIsize::new(0);
+
+pub fn begin_keyboard_focus(window: &WebviewWindow) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0 as isize;
+    let target = window.clone();
+    window.run_on_main_thread(move || {
+        let handle = HWND(hwnd as *mut _);
+        // SAFETY: `handle` is a live window owned by this process; only one style bit changes.
+        unsafe {
+            let previous = GetForegroundWindow();
+            if previous.0 as isize != hwnd {
+                PREVIOUS_FOREGROUND.store(previous.0 as isize, Ordering::SeqCst);
+            }
+            let style = GetWindowLongPtrW(handle, GWL_EXSTYLE) & !(WS_EX_NOACTIVATE.0 as isize);
+            SetWindowLongPtrW(handle, GWL_EXSTYLE, style);
+        }
+        if let Err(err) = target.set_focus() {
+            eprintln!("DigiPen: failed to focus the overlay for typing: {err}");
+        }
+    })
+}
+
+pub fn end_keyboard_focus(window: &WebviewWindow) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0 as isize;
+    window.run_on_main_thread(move || {
+        let handle = HWND(hwnd as *mut _);
+        // SAFETY: `handle` is a live window owned by this process; the previous foreground
+        // window is only activated if it still exists (SetForegroundWindow fails otherwise).
+        unsafe {
+            let style = GetWindowLongPtrW(handle, GWL_EXSTYLE) | WS_EX_NOACTIVATE.0 as isize;
+            SetWindowLongPtrW(handle, GWL_EXSTYLE, style);
+            let previous = PREVIOUS_FOREGROUND.swap(0, Ordering::SeqCst);
+            if previous != 0 && GetForegroundWindow().0 as isize == hwnd {
+                let _ = SetForegroundWindow(HWND(previous as *mut _));
+            }
         }
     })
 }
