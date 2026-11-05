@@ -1,4 +1,5 @@
 import type { LiveStroke } from "./editor";
+import { LASER_COLOR, laserOpacity, type LaserTrail } from "./laser";
 import type { Scene } from "./scene";
 import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
 import { elementOutline, outlineToSvgPath, strokeOutline } from "./smoothing";
@@ -84,6 +85,65 @@ export function drawLiveStroke(ctx: CanvasRenderingContext2D, stroke: LiveStroke
     complete: false,
   });
   fillStroke(ctx, new Path2D(outlineToSvgPath(outline)), stroke.tool, stroke.color);
+}
+
+/** Width of the laser trail in CSS pixels. */
+const LASER_WIDTH = 5;
+/** The fade is drawn in this many opacity steps. */
+const LASER_OPACITY_STEPS = 24;
+
+/** Draws the laser trail, each segment faded by its age, with a soft red glow. */
+export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now: number): void {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = LASER_COLOR;
+  ctx.shadowColor = LASER_COLOR;
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = LASER_WIDTH;
+  for (const stroke of trail.visible) {
+    if (stroke.length === 1) {
+      const p = stroke[0]!;
+      ctx.globalAlpha = laserOpacity(p, now);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, LASER_WIDTH / 2, 0, Math.PI * 2);
+      ctx.fillStyle = LASER_COLOR;
+      ctx.fill();
+      continue;
+    }
+    // Draw runs of (nearly) equal opacity as single paths, so overlapping round caps
+    // between tiny segments do not show up as beads.
+    let i = 1;
+    while (i < stroke.length) {
+      const level = Math.round(laserOpacity(stroke[i]!, now) * LASER_OPACITY_STEPS);
+      ctx.beginPath();
+      ctx.moveTo(stroke[i - 1]!.x, stroke[i - 1]!.y);
+      while (
+        i < stroke.length &&
+        Math.round(laserOpacity(stroke[i]!, now) * LASER_OPACITY_STEPS) === level
+      ) {
+        ctx.lineTo(stroke[i]!.x, stroke[i]!.y);
+        i++;
+      }
+      if (level > 0) {
+        ctx.globalAlpha = level / LASER_OPACITY_STEPS;
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** The laser dot that follows the pointer while hovering. */
+export function drawLaserDot(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.fillStyle = LASER_COLOR;
+  ctx.shadowColor = LASER_COLOR;
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(x, y, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Draws the eraser outline: dark and light rings so it shows on any background. */
