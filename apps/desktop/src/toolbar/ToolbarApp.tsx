@@ -1,9 +1,20 @@
 import type { ToolName } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronDown, Eraser, Menu, PenLine, Shapes, Sparkles, Undo2, X } from "lucide-react";
+import {
+  ChevronDown,
+  Eraser,
+  Menu,
+  PenLine,
+  Shapes,
+  Sparkles,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { undo, useHistoryState } from "../shared/history";
 import { useMode } from "../shared/mode";
+import { deleteSelection, useSelectionActive } from "../shared/selection";
 import { useToolState } from "../shared/toolState";
 import { ColorsPanel } from "./ColorsPanel";
 import { EraserPanel } from "./EraserPanel";
@@ -44,6 +55,7 @@ export function ToolbarApp() {
   const mode = useMode();
   const [state, update] = useToolState();
   const history = useHistoryState();
+  const hasSelection = useSelectionActive();
   const [panel, setPanel] = useState<Panel | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   useFitWindowHeight(contentRef);
@@ -141,6 +153,11 @@ export function ToolbarApp() {
 
           <Divider />
 
+          {hasSelection && (
+            <ToolButton label="Delete selection" onClick={deleteSelection}>
+              <Trash2 size={18} strokeWidth={1.75} />
+            </ToolButton>
+          )}
           <ToolButton label="Undo" disabled={!history.canUndo} onClick={undo}>
             <Undo2 size={18} strokeWidth={1.75} />
           </ToolButton>
