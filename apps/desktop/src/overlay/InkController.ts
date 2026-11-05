@@ -8,6 +8,7 @@ import {
   drawLiveShape,
   drawLiveStroke,
   drawScene,
+  drawSelection,
   type PointerInfo,
   type PointerSample,
   type ToolState,
@@ -61,6 +62,8 @@ export interface InkControllerEvents {
   onStrokeActive?(active: boolean): void;
   /** A new undoable change was made on this overlay. */
   onCommit?(change: Change): void;
+  /** This overlay's selection became empty (false) or non-empty (true). */
+  onSelectionActive?(active: boolean): void;
 }
 
 export class InkController {
@@ -71,6 +74,8 @@ export class InkController {
   private drawing = false;
 
   private strokeActive = false;
+  private selectionActive = false;
+  private color: string | null = null;
   private committedFrame: number | null = null;
   /** What follows the pointer while hovering (not pressing): eraser circle or laser dot. */
   private hover: { x: number; y: number; kind: "eraser" | "laser" } | null = null;
@@ -84,6 +89,14 @@ export class InkController {
         this.events.onCommit?.(change);
       },
       onSceneChange: () => this.scheduleCommitted(),
+      onSelectionChange: (selected) => {
+        this.scheduleLive();
+        const active = selected.length > 0;
+        if (active !== this.selectionActive) {
+          this.selectionActive = active;
+          this.events.onSelectionActive?.(active);
+        }
+      },
     });
   }
 
@@ -109,7 +122,17 @@ export class InkController {
 
   setToolState(state: ToolState): void {
     this.editor.setToolState(state);
+    // Picking a color while something is selected recolors the selection.
+    if (this.color !== null && state.color !== this.color) {
+      this.editor.recolorSelection(state.color);
+    }
+    this.color = state.color;
     this.scheduleLive();
+  }
+
+  /** Deletes this overlay's selection (Delete key or the toolbar's delete button). */
+  deleteSelection(): void {
+    this.editor.deleteSelection();
   }
 
   /** Enables or disables input. Leaving draw mode mid-stroke keeps what was drawn so far. */
@@ -119,6 +142,7 @@ export class InkController {
       this.editor.pointerUp();
       this.scheduleLive();
     }
+    if (!drawing) this.editor.clearSelection();
     this.syncStrokeActive();
   }
 
@@ -232,6 +256,8 @@ export class InkController {
     if (stroke) drawLiveStroke(ctx, stroke);
     const shape = this.editor.liveShape;
     if (shape) drawLiveShape(ctx, shape);
+    const selection = this.editor.selectionBBox;
+    if (selection) drawSelection(ctx, selection);
     const eraser = this.editor.liveEraser;
     if (eraser) {
       drawEraserCircle(ctx, eraser.x, eraser.y, eraser.radius);

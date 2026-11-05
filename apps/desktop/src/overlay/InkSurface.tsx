@@ -14,7 +14,8 @@ interface InkSurfaceProps {
 function cursorFor(drawing: boolean, toolState: ToolState): string {
   if (!drawing) return "default";
   // The eraser and laser draw their own pointer.
-  return toolState.tool === "eraser" || toolState.tool === "laser" ? "none" : "crosshair";
+  if (toolState.tool === "eraser" || toolState.tool === "laser") return "none";
+  return toolState.tool === "select" ? "default" : "crosshair";
 }
 
 /** The drawing surface for one monitor: committed ink below, live ink on top. */
@@ -27,6 +28,7 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
       new InkController({
         onStrokeActive: (active) => void invoke("set_stroke_active", { active }),
         onCommit: (change) => pushHistory(change.id),
+        onSelectionActive: (active) => void invoke("set_selection_active", { active }),
       }),
   );
 
@@ -40,6 +42,11 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
     const unlisten = listen<HistoryApply>(HISTORY_APPLY_EVENT, (e) =>
       controller.applyHistory(e.payload.changeId, e.payload.direction),
     );
+    return () => void unlisten.then((stop) => stop());
+  }, [controller]);
+
+  useEffect(() => {
+    const unlisten = listen("delete-selection", () => controller.deleteSelection());
     return () => void unlisten.then((stop) => stop());
   }, [controller]);
 
