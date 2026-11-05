@@ -11,3 +11,4 @@ export * from "./erase";
 export * from "./shapes";
 export * from "./laser";
 export * from "./transform";
+export * from "./text";
