@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::{
     history, input,
     mode::{Effect, Intent, ModeController},
-    selection, windows_mgr,
+    selection, telemetry, windows_mgr,
 };
 
 /// Event sent to every WebView with the new mode name ("draw" or "pass-through").
@@ -163,6 +163,9 @@ fn apply(app: &AppHandle, effect: Effect) {
         }
         Effect::SuppressAltMenu => input::suppress_alt_menu(),
         Effect::EmitModeChanged(mode) => {
+            if let crate::mode::Mode::Draw(reason) = mode {
+                telemetry::track(&format!("draw-mode:{reason:?}").to_lowercase());
+            }
             if let Err(err) = app.emit(MODE_CHANGED_EVENT, mode.as_str()) {
                 eprintln!("DigiPen: failed to emit mode change: {err}");
             }

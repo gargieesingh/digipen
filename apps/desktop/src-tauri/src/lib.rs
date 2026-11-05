@@ -8,6 +8,7 @@ mod platform;
 mod screenshot;
 mod selection;
 mod settings;
+mod telemetry;
 mod text_input;
 mod tool_state;
 mod tray;
@@ -42,6 +43,8 @@ pub fn run() {
             text_input::end_text_input,
             ink::clear_all_ink,
             screenshot::screenshot,
+            telemetry::track_usage,
+            telemetry::report_error,
         ])
         .setup(|app| {
             let settings = settings::SettingsStore::load(app.handle());
@@ -50,6 +53,7 @@ pub fn run() {
             ));
             app.manage(settings);
             autostart::apply_saved(app.handle());
+            telemetry::init(app.handle());
             mode_runtime::start(app.handle())?;
             tray::create(app.handle())?;
             windows_mgr::create_all(app.handle())?;
@@ -57,14 +61,13 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("failed to build DigiPen")
-        .run(|_app, event| {
+        .run(|_app, event| match event {
             // DigiPen lives in the tray: closing every window must not quit the app.
             // Only an explicit exit (tray "Quit") carries an exit code.
-            if let RunEvent::ExitRequested {
+            RunEvent::ExitRequested {
                 code: None, api, ..
-            } = event
-            {
-                api.prevent_exit();
-            }
+            } => api.prevent_exit(),
+            RunEvent::Exit => telemetry::shutdown(),
+            _ => {}
         });
 }

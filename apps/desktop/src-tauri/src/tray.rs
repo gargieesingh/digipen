@@ -12,7 +12,7 @@ use crate::{
     mode::Intent,
     mode_runtime,
     settings::{SettingsStore, Smoothing},
-    tool_state,
+    telemetry, tool_state,
 };
 
 const SHOW_TOOLBAR: &str = "show-toolbar";
@@ -22,6 +22,7 @@ const CLEAR_ALL: &str = "clear-all";
 const PRESSURE: &str = "pressure";
 const SMOOTHING_PREFIX: &str = "smoothing-";
 const AUTOSTART: &str = "autostart";
+const TELEMETRY: &str = "telemetry";
 const QUIT: &str = "quit";
 
 /// Menu items whose check marks follow DigiPen's state.
@@ -29,6 +30,7 @@ struct TrayItems {
     hide_ink: CheckMenuItem<Wry>,
     pressure: CheckMenuItem<Wry>,
     start_with_windows: CheckMenuItem<Wry>,
+    send_reports: CheckMenuItem<Wry>,
     smoothing: Vec<(Smoothing, CheckMenuItem<Wry>)>,
 }
 
@@ -75,6 +77,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         settings.autostart,
         None::<&str>,
     )?;
+    let send_reports = CheckMenuItem::with_id(
+        app,
+        TELEMETRY,
+        "Send usage & crash reports",
+        true,
+        settings.telemetry,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, QUIT, "Quit DigiPen", true, None::<&str>)?;
 
     let menu = Menu::with_items(
@@ -89,6 +99,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &pressure,
             &smoothing_menu,
             &start_with_windows,
+            &send_reports,
             &PredefinedMenuItem::separator(app)?,
             &quit,
         ],
@@ -98,6 +109,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         hide_ink,
         pressure,
         start_with_windows,
+        send_reports,
         smoothing,
     });
 
@@ -141,6 +153,14 @@ fn on_menu(app: &AppHandle, id: &str) {
                 .is_checked()
                 .unwrap_or(true);
             autostart::set(app, enabled);
+        }
+        TELEMETRY => {
+            let on = app
+                .state::<TrayItems>()
+                .send_reports
+                .is_checked()
+                .unwrap_or(false);
+            telemetry::set_enabled(app, on);
         }
         QUIT => app.exit(0),
         _ => {
