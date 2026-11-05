@@ -1,4 +1,5 @@
 import { bboxIntersects, distance, distanceBetweenSegments, distanceToSegment } from "./geometry";
+import { shapeTouches } from "./shapes";
 import type { BBox, Element, Point, StrokeElement, Vec2 } from "./types";
 
 /** Bounding box of the eraser moving from `a` to `b` with the given radius. */
@@ -23,7 +24,8 @@ export function eraserTouches(element: Element, a: Vec2, b: Vec2, radius: number
     }
     return false;
   }
-  // Shapes and text are erased whole when the eraser reaches their bounds.
+  if (element.kind === "shape") return shapeTouches(element, a, b, radius);
+  // Text is erased whole when the eraser reaches its bounds.
   return true;
 }
 

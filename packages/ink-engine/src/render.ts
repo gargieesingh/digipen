@@ -1,7 +1,8 @@
 import type { LiveStroke } from "./editor";
 import type { Scene } from "./scene";
+import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
 import { elementOutline, outlineToSvgPath, strokeOutline } from "./smoothing";
-import type { Element, StrokeElement } from "./types";
+import type { Element, ShapeElement, StrokeElement } from "./types";
 
 /** Highlighter ink opacity. The stroke is filled as one shape, so overlaps never darken. */
 export const HIGHLIGHTER_OPACITY = 0.35;
@@ -31,12 +32,48 @@ function fillStroke(
   ctx.restore();
 }
 
+/** Draws a shape: outline (and fill) with round joins; arrows get a solid head. */
+export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement): void {
+  const { shape, from, to, style, filled } = element;
+  const points = shapeOutline(shape, from, to, style.width);
+  ctx.save();
+  ctx.strokeStyle = style.color;
+  ctx.fillStyle = style.color;
+  ctx.lineWidth = style.width;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+  if (isClosedShape(shape)) {
+    ctx.closePath();
+    if (filled) ctx.fill();
+  }
+  ctx.stroke();
+  if (shape === "arrow") {
+    const [tip, left, right] = arrowHead(from, to, style.width);
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(left.x, left.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, style.width / 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** Draws one committed element. */
 export function drawElement(ctx: CanvasRenderingContext2D, element: Element): void {
   if (element.kind === "stroke") {
     fillStroke(ctx, strokePath(element), element.tool, element.style.color);
+  } else if (element.kind === "shape") {
+    drawShape(ctx, element);
   }
 }
+
+/** Draws a shape that is still being dragged out (same look as the final shape). */
+export const drawLiveShape = drawShape;
 
 /** Draws the stroke that is still being drawn. */
 export function drawLiveStroke(ctx: CanvasRenderingContext2D, stroke: LiveStroke): void {
