@@ -1,9 +1,10 @@
-import type { ToolState } from "@digipen/ink-engine";
+import type { TextEditRequest, ToolState } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { HISTORY_APPLY_EVENT, pushHistory, type HistoryApply } from "../shared/history";
 import { useEffect, useRef, useState } from "react";
 import { InkController } from "./InkController";
+import { TextEditor } from "./TextEditor";
 
 interface InkSurfaceProps {
   toolState: ToolState;
@@ -15,6 +16,7 @@ function cursorFor(drawing: boolean, toolState: ToolState): string {
   if (!drawing) return "default";
   // The eraser and laser draw their own pointer.
   if (toolState.tool === "eraser" || toolState.tool === "laser") return "none";
+  if (toolState.tool === "text") return "text";
   return toolState.tool === "select" ? "default" : "crosshair";
 }
 
@@ -22,6 +24,7 @@ function cursorFor(drawing: boolean, toolState: ToolState): string {
 export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
   const committedRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
+  const [textEdit, setTextEdit] = useState<TextEditRequest | null>(null);
   // One controller (and scene) for the whole lifetime of the overlay.
   const [controller] = useState(
     () =>
@@ -29,6 +32,11 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
         onStrokeActive: (active) => void invoke("set_stroke_active", { active }),
         onCommit: (change) => pushHistory(change.id),
         onSelectionActive: (active) => void invoke("set_selection_active", { active }),
+        onTextEdit: (request) => {
+          // The overlay needs keyboard focus while text is typed.
+          void invoke(request ? "begin_text_input" : "end_text_input");
+          setTextEdit(request);
+        },
       }),
   );
 
@@ -72,8 +80,17 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
         onPointerUp={() => controller.pointerUp()}
         onPointerCancel={() => controller.pointerUp()}
         onPointerLeave={() => controller.pointerLeave()}
+        onDoubleClick={(e) => controller.doubleClick(e.nativeEvent)}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {textEdit && (
+        <TextEditor
+          key={textEdit.id ?? `${textEdit.at.x},${textEdit.at.y}`}
+          request={textEdit}
+          onChange={(text) => controller.setEditingText(text)}
+          onCommit={() => controller.commitText()}
+        />
+      )}
     </>
   );
 }
