@@ -460,19 +460,9 @@ without compiling anything yourself.
 
 ---
 
-## 9. Decisions still needed
+## 9. Decisions
 
-These come up in the build steps above and are not settled by the requirements. I will ask before
-building the related feature:
-
-1. **Eraser mode on the toolbar (step 8):** how does the user choose stroke vs partial eraser from the
-   toolbar eraser button?
-2. **Deleting a selection (step 12):** Delete key, a delete button that appears while something is
-   selected, or both?
-3. **Partial eraser on shapes and text (step 8):** erase the whole shape/text, or only strokes are
-   partially erasable?
-4. **Screenshot (step 14):** only the monitor you're on, or all monitors? Toolbar included or not?
-5. **Text size (step 13):** one fixed size, or does the width control set the text size?
+All decisions are settled and recorded in [REQUIREMENTS.md §10](./REQUIREMENTS.md#10-decisions-made-while-building-v1).
 
 ---
 
