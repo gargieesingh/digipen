@@ -19,6 +19,8 @@ use crate::{
 
 /// Event sent to every WebView with the new mode name ("draw" or "pass-through").
 pub const MODE_CHANGED_EVENT: &str = "mode-changed";
+/// Event sent to every WebView when Shift is pressed or released.
+pub const SHIFT_CHANGED_EVENT: &str = "shift-changed";
 
 /// How long Alt must be held on its own before it means "draw". Short enough to feel
 /// instant, long enough that Alt+Tab and other Alt shortcuts never flash the toolbar.
@@ -70,6 +72,10 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
         .spawn(move || {
             let mut controller = ModeController::default();
             for intent in received {
+                if let Intent::ShiftChanged(down) = intent {
+                    let _ = app.emit(SHIFT_CHANGED_EVENT, down);
+                    continue;
+                }
                 track_alt_hold(intent, &timer_sender);
                 for effect in controller.handle(intent) {
                     apply(&app, effect);

@@ -54,6 +54,9 @@ pub enum Intent {
     AltCombo,
     /// Alt was released.
     AltUp,
+    /// Shift was pressed (true) or released (false). Only forwarded to the overlays, which
+    /// use it to constrain shapes even when pointer events do not report Shift.
+    ShiftChanged(bool),
     /// A stroke (or other drag) started on an overlay.
     StrokeStarted,
     /// The stroke ended (pen or mouse button released).
