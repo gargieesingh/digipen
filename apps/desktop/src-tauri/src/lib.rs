@@ -1,8 +1,10 @@
 mod history;
+mod ink;
 mod input;
 mod mode;
 mod mode_runtime;
 mod platform;
+mod screenshot;
 mod selection;
 mod text_input;
 mod tool_state;
@@ -32,6 +34,8 @@ pub fn run() {
             selection::delete_selection,
             text_input::begin_text_input,
             text_input::end_text_input,
+            ink::clear_all_ink,
+            screenshot::screenshot,
         ])
         .setup(|app| {
             mode_runtime::start(app.handle())?;
