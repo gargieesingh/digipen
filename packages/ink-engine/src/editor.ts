@@ -6,8 +6,9 @@ import { LaserTrail } from "./laser";
 import { Scene } from "./scene";
 import { DEFAULT_TOOL_STATE, type EraserMode, type ToolState } from "./toolState";
 import { constrainShape, shapeBBox } from "./shapes";
+import { approximateMeasure, textBBox, type MeasureLine, type TextEditRequest } from "./text";
 import { recolorElement, scaleElement, topmostHit, translateElement } from "./transform";
-import type { BBox, Element, Point, ShapeElement, StrokeElement, Vec2 } from "./types";
+import type { BBox, Element, Point, ShapeElement, StrokeElement, TextElement, Vec2 } from "./types";
 
 export interface PointerSample {
   x: number;
@@ -47,6 +48,13 @@ export interface EditorEvents {
   onSceneChange?(): void;
   /** The selection changed (or moved); redraw its outline. */
   onSelectionChange?(selected: readonly string[]): void;
+  /** Text editing started (show a text box) or ended (null: hide it). */
+  onTextEdit?(request: TextEditRequest | null): void;
+}
+
+export interface EditorOptions {
+  /** Measures a line of text; defaults to an approximation. */
+  measureLine?: MeasureLine;
 }
 
 /** Size of the square corner handles used to resize a selection (CSS px). */
@@ -118,8 +126,93 @@ export class Editor {
   private readonly changes = new Map<string, Change>();
   private shift = false;
   private selected = new Set<string>();
+  private textEdit: TextEditRequest | null = null;
+  private readonly measureLine: MeasureLine;
 
-  constructor(private readonly events: EditorEvents = {}) {}
+  constructor(
+    private readonly events: EditorEvents = {},
+    options: EditorOptions = {},
+  ) {
+    this.measureLine = options.measureLine ?? approximateMeasure;
+  }
+
+  /** The text being typed or edited, if any. */
+  get editingText(): TextEditRequest | null {
+    return this.textEdit;
+  }
+
+  /** Starts typing new text at `at`, or editing an existing text element. */
+  beginTextEdit(at: Vec2, existing?: TextElement): void {
+    this.commitText(this.textEdit?.text ?? "");
+    this.textEdit = existing
+      ? {
+          id: existing.id,
+          at: existing.at,
+          fontSize: existing.fontSize,
+          color: existing.style.color,
+          text: existing.text,
+        }
+      : {
+          id: null,
+          at,
+          fontSize: this.state.widths.text,
+          color: this.state.color,
+          text: "",
+        };
+    this.events.onTextEdit?.(this.textEdit);
+    // Hide the element being edited; the text box shows it instead.
+    if (existing) this.events.onSceneChange?.();
+  }
+
+  /**
+   * Finishes text editing with `text`. New text is added; edited text is replaced, or
+   * removed when emptied. Returns the change, if any.
+   */
+  commitText(text: string): Change | null {
+    const edit = this.textEdit;
+    if (!edit) return null;
+    this.textEdit = null;
+    this.events.onTextEdit?.(null);
+    const trimmed = text.replace(/\s+$/, "");
+    const change = this.commit((tracker) => {
+      const existing = edit.id ? this.scene.get(edit.id) : undefined;
+      if (existing) {
+        tracker.touch(existing.id);
+        if (trimmed.trim() === "") this.scene.remove(existing.id);
+        else if (existing.kind === "text" && existing.text !== trimmed) {
+          this.scene.replace({
+            ...existing,
+            text: trimmed,
+            bbox: textBBox(trimmed, existing.at, existing.fontSize, this.measureLine),
+          });
+        }
+      } else if (trimmed.trim() !== "") {
+        const element: TextElement = {
+          id: newId(),
+          kind: "text",
+          text: trimmed,
+          at: edit.at,
+          fontSize: edit.fontSize,
+          style: { color: edit.color, width: edit.fontSize },
+          bbox: textBBox(trimmed, edit.at, edit.fontSize, this.measureLine),
+        };
+        this.scene.add(element);
+        tracker.created(element.id);
+      }
+    });
+    // Show the edited element again even when the text did not change.
+    if (!change && edit.id) this.events.onSceneChange?.();
+    return change;
+  }
+
+  /** Double-click: edits the text element under `p`. Returns true if one was found. */
+  doubleClick(p: Vec2): boolean {
+    const hit = topmostHit(this.scene, p);
+    if (hit?.kind !== "text") return false;
+    this.cancel();
+    this.beginTextEdit(hit.at, hit);
+    return true;
+  }
 
   get toolState(): ToolState {
     return this.state;
@@ -128,6 +221,11 @@ export class Editor {
   setToolState(state: ToolState): void {
     if (state.tool !== "select") this.clearSelection();
     this.state = state;
+  }
+
+  /** Updates the text being typed (kept so it can be committed at any time). */
+  setEditingText(text: string): void {
+    if (this.textEdit) this.textEdit = { ...this.textEdit, text };
   }
 
   /** True while a pointer gesture (stroke, drag…) is in progress. */
@@ -221,6 +319,9 @@ export class Editor {
 
   pointerDown(sample: PointerSample, info: PointerInfo): void {
     this.cancel();
+    // A press anywhere while typing finishes the text first.
+    const wasTyping = this.textEdit !== null;
+    if (wasTyping) this.commitText(this.textEdit!.text);
     if (info.eraserButton || this.state.tool === "eraser") {
       const point = { x: sample.x, y: sample.y };
       this.gesture = {
@@ -231,6 +332,12 @@ export class Editor {
         tracker: new ChangeTracker(this.scene),
       };
       this.eraseAlong(point, point);
+    } else if (this.state.tool === "text") {
+      // The press that finishes text does not start new text.
+      if (wasTyping) return;
+      const point = { x: sample.x, y: sample.y };
+      const hit = topmostHit(this.scene, point);
+      this.beginTextEdit(point, hit?.kind === "text" ? hit : undefined);
     } else if (this.state.tool === "select") {
       this.selectAt({ x: sample.x, y: sample.y }, info.shift);
     } else if (this.state.tool === "laser") {

@@ -3,7 +3,8 @@ import { LASER_COLOR, laserOpacity, type LaserTrail } from "./laser";
 import type { Scene } from "./scene";
 import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
 import { elementOutline, outlineToSvgPath, strokeOutline } from "./smoothing";
-import type { BBox, Element, ShapeElement, StrokeElement } from "./types";
+import { TEXT_LINE_HEIGHT, textFont, textLines } from "./text";
+import type { BBox, Element, ShapeElement, StrokeElement, TextElement } from "./types";
 
 /** Highlighter ink opacity. The stroke is filled as one shape, so overlaps never darken. */
 export const HIGHLIGHTER_OPACITY = 0.35;
@@ -64,12 +65,33 @@ export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement):
   ctx.restore();
 }
 
+/** Draws a block of text from its top-left corner. */
+export function drawText(ctx: CanvasRenderingContext2D, element: TextElement): void {
+  ctx.save();
+  ctx.font = textFont(element.fontSize);
+  ctx.fillStyle = element.style.color;
+  ctx.textBaseline = "top";
+  const lineHeight = element.fontSize * TEXT_LINE_HEIGHT;
+  // Center each line within its line box, like the text box shown while typing.
+  const offset = (lineHeight - element.fontSize) / 2;
+  textLines(element.text).forEach((line, i) => {
+    ctx.fillText(line, element.at.x, element.at.y + offset + i * lineHeight);
+  });
+  ctx.restore();
+}
+
 /** Draws one committed element. */
 export function drawElement(ctx: CanvasRenderingContext2D, element: Element): void {
-  if (element.kind === "stroke") {
-    fillStroke(ctx, strokePath(element), element.tool, element.style.color);
-  } else if (element.kind === "shape") {
-    drawShape(ctx, element);
+  switch (element.kind) {
+    case "stroke":
+      fillStroke(ctx, strokePath(element), element.tool, element.style.color);
+      break;
+    case "shape":
+      drawShape(ctx, element);
+      break;
+    case "text":
+      drawText(ctx, element);
+      break;
   }
 }
 
