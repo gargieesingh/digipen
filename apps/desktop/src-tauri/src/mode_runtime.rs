@@ -29,6 +29,15 @@ const ALT_HOLD_DELAY: Duration = Duration::from_millis(200);
 /// Bumped on every Alt press, release and combo, so a stale hold timer does nothing.
 static ALT_GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// The current mode name, for windows that start after the last mode-changed event.
+static CURRENT_MODE: Mutex<&str> = Mutex::new("pass-through");
+
+/// Returns the current mode ("draw", "pass-through" or "closed").
+#[tauri::command]
+pub fn get_mode() -> &'static str {
+    CURRENT_MODE.lock().map(|m| *m).unwrap_or("pass-through")
+}
+
 /// Lets the tray and the WebViews send intents to the mode controller.
 struct IntentSender(Mutex<Sender<Intent>>);
 
@@ -85,7 +94,11 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
                     _ => {}
                 }
                 track_alt_hold(intent, &timer_sender);
-                for effect in controller.handle(intent) {
+                let effects = controller.handle(intent);
+                if let Ok(mut mode) = CURRENT_MODE.lock() {
+                    *mode = controller.mode().as_str();
+                }
+                for effect in effects {
                     apply(&app, effect);
                 }
             }

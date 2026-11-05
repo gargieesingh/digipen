@@ -15,6 +15,13 @@ pub const TOOL_STATE_EVENT: &str = "tool-state";
 #[derive(Default)]
 pub struct SharedToolState(Mutex<Map<String, Value>>);
 
+impl SharedToolState {
+    /// Starts with the given keys (e.g. saved pressure and smoothing settings).
+    pub fn with(initial: Map<String, Value>) -> Self {
+        Self(Mutex::new(initial))
+    }
+}
+
 /// Merges `patch` into `state`. Nested objects (such as per-tool widths) are merged one
 /// level deep so a patch can change a single width.
 pub fn merge(state: &mut Map<String, Value>, patch: Map<String, Value>) {
@@ -56,6 +63,8 @@ pub fn update(app: &AppHandle, patch: Map<String, Value>) {
         }
         Err(_) => return,
     };
+    crate::settings::on_tool_state(app, &snapshot);
+    crate::tray::on_tool_state(app, &snapshot);
     if let Err(err) = app.emit(TOOL_STATE_EVENT, snapshot) {
         eprintln!("DigiPen: failed to broadcast tool state: {err}");
     }

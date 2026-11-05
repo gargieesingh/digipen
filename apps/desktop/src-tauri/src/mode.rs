@@ -65,8 +65,10 @@ pub enum Intent {
     StrokeEnded,
     /// The toolbar's close (✕) button was clicked.
     CloseClicked,
-    /// "Show toolbar" was chosen in the tray menu.
+    /// "Show toolbar" was chosen in the tray menu: open DigiPen in draw mode.
     ShowFromTray,
+    /// "Hide toolbar" was chosen in the tray menu: back to pass-through.
+    HideFromTray,
 }
 
 /// What must happen in the real world after a mode change.
@@ -110,7 +112,6 @@ impl Default for ModeController {
 }
 
 impl ModeController {
-    #[cfg(test)]
     pub fn mode(&self) -> Mode {
         self.mode
     }
@@ -120,9 +121,9 @@ impl ModeController {
     pub fn handle(&mut self, intent: Intent) -> Vec<Effect> {
         match (self.mode, intent) {
             (Mode::Closed, Intent::ShowFromTray) => {
-                // New windows start in pass-through, so no mode-changed event is needed.
-                self.mode = Mode::PassThrough;
-                vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)]
+                let mut effects = vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)];
+                effects.extend(self.enter_draw(Reason::Hotkey));
+                effects
             }
             (Mode::Closed, _) => Vec::new(),
             (_, Intent::CloseClicked) => {
@@ -132,7 +133,9 @@ impl ModeController {
                 vec![Effect::SetHotkeysEnabled(false), Effect::DestroyWindows]
             }
 
-            (Mode::PassThrough, Intent::HotkeyDraw) => self.enter_draw(Reason::Hotkey),
+            (Mode::PassThrough, Intent::HotkeyDraw | Intent::ShowFromTray) => {
+                self.enter_draw(Reason::Hotkey)
+            }
             (Mode::PassThrough, Intent::PenSeen) => self.enter_draw(Reason::Pen),
             (Mode::PassThrough, Intent::AltHold) => {
                 let mut effects = self.enter_draw(Reason::Alt);
@@ -140,7 +143,7 @@ impl ModeController {
                 effects
             }
 
-            (Mode::Draw(_), Intent::Escape) => self.request_exit(),
+            (Mode::Draw(_), Intent::Escape | Intent::HideFromTray) => self.request_exit(),
             (Mode::Draw(Reason::Pen), Intent::MouseSeen) => self.request_exit(),
             (Mode::Draw(Reason::Alt), Intent::AltUp | Intent::AltCombo) => self.request_exit(),
 
@@ -340,24 +343,32 @@ mod tests {
             Intent::StrokeStarted,
             Intent::StrokeEnded,
             Intent::CloseClicked,
+            Intent::HideFromTray,
         ] {
             assert!(ctl.handle(intent).is_empty(), "{intent:?}");
             assert_eq!(ctl.mode(), Mode::Closed);
         }
         let effects = ctl.handle(Intent::ShowFromTray);
-        assert_eq!(ctl.mode(), Mode::PassThrough);
-        assert_eq!(
-            effects,
-            vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)]
-        );
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Hotkey));
+        let mut expected = vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)];
+        expected.extend(ENTER_HOTKEY);
+        assert_eq!(effects, expected);
     }
 
     #[test]
-    fn show_from_tray_does_nothing_while_open() {
+    fn show_from_tray_enters_draw_mode_while_open() {
         let mut ctl = ModeController::default();
+        assert_eq!(ctl.handle(Intent::ShowFromTray), ENTER_HOTKEY);
+        // Already drawing: nothing to do.
         assert!(ctl.handle(Intent::ShowFromTray).is_empty());
-        ctl.handle(Intent::HotkeyDraw);
-        assert!(ctl.handle(Intent::ShowFromTray).is_empty());
+    }
+
+    #[test]
+    fn hide_from_tray_returns_to_pass_through() {
+        let mut ctl = ModeController::default();
+        assert!(ctl.handle(Intent::HideFromTray).is_empty());
+        ctl.handle(Intent::PenSeen);
+        assert_eq!(ctl.handle(Intent::HideFromTray), EXIT);
     }
 
     #[test]
