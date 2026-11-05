@@ -1,3 +1,4 @@
+mod autostart;
 mod history;
 mod ink;
 mod input;
@@ -18,6 +19,10 @@ pub fn run() {
     tauri::Builder::default()
         // A second launch must not start a second DigiPen.
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .manage(history::SharedHistory::default())
         .manage(selection::SharedSelection::default())
         .invoke_handler(tauri::generate_handler![
@@ -44,6 +49,7 @@ pub fn run() {
                 settings.get().tool_state_patch(),
             ));
             app.manage(settings);
+            autostart::apply_saved(app.handle());
             mode_runtime::start(app.handle())?;
             tray::create(app.handle())?;
             windows_mgr::create_all(app.handle())?;

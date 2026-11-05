@@ -8,7 +8,7 @@ use tauri::{
 };
 
 use crate::{
-    ink,
+    autostart, ink,
     mode::Intent,
     mode_runtime,
     settings::{SettingsStore, Smoothing},
@@ -21,12 +21,14 @@ const HIDE_INK: &str = "hide-ink";
 const CLEAR_ALL: &str = "clear-all";
 const PRESSURE: &str = "pressure";
 const SMOOTHING_PREFIX: &str = "smoothing-";
+const AUTOSTART: &str = "autostart";
 const QUIT: &str = "quit";
 
 /// Menu items whose check marks follow DigiPen's state.
 struct TrayItems {
     hide_ink: CheckMenuItem<Wry>,
     pressure: CheckMenuItem<Wry>,
+    start_with_windows: CheckMenuItem<Wry>,
     smoothing: Vec<(Smoothing, CheckMenuItem<Wry>)>,
 }
 
@@ -65,6 +67,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .map(|(_, item)| item as &dyn tauri::menu::IsMenuItem<Wry>)
         .collect();
     let smoothing_menu = Submenu::with_items(app, "Smoothing", true, &smoothing_refs)?;
+    let start_with_windows = CheckMenuItem::with_id(
+        app,
+        AUTOSTART,
+        "Start with Windows",
+        true,
+        settings.autostart,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, QUIT, "Quit DigiPen", true, None::<&str>)?;
 
     let menu = Menu::with_items(
@@ -78,6 +88,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &PredefinedMenuItem::separator(app)?,
             &pressure,
             &smoothing_menu,
+            &start_with_windows,
             &PredefinedMenuItem::separator(app)?,
             &quit,
         ],
@@ -86,6 +97,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     app.manage(TrayItems {
         hide_ink,
         pressure,
+        start_with_windows,
         smoothing,
     });
 
@@ -121,6 +133,14 @@ fn on_menu(app: &AppHandle, id: &str) {
                 .is_checked()
                 .unwrap_or(true);
             tool_state::update(app, object(json!({ "pressureEnabled": enabled })));
+        }
+        AUTOSTART => {
+            let enabled = app
+                .state::<TrayItems>()
+                .start_with_windows
+                .is_checked()
+                .unwrap_or(true);
+            autostart::set(app, enabled);
         }
         QUIT => app.exit(0),
         _ => {
