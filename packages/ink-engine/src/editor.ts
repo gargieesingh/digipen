@@ -1,10 +1,11 @@
 import { ChangeTracker, applyChange, revertChange, type Change } from "./changes";
 import { cutStroke, eraserTouches } from "./erase";
-import { bboxOfPoints } from "./geometry";
+import { bboxOfPoints, distance } from "./geometry";
 import { newId } from "./ids";
 import { Scene } from "./scene";
 import { DEFAULT_TOOL_STATE, type EraserMode, type ToolState } from "./toolState";
-import type { Point, StrokeElement, Vec2 } from "./types";
+import { constrainShape, shapeBBox } from "./shapes";
+import type { Point, ShapeElement, StrokeElement, Vec2 } from "./types";
 
 export interface PointerSample {
   x: number;
@@ -51,11 +52,14 @@ export const DEFAULT_PRESSURE = 0.5;
  * be spread over several monitors, so each editor keeps more than that.
  */
 const REMEMBERED_CHANGES = 64;
+/** Drags shorter than this (CSS px) are clicks and create no shape. */
+const MIN_SHAPE_SIZE = 3;
 /** Points closer than this to the previous one (CSS px) add nothing and are dropped. */
 const MIN_POINT_DISTANCE = 0.5;
 
 type Gesture =
   | { kind: "stroke"; stroke: LiveStroke & { points: Point[] }; info: PointerInfo }
+  | { kind: "shape"; from: Vec2; to: Vec2 }
   | {
       kind: "erase";
       mode: EraserMode;
@@ -73,6 +77,7 @@ export class Editor {
   private state: ToolState = DEFAULT_TOOL_STATE;
   private gesture: Gesture | null = null;
   private readonly changes = new Map<string, Change>();
+  private shift = false;
 
   constructor(private readonly events: EditorEvents = {}) {}
 
@@ -93,6 +98,17 @@ export class Editor {
     return this.gesture?.kind === "stroke" ? this.gesture.stroke : null;
   }
 
+  /** Whether Shift is held (constrains shapes). */
+  setShift(shift: boolean): void {
+    this.shift = shift;
+  }
+
+  /** The shape being dragged out, as it would be committed now. */
+  get liveShape(): ShapeElement | null {
+    const g = this.gesture;
+    return g?.kind === "shape" ? this.buildShape(g.from, g.to, "live") : null;
+  }
+
   /** The eraser circle while erasing. */
   get liveEraser(): LiveEraser | null {
     const g = this.gesture;
@@ -111,6 +127,10 @@ export class Editor {
         tracker: new ChangeTracker(this.scene),
       };
       this.eraseAlong(point, point);
+    } else if (this.state.tool === "shape") {
+      const point = { x: sample.x, y: sample.y };
+      this.shift = info.shift;
+      this.gesture = { kind: "shape", from: point, to: point };
     } else if (this.state.tool === "pen" || this.state.tool === "highlighter") {
       const tool = this.state.tool;
       this.gesture = {
@@ -130,7 +150,10 @@ export class Editor {
   pointerMove(samples: readonly PointerSample[]): void {
     const gesture = this.gesture;
     if (!gesture) return;
-    if (gesture.kind === "erase") {
+    if (gesture.kind === "shape") {
+      const last = samples[samples.length - 1];
+      if (last) gesture.to = { x: last.x, y: last.y };
+    } else if (gesture.kind === "erase") {
       for (const sample of samples) this.eraseAlong(gesture.last, { x: sample.x, y: sample.y });
     } else if (gesture.kind === "stroke") {
       for (const sample of samples) {
@@ -148,6 +171,13 @@ export class Editor {
     this.gesture = null;
     if (gesture?.kind === "stroke") this.finishStroke(gesture.stroke);
     if (gesture?.kind === "erase") this.record(gesture.tracker);
+    if (gesture?.kind === "shape" && distance(gesture.from, gesture.to) >= MIN_SHAPE_SIZE) {
+      const shape = this.buildShape(gesture.from, gesture.to, newId());
+      this.commit((tracker) => {
+        this.scene.add(shape);
+        tracker.created(shape.id);
+      });
+    }
   }
 
   /** Reverts one of this editor's changes. Returns false if it is unknown. */
@@ -207,6 +237,22 @@ export class Editor {
       }
     }
     if (changed) this.events.onSceneChange?.();
+  }
+
+  private buildShape(from: Vec2, rawTo: Vec2, id: string): ShapeElement {
+    const shape = this.state.shape;
+    const width = this.state.widths.shape;
+    const to = constrainShape(shape, from, rawTo, this.shift);
+    return {
+      id,
+      kind: "shape",
+      shape,
+      from,
+      to,
+      filled: this.state.filled,
+      style: { color: this.state.color, width },
+      bbox: shapeBBox(shape, from, to, width),
+    };
   }
 
   private toPoint(sample: PointerSample, info: PointerInfo): Point {

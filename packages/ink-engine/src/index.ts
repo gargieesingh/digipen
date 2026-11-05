@@ -8,3 +8,4 @@ export * from "./changes";
 export * from "./editor";
 export * from "./render";
 export * from "./erase";
+export * from "./shapes";
