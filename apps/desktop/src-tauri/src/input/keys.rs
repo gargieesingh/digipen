@@ -8,6 +8,8 @@ pub const VK_ESCAPE: u32 = 0x1B;
 pub const VK_MENU: u32 = 0x12;
 pub const VK_LMENU: u32 = 0xA4;
 pub const VK_RMENU: u32 = 0xA5;
+pub const VK_DELETE: u32 = 0x2E;
+pub const VK_BACK: u32 = 0x08;
 pub const VK_SHIFT: u32 = 0x10;
 pub const VK_LSHIFT: u32 = 0xA0;
 pub const VK_RSHIFT: u32 = 0xA1;
@@ -26,6 +28,15 @@ pub struct Modifiers {
     pub shift: bool,
     pub alt: bool,
     pub win: bool,
+}
+
+/// Keys DigiPen currently takes for itself (they never reach apps while captured).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Captures {
+    /// Esc: in draw mode.
+    pub escape: bool,
+    /// Delete/Backspace: in draw mode while something is selected.
+    pub delete: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -68,6 +79,7 @@ impl KeyTracker {
     /// - Ctrl+Shift+D (exactly those modifiers) enters draw mode and is swallowed.
     /// - Esc exits draw mode; it is swallowed only while DigiPen captures it, so in
     ///   pass-through mode Esc keeps working normally in every app.
+    /// - Delete/Backspace delete the selection while captured.
     /// - Alt alone reports AltDown/AltUp; any other key while Alt is held reports AltCombo.
     ///   Alt itself is never swallowed, so Alt shortcuts keep working.
     pub fn observe(
@@ -75,7 +87,7 @@ impl KeyTracker {
         vk: u32,
         down: bool,
         mods: Modifiers,
-        escape_captured: bool,
+        captures: Captures,
     ) -> KeyDecision {
         if is_alt(vk) {
             return self.observe_alt(down, mods);
@@ -98,8 +110,12 @@ impl KeyTracker {
                 intent: Some(Intent::HotkeyDraw),
                 swallow: true,
             },
-            VK_ESCAPE if escape_captured => KeyDecision {
+            VK_ESCAPE if captures.escape => KeyDecision {
                 intent: down.then_some(Intent::Escape),
+                swallow: true,
+            },
+            VK_DELETE | VK_BACK if captures.delete => KeyDecision {
+                intent: down.then_some(Intent::DeleteSelection),
                 swallow: true,
             },
             _ if combo => KeyDecision::notify(Intent::AltCombo),
@@ -137,6 +153,15 @@ mod tests {
         alt: false,
         win: false,
     };
+    const NO_CAPTURE: Captures = Captures {
+        escape: false,
+        delete: false,
+    };
+    const ESC: Captures = Captures {
+        escape: true,
+        delete: false,
+    };
+
     const CTRL_SHIFT: Modifiers = Modifiers {
         ctrl: true,
         shift: true,
@@ -145,7 +170,7 @@ mod tests {
 
     #[test]
     fn ctrl_shift_d_enters_draw_mode() {
-        let decision = KeyTracker::new().observe(VK_D, true, CTRL_SHIFT, false);
+        let decision = KeyTracker::new().observe(VK_D, true, CTRL_SHIFT, NO_CAPTURE);
         assert_eq!(decision.intent, Some(Intent::HotkeyDraw));
         assert!(decision.swallow);
     }
@@ -154,7 +179,7 @@ mod tests {
     fn d_with_other_modifiers_is_ignored() {
         let mut keys = KeyTracker::new();
         assert_eq!(
-            keys.observe(VK_D, true, NONE, false),
+            keys.observe(VK_D, true, NONE, NO_CAPTURE),
             KeyDecision::default()
         );
         let with_alt = Modifiers {
@@ -162,7 +187,7 @@ mod tests {
             ..CTRL_SHIFT
         };
         assert_eq!(
-            keys.observe(VK_D, true, with_alt, false),
+            keys.observe(VK_D, true, with_alt, NO_CAPTURE),
             KeyDecision::default()
         );
         let ctrl_only = Modifiers {
@@ -170,24 +195,24 @@ mod tests {
             ..CTRL_SHIFT
         };
         assert_eq!(
-            keys.observe(VK_D, true, ctrl_only, false),
+            keys.observe(VK_D, true, ctrl_only, NO_CAPTURE),
             KeyDecision::default()
         );
     }
 
     #[test]
     fn escape_passes_through_when_not_captured() {
-        let decision = KeyTracker::new().observe(VK_ESCAPE, true, NONE, false);
+        let decision = KeyTracker::new().observe(VK_ESCAPE, true, NONE, NO_CAPTURE);
         assert_eq!(decision, KeyDecision::default());
     }
 
     #[test]
     fn escape_is_swallowed_in_draw_mode() {
         let mut keys = KeyTracker::new();
-        let down = keys.observe(VK_ESCAPE, true, NONE, true);
+        let down = keys.observe(VK_ESCAPE, true, NONE, ESC);
         assert_eq!(down.intent, Some(Intent::Escape));
         assert!(down.swallow);
-        let up = keys.observe(VK_ESCAPE, false, NONE, true);
+        let up = keys.observe(VK_ESCAPE, false, NONE, ESC);
         assert_eq!(up.intent, None);
         assert!(up.swallow);
     }
@@ -197,13 +222,16 @@ mod tests {
         let mut keys = KeyTracker::new();
         for vk in [VK_MENU, VK_LMENU, VK_RMENU] {
             assert_eq!(
-                keys.observe(vk, true, NONE, false),
+                keys.observe(vk, true, NONE, NO_CAPTURE),
                 KeyDecision::notify(Intent::AltDown)
             );
             // Auto-repeat.
-            assert_eq!(keys.observe(vk, true, NONE, false), KeyDecision::default());
             assert_eq!(
-                keys.observe(vk, false, NONE, false),
+                keys.observe(vk, true, NONE, NO_CAPTURE),
+                KeyDecision::default()
+            );
+            assert_eq!(
+                keys.observe(vk, false, NONE, NO_CAPTURE),
                 KeyDecision::notify(Intent::AltUp)
             );
         }
@@ -212,24 +240,24 @@ mod tests {
     #[test]
     fn another_key_while_alt_is_held_is_a_combo() {
         let mut keys = KeyTracker::new();
-        keys.observe(VK_LMENU, true, NONE, false);
+        keys.observe(VK_LMENU, true, NONE, NO_CAPTURE);
         const VK_TAB: u32 = 0x09;
         assert_eq!(
-            keys.observe(VK_TAB, true, NONE, false),
+            keys.observe(VK_TAB, true, NONE, NO_CAPTURE),
             KeyDecision::notify(Intent::AltCombo)
         );
         // Reported once.
         assert_eq!(
-            keys.observe(VK_TAB, true, NONE, false),
+            keys.observe(VK_TAB, true, NONE, NO_CAPTURE),
             KeyDecision::default()
         );
         assert_eq!(
-            keys.observe(VK_LMENU, false, NONE, false),
+            keys.observe(VK_LMENU, false, NONE, NO_CAPTURE),
             KeyDecision::notify(Intent::AltUp)
         );
         // A fresh Alt press is a new gesture.
         assert_eq!(
-            keys.observe(VK_LMENU, true, NONE, false),
+            keys.observe(VK_LMENU, true, NONE, NO_CAPTURE),
             KeyDecision::notify(Intent::AltDown)
         );
     }
@@ -240,17 +268,17 @@ mod tests {
         // Ctrl+Alt / AltGr.
         let ctrl = Modifiers { ctrl: true, ..NONE };
         assert_eq!(
-            keys.observe(VK_RMENU, true, ctrl, false),
+            keys.observe(VK_RMENU, true, ctrl, NO_CAPTURE),
             KeyDecision::default()
         );
         const VK_E: u32 = 0x45;
         assert_eq!(
-            keys.observe(VK_E, true, ctrl, false),
+            keys.observe(VK_E, true, ctrl, NO_CAPTURE),
             KeyDecision::default()
         );
         // Releasing still reports AltUp so a stale draw gesture can never linger.
         assert_eq!(
-            keys.observe(VK_RMENU, false, NONE, false),
+            keys.observe(VK_RMENU, false, NONE, NO_CAPTURE),
             KeyDecision::notify(Intent::AltUp)
         );
     }
@@ -258,8 +286,8 @@ mod tests {
     #[test]
     fn escape_while_alt_drawing_exits() {
         let mut keys = KeyTracker::new();
-        keys.observe(VK_LMENU, true, NONE, false);
-        let decision = keys.observe(VK_ESCAPE, true, NONE, true);
+        keys.observe(VK_LMENU, true, NONE, NO_CAPTURE);
+        let decision = keys.observe(VK_ESCAPE, true, NONE, ESC);
         assert_eq!(decision.intent, Some(Intent::Escape));
         assert!(decision.swallow);
     }
@@ -268,15 +296,15 @@ mod tests {
     fn reports_shift_changes_once() {
         let mut keys = KeyTracker::new();
         assert_eq!(
-            keys.observe(VK_LSHIFT, true, NONE, false),
+            keys.observe(VK_LSHIFT, true, NONE, NO_CAPTURE),
             KeyDecision::notify(Intent::ShiftChanged(true))
         );
         assert_eq!(
-            keys.observe(VK_LSHIFT, true, NONE, false),
+            keys.observe(VK_LSHIFT, true, NONE, NO_CAPTURE),
             KeyDecision::default()
         );
         assert_eq!(
-            keys.observe(VK_LSHIFT, false, NONE, false),
+            keys.observe(VK_LSHIFT, false, NONE, NO_CAPTURE),
             KeyDecision::notify(Intent::ShiftChanged(false))
         );
     }
@@ -284,18 +312,36 @@ mod tests {
     #[test]
     fn alt_shift_is_a_combo() {
         let mut keys = KeyTracker::new();
-        keys.observe(VK_LMENU, true, NONE, false);
+        keys.observe(VK_LMENU, true, NONE, NO_CAPTURE);
         assert_eq!(
-            keys.observe(VK_LSHIFT, true, NONE, false),
+            keys.observe(VK_LSHIFT, true, NONE, NO_CAPTURE),
             KeyDecision::notify(Intent::AltCombo)
         );
+    }
+
+    #[test]
+    fn delete_and_backspace_delete_the_selection_only_when_captured() {
+        let mut keys = KeyTracker::new();
+        let captured = Captures {
+            escape: true,
+            delete: true,
+        };
+        for vk in [VK_DELETE, VK_BACK] {
+            assert_eq!(keys.observe(vk, true, NONE, ESC), KeyDecision::default());
+            let down = keys.observe(vk, true, NONE, captured);
+            assert_eq!(down.intent, Some(Intent::DeleteSelection));
+            assert!(down.swallow);
+            let up = keys.observe(vk, false, NONE, captured);
+            assert_eq!(up.intent, None);
+            assert!(up.swallow);
+        }
     }
 
     #[test]
     fn stray_alt_up_is_ignored() {
         let mut keys = KeyTracker::new();
         assert_eq!(
-            keys.observe(VK_LMENU, false, NONE, false),
+            keys.observe(VK_LMENU, false, NONE, NO_CAPTURE),
             KeyDecision::default()
         );
     }

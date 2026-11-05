@@ -3,6 +3,7 @@ mod input;
 mod mode;
 mod mode_runtime;
 mod platform;
+mod selection;
 mod tool_state;
 mod tray;
 mod windows_mgr;
@@ -15,6 +16,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
         .manage(tool_state::SharedToolState::default())
         .manage(history::SharedHistory::default())
+        .manage(selection::SharedSelection::default())
         .invoke_handler(tauri::generate_handler![
             mode_runtime::close_digipen,
             mode_runtime::set_stroke_active,
@@ -25,6 +27,8 @@ pub fn run() {
             history::undo,
             history::redo,
             history::get_history_state,
+            selection::set_selection_active,
+            selection::delete_selection,
         ])
         .setup(|app| {
             mode_runtime::start(app.handle())?;

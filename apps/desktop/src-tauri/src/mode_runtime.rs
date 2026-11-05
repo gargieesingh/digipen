@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::{
     history, input,
     mode::{Effect, Intent, ModeController},
-    windows_mgr,
+    selection, windows_mgr,
 };
 
 /// Event sent to every WebView with the new mode name ("draw" or "pass-through").
@@ -72,9 +72,17 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
         .spawn(move || {
             let mut controller = ModeController::default();
             for intent in received {
-                if let Intent::ShiftChanged(down) = intent {
-                    let _ = app.emit(SHIFT_CHANGED_EVENT, down);
-                    continue;
+                // Forwarded to the WebViews; they never change the mode.
+                match intent {
+                    Intent::ShiftChanged(down) => {
+                        let _ = app.emit(SHIFT_CHANGED_EVENT, down);
+                        continue;
+                    }
+                    Intent::DeleteSelection => {
+                        selection::request_delete(&app);
+                        continue;
+                    }
+                    _ => {}
                 }
                 track_alt_hold(intent, &timer_sender);
                 for effect in controller.handle(intent) {
@@ -124,8 +132,9 @@ fn apply(app: &AppHandle, effect: Effect) {
         Effect::HideToolbar => windows_mgr::hide_toolbar(app),
         Effect::DestroyWindows => {
             windows_mgr::destroy_all(app);
-            // The ink is gone, so nothing is left to undo.
+            // The ink is gone, so nothing is left to undo or select.
             history::clear(app);
+            selection::clear(app);
         }
         Effect::CreateWindows => {
             if let Err(err) = windows_mgr::create_all(app) {
