@@ -19,6 +19,8 @@ use crate::mode::Intent;
 static HOTKEYS_ENABLED: AtomicBool = AtomicBool::new(true);
 /// Alt is currently being used to draw; its release must not open the app's menu bar.
 static ALT_DRAWING: AtomicBool = AtomicBool::new(false);
+/// Text is being typed into an overlay: Esc and Delete must reach the text box.
+static TEXT_EDITING: AtomicBool = AtomicBool::new(false);
 /// Whether any overlay has a selection (Delete/Backspace delete it in draw mode).
 static SELECTION_ACTIVE: AtomicBool = AtomicBool::new(false);
 /// Whether Esc is currently DigiPen's (true in draw mode). When false, Esc reaches apps.
@@ -62,15 +64,19 @@ pub fn set_escape_captured(captured: bool) {
     ESCAPE_CAPTURED.store(captured, Ordering::Relaxed);
 }
 
+pub fn set_text_editing(editing: bool) {
+    TEXT_EDITING.store(editing, Ordering::Relaxed);
+}
+
 pub fn set_selection_active(active: bool) {
     SELECTION_ACTIVE.store(active, Ordering::Relaxed);
 }
 
 /// Keys DigiPen takes right now: Esc in draw mode, Delete/Backspace when there is also a
-/// selection.
+/// selection. Nothing is taken while text is being typed.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn captures() -> keys::Captures {
-    let escape = ESCAPE_CAPTURED.load(Ordering::Relaxed);
+    let escape = ESCAPE_CAPTURED.load(Ordering::Relaxed) && !TEXT_EDITING.load(Ordering::Relaxed);
     keys::Captures {
         escape,
         delete: escape && SELECTION_ACTIVE.load(Ordering::Relaxed),

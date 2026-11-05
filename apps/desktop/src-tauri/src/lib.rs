@@ -4,6 +4,7 @@ mod mode;
 mod mode_runtime;
 mod platform;
 mod selection;
+mod text_input;
 mod tool_state;
 mod tray;
 mod windows_mgr;
@@ -29,6 +30,8 @@ pub fn run() {
             history::get_history_state,
             selection::set_selection_active,
             selection::delete_selection,
+            text_input::begin_text_input,
+            text_input::end_text_input,
         ])
         .setup(|app| {
             mode_runtime::start(app.handle())?;

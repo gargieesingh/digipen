@@ -141,7 +141,13 @@ fn apply(app: &AppHandle, effect: Effect) {
                 eprintln!("DigiPen: failed to create windows: {err}");
             }
         }
-        Effect::SetHotkeysEnabled(enabled) => input::set_hotkeys_enabled(enabled),
+        Effect::SetHotkeysEnabled(enabled) => {
+            input::set_hotkeys_enabled(enabled);
+            if !enabled {
+                // The windows (and any text box) are gone.
+                input::set_text_editing(false);
+            }
+        }
         Effect::SuppressAltMenu => input::suppress_alt_menu(),
         Effect::EmitModeChanged(mode) => {
             if let Err(err) = app.emit(MODE_CHANGED_EVENT, mode.as_str()) {

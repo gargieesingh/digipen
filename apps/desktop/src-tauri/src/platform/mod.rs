@@ -37,3 +37,28 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
         window.set_always_on_top(true)
     }
 }
+
+/// Lets an overlay take keyboard focus so text can be typed into it.
+pub fn begin_keyboard_focus(window: &WebviewWindow) -> tauri::Result<()> {
+    #[cfg(windows)]
+    {
+        windows::begin_keyboard_focus(window)
+    }
+    #[cfg(not(windows))]
+    {
+        window.set_focus()
+    }
+}
+
+/// Makes the overlay non-focusable again and gives focus back to the app that had it.
+pub fn end_keyboard_focus(window: &WebviewWindow) -> tauri::Result<()> {
+    #[cfg(windows)]
+    {
+        windows::end_keyboard_focus(window)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Ok(())
+    }
+}
