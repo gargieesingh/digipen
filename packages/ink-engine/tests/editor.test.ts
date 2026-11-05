@@ -150,3 +150,26 @@ describe("Editor clear all", () => {
     expect(new Editor().clearAll()).toBeNull();
   });
 });
+
+describe("Editor pen prediction", () => {
+  it("shows predicted points live but never commits them", () => {
+    const editor = new Editor();
+    editor.pointerDown(sample(0, 0), pen);
+    editor.pointerMove([sample(10, 0)]);
+    editor.setPredicted([sample(15, 0), sample(20, 0)]);
+    expect(editor.liveStroke?.points.map((p) => p.x)).toEqual([0, 10, 15, 20]);
+    editor.pointerMove([sample(12, 0)]);
+    editor.setPredicted([]);
+    expect(editor.liveStroke?.points.map((p) => p.x)).toEqual([0, 10, 12]);
+    editor.setPredicted([sample(30, 0)]);
+    editor.pointerUp();
+    const [element] = [...editor.scene];
+    expect(element?.kind === "stroke" && element.points.map((p) => p.x)).toEqual([0, 10, 12]);
+  });
+
+  it("ignores predictions outside a stroke", () => {
+    const editor = new Editor();
+    editor.setPredicted([sample(5, 5)]);
+    expect(editor.liveStroke).toBeNull();
+  });
+});

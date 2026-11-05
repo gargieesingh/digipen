@@ -233,6 +233,8 @@ export class InkController {
     this.editor.setShift(e.shiftKey || this.externalShift);
     const coalesced = e.getCoalescedEvents?.() ?? [];
     this.editor.pointerMove((coalesced.length > 0 ? coalesced : [e]).map(toSample));
+    // Draw slightly ahead of the pen where the browser predicts it is going (Chromium).
+    this.editor.setPredicted((e.getPredictedEvents?.() ?? []).slice(0, 2).map(toSample));
     this.scheduleLive();
   }
 

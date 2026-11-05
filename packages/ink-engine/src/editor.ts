@@ -127,6 +127,8 @@ export class Editor {
   private shift = false;
   private selected = new Set<string>();
   private textEdit: TextEditRequest | null = null;
+  /** Points the browser predicts the pen will reach next; shown live, never committed. */
+  private predicted: Point[] = [];
   private readonly measureLine: MeasureLine;
 
   constructor(
@@ -234,7 +236,20 @@ export class Editor {
   }
 
   get liveStroke(): LiveStroke | null {
-    return this.gesture?.kind === "stroke" ? this.gesture.stroke : null;
+    const g = this.gesture;
+    if (g?.kind !== "stroke") return null;
+    if (this.predicted.length === 0) return g.stroke;
+    return { ...g.stroke, points: [...g.stroke.points, ...this.predicted] };
+  }
+
+  /**
+   * Sets predicted samples (from the browser's pointer prediction) that extend the live
+   * stroke a little ahead of the pen to hide latency. They are replaced on every move and
+   * dropped when the stroke ends.
+   */
+  setPredicted(samples: readonly PointerSample[]): void {
+    const g = this.gesture;
+    this.predicted = g?.kind === "stroke" ? samples.map((s) => this.toPoint(s, g.info)) : [];
   }
 
   /** Ids of the selected elements, bottom to top. */
@@ -406,6 +421,7 @@ export class Editor {
   pointerUp(): void {
     const gesture = this.gesture;
     this.gesture = null;
+    this.predicted = [];
     if (gesture?.kind === "stroke") this.finishStroke(gesture.stroke);
     if (gesture?.kind === "erase") this.record(gesture.tracker);
     if (gesture?.kind === "move" || gesture?.kind === "resize") {
@@ -453,6 +469,7 @@ export class Editor {
   cancel(): void {
     const gesture = this.gesture;
     this.gesture = null;
+    this.predicted = [];
     if (gesture?.kind === "erase" || gesture?.kind === "move" || gesture?.kind === "resize") {
       this.record(gesture.tracker);
     }
