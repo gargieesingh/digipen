@@ -8,9 +8,16 @@ pub const VK_ESCAPE: u32 = 0x1B;
 pub const VK_MENU: u32 = 0x12;
 pub const VK_LMENU: u32 = 0xA4;
 pub const VK_RMENU: u32 = 0xA5;
+pub const VK_SHIFT: u32 = 0x10;
+pub const VK_LSHIFT: u32 = 0xA0;
+pub const VK_RSHIFT: u32 = 0xA1;
 
 fn is_alt(vk: u32) -> bool {
     matches!(vk, VK_MENU | VK_LMENU | VK_RMENU)
+}
+
+fn is_shift(vk: u32) -> bool {
+    matches!(vk, VK_SHIFT | VK_LSHIFT | VK_RSHIFT)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -42,6 +49,7 @@ impl KeyDecision {
 /// alone can mean "draw", while Alt+anything stays a normal shortcut.
 #[derive(Debug, Default)]
 pub struct KeyTracker {
+    shift_down: bool,
     alt_down: bool,
     /// Another key was pressed while Alt was down (Alt+Tab…), or Alt was pressed together
     /// with another modifier (Ctrl+Alt, AltGr…): this Alt press is not a draw gesture.
@@ -51,6 +59,7 @@ pub struct KeyTracker {
 impl KeyTracker {
     pub const fn new() -> Self {
         Self {
+            shift_down: false,
             alt_down: false,
             alt_combo: false,
         }
@@ -70,6 +79,18 @@ impl KeyTracker {
     ) -> KeyDecision {
         if is_alt(vk) {
             return self.observe_alt(down, mods);
+        }
+        if is_shift(vk) {
+            // Shift is never swallowed.
+            if down == self.shift_down {
+                return KeyDecision::default(); // Auto-repeat.
+            }
+            self.shift_down = down;
+            // Alt+Shift (keyboard layout switch) is an Alt shortcut, not a draw gesture.
+            if down && self.alt_down && !std::mem::replace(&mut self.alt_combo, true) {
+                return KeyDecision::notify(Intent::AltCombo);
+            }
+            return KeyDecision::notify(Intent::ShiftChanged(down));
         }
         let combo = down && self.alt_down && !std::mem::replace(&mut self.alt_combo, true);
         match vk {
@@ -241,6 +262,33 @@ mod tests {
         let decision = keys.observe(VK_ESCAPE, true, NONE, true);
         assert_eq!(decision.intent, Some(Intent::Escape));
         assert!(decision.swallow);
+    }
+
+    #[test]
+    fn reports_shift_changes_once() {
+        let mut keys = KeyTracker::new();
+        assert_eq!(
+            keys.observe(VK_LSHIFT, true, NONE, false),
+            KeyDecision::notify(Intent::ShiftChanged(true))
+        );
+        assert_eq!(
+            keys.observe(VK_LSHIFT, true, NONE, false),
+            KeyDecision::default()
+        );
+        assert_eq!(
+            keys.observe(VK_LSHIFT, false, NONE, false),
+            KeyDecision::notify(Intent::ShiftChanged(false))
+        );
+    }
+
+    #[test]
+    fn alt_shift_is_a_combo() {
+        let mut keys = KeyTracker::new();
+        keys.observe(VK_LMENU, true, NONE, false);
+        assert_eq!(
+            keys.observe(VK_LSHIFT, true, NONE, false),
+            KeyDecision::notify(Intent::AltCombo)
+        );
     }
 
     #[test]
