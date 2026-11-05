@@ -1,5 +1,5 @@
 import { widthToolFor, type ToolState } from "@digipen/ink-engine";
-import { Highlighter, MousePointer2, PaintBucket, Redo2 } from "lucide-react";
+import { Highlighter, MousePointer2, PaintBucket, Redo2, Type } from "lucide-react";
 import type { HistoryState } from "../shared/history";
 import { redo } from "../shared/history";
 import type { ToolStatePatch } from "../shared/toolState";
@@ -27,6 +27,12 @@ export function MenuPanel({
           icon={<Highlighter {...ICON} />}
           active={state.tool === "highlighter"}
           onClick={() => update({ tool: "highlighter" })}
+        />
+        <MenuItem
+          label="Text"
+          icon={<Type {...ICON} />}
+          active={state.tool === "text"}
+          onClick={() => update({ tool: "text" })}
         />
         <MenuItem
           label="Select"

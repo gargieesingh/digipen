@@ -1,6 +1,8 @@
 import {
   Editor,
+  textFont,
   type Change,
+  type TextEditRequest,
   clearCanvas,
   drawEraserCircle,
   drawLaser,
@@ -64,6 +66,18 @@ export interface InkControllerEvents {
   onCommit?(change: Change): void;
   /** This overlay's selection became empty (false) or non-empty (true). */
   onSelectionActive?(active: boolean): void;
+  /** Text editing started (show the text box) or ended (null). */
+  onTextEdit?(request: TextEditRequest | null): void;
+}
+
+/** Measures text with the same font the renderer uses. */
+function canvasMeasure(): (line: string, fontSize: number) => number {
+  const ctx = document.createElement("canvas").getContext("2d");
+  return (line, fontSize) => {
+    if (!ctx) return line.length * fontSize * 0.55;
+    ctx.font = textFont(fontSize);
+    return ctx.measureText(line).width;
+  };
 }
 
 export class InkController {
@@ -83,21 +97,29 @@ export class InkController {
   private externalShift = false;
 
   constructor(private readonly events: InkControllerEvents = {}) {
-    this.editor = new Editor({
-      onCommit: (change) => {
-        this.redrawCommitted();
-        this.events.onCommit?.(change);
+    this.editor = new Editor(
+      {
+        onCommit: (change) => {
+          this.redrawCommitted();
+          this.events.onCommit?.(change);
+        },
+        onSceneChange: () => this.scheduleCommitted(),
+        onSelectionChange: (selected) => {
+          this.scheduleLive();
+          const active = selected.length > 0;
+          if (active !== this.selectionActive) {
+            this.selectionActive = active;
+            this.events.onSelectionActive?.(active);
+          }
+        },
+        onTextEdit: (request) => {
+          this.events.onTextEdit?.(request);
+          // Typing counts as an ongoing gesture, so mode changes wait for it to finish.
+          this.syncStrokeActive();
+        },
       },
-      onSceneChange: () => this.scheduleCommitted(),
-      onSelectionChange: (selected) => {
-        this.scheduleLive();
-        const active = selected.length > 0;
-        if (active !== this.selectionActive) {
-          this.selectionActive = active;
-          this.events.onSelectionActive?.(active);
-        }
-      },
-    });
+      { measureLine: canvasMeasure() },
+    );
   }
 
   attach(committed: HTMLCanvasElement, live: HTMLCanvasElement): () => void {
@@ -130,6 +152,24 @@ export class InkController {
     this.scheduleLive();
   }
 
+  /** Double-click: edits the text under the pointer. */
+  doubleClick(e: MouseEvent): void {
+    if (this.drawing && this.editor.doubleClick({ x: e.clientX, y: e.clientY })) {
+      this.scheduleLive();
+    }
+  }
+
+  /** The text box changed. */
+  setEditingText(text: string): void {
+    this.editor.setEditingText(text);
+  }
+
+  /** The text box was finished (Esc / Ctrl+Enter). */
+  commitText(): void {
+    const text = this.editor.editingText;
+    if (text) this.editor.commitText(text.text);
+  }
+
   /** Deletes this overlay's selection (Delete key or the toolbar's delete button). */
   deleteSelection(): void {
     this.editor.deleteSelection();
@@ -142,7 +182,11 @@ export class InkController {
       this.editor.pointerUp();
       this.scheduleLive();
     }
-    if (!drawing) this.editor.clearSelection();
+    if (!drawing) {
+      this.editor.clearSelection();
+      const text = this.editor.editingText;
+      if (text) this.editor.commitText(text.text);
+    }
     this.syncStrokeActive();
   }
 
@@ -211,7 +255,7 @@ export class InkController {
 
   /** Reports stroke start/end once per change. */
   private syncStrokeActive(): void {
-    const active = this.editor.isActive;
+    const active = this.editor.isActive || this.editor.editingText !== null;
     if (active !== this.strokeActive) {
       this.strokeActive = active;
       this.events.onStrokeActive?.(active);
@@ -231,7 +275,9 @@ export class InkController {
     const ctx = this.committed && fitCanvas(this.committed);
     if (!ctx) return;
     clearCanvas(ctx);
-    drawScene(ctx, this.editor.scene);
+    // Text being edited is shown by the text box instead.
+    const editing = this.editor.editingText?.id;
+    drawScene(ctx, this.editor.scene, editing ? new Set([editing]) : undefined);
   }
 
   private scheduleCommitted(): void {
