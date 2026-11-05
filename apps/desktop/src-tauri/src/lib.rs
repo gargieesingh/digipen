@@ -6,23 +6,24 @@ mod mode_runtime;
 mod platform;
 mod screenshot;
 mod selection;
+mod settings;
 mod text_input;
 mod tool_state;
 mod tray;
 mod windows_mgr;
 
-use tauri::RunEvent;
+use tauri::{Manager, RunEvent};
 
 pub fn run() {
     tauri::Builder::default()
         // A second launch must not start a second DigiPen.
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
-        .manage(tool_state::SharedToolState::default())
         .manage(history::SharedHistory::default())
         .manage(selection::SharedSelection::default())
         .invoke_handler(tauri::generate_handler![
             mode_runtime::close_digipen,
             mode_runtime::set_stroke_active,
+            mode_runtime::get_mode,
             tool_state::get_tool_state,
             tool_state::update_tool_state,
             windows_mgr::resize_toolbar,
@@ -38,6 +39,11 @@ pub fn run() {
             screenshot::screenshot,
         ])
         .setup(|app| {
+            let settings = settings::SettingsStore::load(app.handle());
+            app.manage(tool_state::SharedToolState::with(
+                settings.get().tool_state_patch(),
+            ));
+            app.manage(settings);
             mode_runtime::start(app.handle())?;
             tray::create(app.handle())?;
             windows_mgr::create_all(app.handle())?;
