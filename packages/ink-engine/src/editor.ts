@@ -258,6 +258,22 @@ export class Editor {
     this.events.onSelectionChange?.([]);
   }
 
+  /** Removes every element as one undoable change (text being typed is discarded). */
+  clearAll(): Change | null {
+    this.cancel();
+    if (this.textEdit) {
+      this.textEdit = null;
+      this.events.onTextEdit?.(null);
+    }
+    this.clearSelection();
+    return this.commit((tracker) => {
+      for (const id of this.scene.ids()) {
+        tracker.touch(id);
+        this.scene.remove(id);
+      }
+    });
+  }
+
   /** Deletes the selected elements as one undoable change. */
   deleteSelection(): Change | null {
     const ids = this.selection;

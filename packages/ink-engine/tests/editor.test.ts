@@ -132,3 +132,21 @@ describe("Editor highlighter", () => {
     }
   });
 });
+
+describe("Editor clear all", () => {
+  it("removes everything as one undoable change", () => {
+    const changes: Change[] = [];
+    const editor = new Editor({ onCommit: (c) => changes.push(c) });
+    drawLine(editor, pen);
+    drawLine(editor, mouse);
+    const before = [...editor.scene];
+    const change = editor.clearAll()!;
+    expect(editor.scene.size).toBe(0);
+    editor.undo(change.id);
+    expect([...editor.scene]).toEqual(before);
+  });
+
+  it("does nothing on an empty scene", () => {
+    expect(new Editor().clearAll()).toBeNull();
+  });
+});
