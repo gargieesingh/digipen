@@ -13,8 +13,8 @@ interface InkSurfaceProps {
 
 function cursorFor(drawing: boolean, toolState: ToolState): string {
   if (!drawing) return "default";
-  // The eraser draws its own circle.
-  return toolState.tool === "eraser" ? "none" : "crosshair";
+  // The eraser and laser draw their own pointer.
+  return toolState.tool === "eraser" || toolState.tool === "laser" ? "none" : "crosshair";
 }
 
 /** The drawing surface for one monitor: committed ink below, live ink on top. */
