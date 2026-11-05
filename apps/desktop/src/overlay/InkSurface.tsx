@@ -2,6 +2,7 @@ import type { TextEditRequest, ToolState } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { HISTORY_APPLY_EVENT, pushHistory, type HistoryApply } from "../shared/history";
+import { updateToolState } from "../shared/toolState";
 import { useEffect, useRef, useState } from "react";
 import { InkController } from "./InkController";
 import { TextEditor } from "./TextEditor";
@@ -30,7 +31,8 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
     () =>
       new InkController({
         onStrokeActive: (active) => void invoke("set_stroke_active", { active }),
-        onCommit: (change) => pushHistory(change.id),
+        onCommit: (change, group) => pushHistory(change.id, group),
+        onRevealInk: () => updateToolState({ inkVisible: true }),
         onSelectionActive: (active) => void invoke("set_selection_active", { active }),
         onTextEdit: (request) => {
           // The overlay needs keyboard focus while text is typed.
@@ -54,6 +56,13 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
   }, [controller]);
 
   useEffect(() => {
+    const unlisten = listen<{ group: string }>("clear-all", (e) =>
+      controller.clearAll(e.payload.group),
+    );
+    return () => void unlisten.then((stop) => stop());
+  }, [controller]);
+
+  useEffect(() => {
     const unlisten = listen("delete-selection", () => controller.deleteSelection());
     return () => void unlisten.then((stop) => stop());
   }, [controller]);
@@ -70,7 +79,11 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
 
   return (
     <>
-      <canvas ref={committedRef} className="pointer-events-none absolute inset-0 h-full w-full" />
+      <canvas
+        ref={committedRef}
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        style={{ visibility: toolState.inkVisible ? "visible" : "hidden" }}
+      />
       <canvas
         ref={liveRef}
         className="absolute inset-0 h-full w-full"

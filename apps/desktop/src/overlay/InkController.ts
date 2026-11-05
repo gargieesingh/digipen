@@ -62,8 +62,10 @@ function fitCanvas(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
 export interface InkControllerEvents {
   /** A stroke started (true) or ended (false); mode changes wait for it to end. */
   onStrokeActive?(active: boolean): void;
-  /** A new undoable change was made on this overlay. */
-  onCommit?(change: Change): void;
+  /** A new undoable change was made on this overlay (`group` joins a multi-monitor step). */
+  onCommit?(change: Change, group?: string): void;
+  /** Drawing started while the ink is hidden: show it again. */
+  onRevealInk?(): void;
   /** This overlay's selection became empty (false) or non-empty (true). */
   onSelectionActive?(active: boolean): void;
   /** Text editing started (show the text box) or ended (null). */
@@ -90,6 +92,8 @@ export class InkController {
   private strokeActive = false;
   private selectionActive = false;
   private color: string | null = null;
+  /** History group for the change being made right now (Clear all). */
+  private group: string | undefined;
   private committedFrame: number | null = null;
   /** What follows the pointer while hovering (not pressing): eraser circle or laser dot. */
   private hover: { x: number; y: number; kind: "eraser" | "laser" } | null = null;
@@ -101,7 +105,7 @@ export class InkController {
       {
         onCommit: (change) => {
           this.redrawCommitted();
-          this.events.onCommit?.(change);
+          this.events.onCommit?.(change, this.group);
         },
         onSceneChange: () => this.scheduleCommitted(),
         onSelectionChange: (selected) => {
@@ -152,6 +156,18 @@ export class InkController {
     this.scheduleLive();
   }
 
+  /** Clears this overlay's ink as part of a multi-monitor "Clear all" step. */
+  clearAll(group: string): void {
+    this.group = group;
+    try {
+      this.editor.clearAll();
+    } finally {
+      this.group = undefined;
+    }
+    this.syncStrokeActive();
+    this.scheduleLive();
+  }
+
   /** Double-click: edits the text under the pointer. */
   doubleClick(e: MouseEvent): void {
     if (this.drawing && this.editor.doubleClick({ x: e.clientX, y: e.clientY })) {
@@ -196,6 +212,11 @@ export class InkController {
     if (e.pointerType !== "pen" && e.button !== 0) return;
     this.hover = null;
     target.setPointerCapture(e.pointerId);
+    const state = this.editor.toolState;
+    // Drawing on hidden ink would be invisible, so the ink comes back first.
+    if (!state.inkVisible && state.tool !== "laser" && state.tool !== "select") {
+      this.events.onRevealInk?.();
+    }
     const info = toInfo(e);
     info.shift ||= this.externalShift;
     this.editor.setShift(info.shift);
