@@ -3,6 +3,8 @@ import {
   type Change,
   clearCanvas,
   drawEraserCircle,
+  drawLaser,
+  drawLaserDot,
   drawLiveShape,
   drawLiveStroke,
   drawScene,
@@ -70,8 +72,8 @@ export class InkController {
 
   private strokeActive = false;
   private committedFrame: number | null = null;
-  /** Where the eraser circle is shown while hovering (not pressing). */
-  private hover: { x: number; y: number; eraser: boolean } | null = null;
+  /** What follows the pointer while hovering (not pressing): eraser circle or laser dot. */
+  private hover: { x: number; y: number; kind: "eraser" | "laser" } | null = null;
   /** Shift as reported by the core's keyboard hook (pen events may not carry it). */
   private externalShift = false;
 
@@ -168,11 +170,18 @@ export class InkController {
     }
   }
 
-  /** Shows the eraser circle under a hovering pointer when erasing is what a press would do. */
+  /** Shows the eraser circle or laser dot under a hovering pointer. */
   private updateHover(e: PointerEvent): void {
-    const eraser = this.drawing && (this.editor.toolState.tool === "eraser" || penEraserActive(e));
-    if (!eraser && !this.hover) return;
-    this.hover = eraser ? { x: e.clientX, y: e.clientY, eraser } : null;
+    const tool = this.editor.toolState.tool;
+    const kind = !this.drawing
+      ? null
+      : tool === "eraser" || penEraserActive(e)
+        ? "eraser"
+        : tool === "laser"
+          ? "laser"
+          : null;
+    if (!kind && !this.hover) return;
+    this.hover = kind ? { x: e.clientX, y: e.clientY, kind } : null;
     this.scheduleLive();
   }
 
@@ -226,8 +235,16 @@ export class InkController {
     const eraser = this.editor.liveEraser;
     if (eraser) {
       drawEraserCircle(ctx, eraser.x, eraser.y, eraser.radius);
-    } else if (this.hover?.eraser) {
+    } else if (this.hover?.kind === "eraser") {
       drawEraserCircle(ctx, this.hover.x, this.hover.y, this.editor.toolState.widths.eraser / 2);
+    } else if (this.hover?.kind === "laser") {
+      drawLaserDot(ctx, this.hover.x, this.hover.y);
+    }
+    // The laser trail keeps animating until it has fully faded.
+    const now = performance.now();
+    if (this.editor.laser.prune(now)) {
+      drawLaser(ctx, this.editor.laser, now);
+      this.scheduleLive();
     }
   }
 }
