@@ -77,7 +77,7 @@ without the client's confirmation. Items marked **OPEN** still need an answer.
 - **Multi-monitor:** supported in v1.
 - **Autostart:** starts automatically with Windows after install (can be toggled in tray).
 - **Tray menu:** show toolbar, hide toolbar, hide ink, clear all, pressure on/off,
-  smoothing level, autostart on/off, send usage & crash reports on/off, quit.
+  smoothing level, start with Windows on/off, send usage & crash reports on/off, quit.
 - **Hide ink:** option to hide ink without deleting it.
 - **Persistence:** **nothing is saved.** Reopening DigiPen starts with a blank screen.
 - **Screenshot:** annotated screen copied to the clipboard.
@@ -107,6 +107,33 @@ Auto-update, whiteboard, saving (local PNG), notes mode (notes saved), live coll
 internet, stickers, rulers/protractors, math recognition, profiles, mobile/web version,
 touch input, Linux (v2), macOS.
 
-## 10. Open questions
+## 10. Decisions made while building v1
+
+Confirmed by the client (defaults from the build questionnaire):
+
+1. **Eraser mode:** clicking Eraser opens a Partial / Stroke choice; the last choice is remembered.
+2. **Deleting a selection:** Delete or Backspace key, plus a trash button that appears on the toolbar
+   while something is selected.
+3. **Partial eraser on shapes and text:** shapes and text are erased whole; only pen and highlighter
+   strokes are cut partially.
+4. **Screenshot:** only the monitor under the pointer, without the toolbar.
+5. **Text size:** the width slider sets the text size (presets 16 / 24 / 36 px).
+6. **Tray "Show toolbar":** opens DigiPen directly in draw mode (toolbar visible).
+7. **Smoothing levels (tray):** Off / Low / Medium / High, starting on Low.
+8. **20 colors:** the Microsoft Paint palette.
+9. **Width presets:** pen 2/4/8, highlighter 12/20/32, eraser 10/24/48, shapes 2/4/8 px.
+10. **Colors:** the highlighter uses the current color; the laser is always red.
+11. **Filled shapes:** filled with the same color as the outline.
+12. **Sentry:** built in, off until a Sentry DSN is added as the `SENTRY_DSN` GitHub secret.
+
+Chosen during the build — **to be confirmed by the client:**
+
+- Drawing while the ink is hidden shows the ink again (so new strokes are never invisible).
+- Text: Enter starts a new line; Esc or Ctrl+Enter finishes; a tap elsewhere finishes without
+  starting new text. Draw mode stays open while text is being typed.
+- Alt must be held on its own for 200 ms before it starts drawing (so Alt shortcuts never do).
+- The laser shows a red dot under the pen or mouse while hovering.
+
+## 11. Open questions
 
 None.
