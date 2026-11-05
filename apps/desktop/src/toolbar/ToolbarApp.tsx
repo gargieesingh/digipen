@@ -57,6 +57,22 @@ export function ToolbarApp() {
   const history = useHistoryState();
   const hasSelection = useSelectionActive();
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<number | undefined>(undefined);
+
+  const showNotice = (text: string) => {
+    setNotice(text);
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 1800);
+  };
+
+  const takeScreenshot = () => {
+    setPanel(null);
+    invoke("screenshot").then(
+      () => showNotice("Screenshot copied to clipboard"),
+      (error: unknown) => showNotice(`Screenshot failed: ${String(error)}`),
+    );
+  };
   const contentRef = useRef<HTMLDivElement>(null);
   useFitWindowHeight(contentRef);
 
@@ -172,6 +188,12 @@ export function ToolbarApp() {
           </ToolButton>
         </div>
 
+        {notice && (
+          <div className="mt-1.5 self-center rounded-full bg-neutral-800 px-3 py-1 text-xs text-white shadow">
+            {notice}
+          </div>
+        )}
+
         {panel === "colors" && (
           <Popover>
             <ColorsPanel
@@ -210,7 +232,12 @@ export function ToolbarApp() {
 
         {panel === "menu" && (
           <Popover>
-            <MenuPanel state={state} history={history} update={update} />
+            <MenuPanel
+              state={state}
+              history={history}
+              update={update}
+              onScreenshot={takeScreenshot}
+            />
           </Popover>
         )}
       </div>
