@@ -1,12 +1,13 @@
 import { ChangeTracker, applyChange, revertChange, type Change } from "./changes";
 import { cutStroke, eraserTouches } from "./erase";
-import { bboxOfPoints, distance } from "./geometry";
+import { bboxContains, bboxOfPoints, distance, unionBBox } from "./geometry";
 import { newId } from "./ids";
 import { LaserTrail } from "./laser";
 import { Scene } from "./scene";
 import { DEFAULT_TOOL_STATE, type EraserMode, type ToolState } from "./toolState";
 import { constrainShape, shapeBBox } from "./shapes";
-import type { Point, ShapeElement, StrokeElement, Vec2 } from "./types";
+import { recolorElement, scaleElement, topmostHit, translateElement } from "./transform";
+import type { BBox, Element, Point, ShapeElement, StrokeElement, Vec2 } from "./types";
 
 export interface PointerSample {
   x: number;
@@ -44,7 +45,28 @@ export interface EditorEvents {
   onCommit?(change: Change): void;
   /** The scene changed during a gesture (e.g. while erasing); redraw it. */
   onSceneChange?(): void;
+  /** The selection changed (or moved); redraw its outline. */
+  onSelectionChange?(selected: readonly string[]): void;
 }
+
+/** Size of the square corner handles used to resize a selection (CSS px). */
+export const HANDLE_SIZE = 10;
+/** A selection is never resized below this size (CSS px). */
+const MIN_RESIZE = 4;
+
+export type Corner = "nw" | "ne" | "se" | "sw";
+
+/** Corner positions of a box. */
+export function cornersOf(b: BBox): Record<Corner, Vec2> {
+  return {
+    nw: { x: b.minX, y: b.minY },
+    ne: { x: b.maxX, y: b.minY },
+    se: { x: b.maxX, y: b.maxY },
+    sw: { x: b.minX, y: b.maxY },
+  };
+}
+
+const OPPOSITE: Record<Corner, Corner> = { nw: "se", ne: "sw", se: "nw", sw: "ne" };
 
 /** Pressure used when there is no real pen pressure (mouse, or pressure turned off). */
 export const DEFAULT_PRESSURE = 0.5;
@@ -62,6 +84,19 @@ type Gesture =
   | { kind: "stroke"; stroke: LiveStroke & { points: Point[] }; info: PointerInfo }
   | { kind: "shape"; from: Vec2; to: Vec2 }
   | { kind: "laser" }
+  | {
+      kind: "move";
+      start: Vec2;
+      originals: Map<string, Element>;
+      tracker: ChangeTracker;
+    }
+  | {
+      kind: "resize";
+      anchor: Vec2;
+      corner: Vec2;
+      originals: Map<string, Element>;
+      tracker: ChangeTracker;
+    }
   | {
       kind: "erase";
       mode: EraserMode;
@@ -82,6 +117,7 @@ export class Editor {
   private gesture: Gesture | null = null;
   private readonly changes = new Map<string, Change>();
   private shift = false;
+  private selected = new Set<string>();
 
   constructor(private readonly events: EditorEvents = {}) {}
 
@@ -90,6 +126,7 @@ export class Editor {
   }
 
   setToolState(state: ToolState): void {
+    if (state.tool !== "select") this.clearSelection();
     this.state = state;
   }
 
@@ -100,6 +137,69 @@ export class Editor {
 
   get liveStroke(): LiveStroke | null {
     return this.gesture?.kind === "stroke" ? this.gesture.stroke : null;
+  }
+
+  /** Ids of the selected elements, bottom to top. */
+  get selection(): readonly string[] {
+    return this.scene.ids().filter((id) => this.selected.has(id));
+  }
+
+  /** Bounding box around all selected elements, or null when nothing is selected. */
+  get selectionBBox(): BBox | null {
+    let box: BBox | null = null;
+    for (const id of this.selection) {
+      const element = this.scene.get(id);
+      if (element) box = box ? unionBBox(box, element.bbox) : element.bbox;
+    }
+    return box;
+  }
+
+  clearSelection(): void {
+    if (this.selected.size === 0) return;
+    this.selected.clear();
+    this.events.onSelectionChange?.([]);
+  }
+
+  /** Deletes the selected elements as one undoable change. */
+  deleteSelection(): Change | null {
+    const ids = this.selection;
+    if (ids.length === 0) return null;
+    this.cancel();
+    const change = this.commit((tracker) => {
+      for (const id of ids) {
+        tracker.touch(id);
+        this.scene.remove(id);
+      }
+    });
+    this.selected.clear();
+    this.events.onSelectionChange?.([]);
+    return change;
+  }
+
+  /** Recolors the selected elements as one undoable change. */
+  recolorSelection(color: string): Change | null {
+    const elements = this.selection
+      .map((id) => this.scene.get(id))
+      .filter((e): e is Element => !!e && e.style.color.toLowerCase() !== color.toLowerCase());
+    if (elements.length === 0) return null;
+    return this.commit((tracker) => {
+      for (const element of elements) {
+        tracker.touch(element.id);
+        this.scene.replace(recolorElement(element, color));
+      }
+    });
+  }
+
+  /** The selection corner under `p`, if any. */
+  handleAt(p: Vec2): Corner | null {
+    const box = this.selectionBBox;
+    if (!box) return null;
+    const corners = cornersOf(box);
+    for (const corner of Object.keys(corners) as Corner[]) {
+      const c = corners[corner];
+      if (Math.abs(p.x - c.x) <= HANDLE_SIZE && Math.abs(p.y - c.y) <= HANDLE_SIZE) return corner;
+    }
+    return null;
   }
 
   /** Whether Shift is held (constrains shapes). */
@@ -131,6 +231,8 @@ export class Editor {
         tracker: new ChangeTracker(this.scene),
       };
       this.eraseAlong(point, point);
+    } else if (this.state.tool === "select") {
+      this.selectAt({ x: sample.x, y: sample.y }, info.shift);
     } else if (this.state.tool === "laser") {
       this.gesture = { kind: "laser" };
       this.laser.start({ x: sample.x, y: sample.y, t: sample.time });
@@ -157,7 +259,10 @@ export class Editor {
   pointerMove(samples: readonly PointerSample[]): void {
     const gesture = this.gesture;
     if (!gesture) return;
-    if (gesture.kind === "laser") {
+    if (gesture.kind === "move" || gesture.kind === "resize") {
+      const last = samples[samples.length - 1];
+      if (last) this.dragSelection(gesture, { x: last.x, y: last.y });
+    } else if (gesture.kind === "laser") {
       for (const s of samples) this.laser.add({ x: s.x, y: s.y, t: s.time });
     } else if (gesture.kind === "shape") {
       const last = samples[samples.length - 1];
@@ -180,6 +285,10 @@ export class Editor {
     this.gesture = null;
     if (gesture?.kind === "stroke") this.finishStroke(gesture.stroke);
     if (gesture?.kind === "erase") this.record(gesture.tracker);
+    if (gesture?.kind === "move" || gesture?.kind === "resize") {
+      this.record(gesture.tracker);
+      this.events.onSelectionChange?.(this.selection);
+    }
     if (gesture?.kind === "shape" && distance(gesture.from, gesture.to) >= MIN_SHAPE_SIZE) {
       const shape = this.buildShape(gesture.from, gesture.to, newId());
       this.commit((tracker) => {
@@ -195,6 +304,7 @@ export class Editor {
     if (!change) return false;
     this.cancel();
     revertChange(this.scene, change);
+    this.dropMissingFromSelection();
     return true;
   }
 
@@ -204,14 +314,106 @@ export class Editor {
     if (!change) return false;
     this.cancel();
     applyChange(this.scene, change);
+    this.dropMissingFromSelection();
     return true;
   }
 
-  /** Abandons the current gesture. An erase in progress is kept and recorded. */
+  /** Keeps the selection consistent after the scene changed underneath it. */
+  private dropMissingFromSelection(): void {
+    const before = this.selected.size;
+    for (const id of this.selected) if (!this.scene.has(id)) this.selected.delete(id);
+    // Moved or resized elements keep their id, so the outline must be redrawn either way.
+    if (before > 0) this.events.onSelectionChange?.(this.selection);
+  }
+
+  /** Abandons the current gesture. An erase, move or resize in progress is kept and recorded. */
   cancel(): void {
     const gesture = this.gesture;
     this.gesture = null;
-    if (gesture?.kind === "erase") this.record(gesture.tracker);
+    if (gesture?.kind === "erase" || gesture?.kind === "move" || gesture?.kind === "resize") {
+      this.record(gesture.tracker);
+    }
+  }
+
+  /**
+   * Select-tool press: a corner handle starts a resize; an element (or the selection's box)
+   * starts a move; Shift+click adds/removes one element; clicking empty space deselects.
+   */
+  private selectAt(p: Vec2, shift: boolean): void {
+    const corner = this.handleAt(p);
+    if (corner && !shift) {
+      const corners = cornersOf(this.selectionBBox!);
+      this.gesture = {
+        kind: "resize",
+        anchor: corners[OPPOSITE[corner]],
+        corner: corners[corner],
+        originals: this.selectedElements(),
+        tracker: new ChangeTracker(this.scene),
+      };
+      return;
+    }
+    const hit = topmostHit(this.scene, p);
+    if (shift) {
+      if (hit) {
+        if (this.selected.has(hit.id)) this.selected.delete(hit.id);
+        else this.selected.add(hit.id);
+        this.events.onSelectionChange?.(this.selection);
+      }
+      return;
+    }
+    const box = this.selectionBBox;
+    const insideSelection = box !== null && bboxContains(box, p);
+    if (hit && !this.selected.has(hit.id) && !insideSelection) {
+      this.selected = new Set([hit.id]);
+      this.events.onSelectionChange?.(this.selection);
+    } else if (!hit && !insideSelection) {
+      this.clearSelection();
+      return;
+    }
+    this.gesture = {
+      kind: "move",
+      start: p,
+      originals: this.selectedElements(),
+      tracker: new ChangeTracker(this.scene),
+    };
+  }
+
+  private selectedElements(): Map<string, Element> {
+    const map = new Map<string, Element>();
+    for (const id of this.selection) {
+      const element = this.scene.get(id);
+      if (element) map.set(id, element);
+    }
+    return map;
+  }
+
+  private dragSelection(gesture: Extract<Gesture, { kind: "move" | "resize" }>, p: Vec2): void {
+    let transform: (e: Element) => Element;
+    if (gesture.kind === "move") {
+      const dx = p.x - gesture.start.x;
+      const dy = p.y - gesture.start.y;
+      transform = (e) => translateElement(e, dx, dy);
+    } else {
+      const { anchor, corner } = gesture;
+      const scale = (to: number, from: number, origin: number) => {
+        const span = from - origin;
+        if (Math.abs(span) < 1e-6) return 1;
+        const s = (to - origin) / span;
+        // Never flip or collapse the selection.
+        return Math.max(MIN_RESIZE / Math.abs(span), s);
+      };
+      let sx = scale(p.x, corner.x, anchor.x);
+      let sy = scale(p.y, corner.y, anchor.y);
+      if (this.shift) sx = sy = Math.max(sx, sy);
+      transform = (e) => scaleElement(e, anchor, sx, sy);
+    }
+    for (const [id, original] of gesture.originals) {
+      if (!this.scene.has(id)) continue;
+      gesture.tracker.touch(id);
+      this.scene.replace(transform(original));
+    }
+    this.events.onSceneChange?.();
+    this.events.onSelectionChange?.(this.selection);
   }
 
   /** Erases everything under the eraser moving from `a` to `b`. */
@@ -309,6 +511,7 @@ export class Editor {
     const change = tracker.finish(newId());
     if (change) {
       this.remember(change);
+      this.dropMissingFromSelection();
       this.events.onCommit?.(change);
     }
     return change;

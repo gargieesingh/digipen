@@ -1,9 +1,9 @@
-import type { LiveStroke } from "./editor";
+import { HANDLE_SIZE, cornersOf, type LiveStroke } from "./editor";
 import { LASER_COLOR, laserOpacity, type LaserTrail } from "./laser";
 import type { Scene } from "./scene";
 import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
 import { elementOutline, outlineToSvgPath, strokeOutline } from "./smoothing";
-import type { Element, ShapeElement, StrokeElement } from "./types";
+import type { BBox, Element, ShapeElement, StrokeElement } from "./types";
 
 /** Highlighter ink opacity. The stroke is filled as one shape, so overlaps never darken. */
 export const HIGHLIGHTER_OPACITY = 0.35;
@@ -163,6 +163,25 @@ export function drawEraserCircle(
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+}
+
+const SELECTION_COLOR = "#2563EB";
+
+/** Dashed outline around the selection with square resize handles at its corners. */
+export function drawSelection(ctx: CanvasRenderingContext2D, box: BBox): void {
+  ctx.save();
+  ctx.strokeStyle = SELECTION_COLOR;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY);
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#FFFFFF";
+  const half = HANDLE_SIZE / 2;
+  for (const c of Object.values(cornersOf(box))) {
+    ctx.fillRect(c.x - half, c.y - half, HANDLE_SIZE, HANDLE_SIZE);
+    ctx.strokeRect(c.x - half, c.y - half, HANDLE_SIZE, HANDLE_SIZE);
+  }
   ctx.restore();
 }
 
