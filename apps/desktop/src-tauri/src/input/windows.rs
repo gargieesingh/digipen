@@ -95,7 +95,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
             let decision = KEYS
                 .lock()
                 .ok()
-                .map(|mut keys| keys.observe(vk, down, modifiers(), super::escape_captured()));
+                .map(|mut keys| keys.observe(vk, down, modifiers(), super::captures()));
             if let Some(decision) = decision {
                 if let Some(intent) = decision.intent {
                     send(intent);

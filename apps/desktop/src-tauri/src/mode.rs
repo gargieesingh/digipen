@@ -54,6 +54,8 @@ pub enum Intent {
     AltCombo,
     /// Alt was released.
     AltUp,
+    /// Delete or Backspace was pressed while something is selected in draw mode.
+    DeleteSelection,
     /// Shift was pressed (true) or released (false). Only forwarded to the overlays, which
     /// use it to constrain shapes even when pointer events do not report Shift.
     ShiftChanged(bool),
