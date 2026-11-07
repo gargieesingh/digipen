@@ -38,9 +38,3 @@ pnpm lint         # lint
 pnpm build        # build the Windows installer
 ```
 
-## Repository layout
-
-| Path | What |
-|---|---|
-| `packages/ink-engine` | Drawing engine (pure TypeScript, no Tauri code) |
-| `apps/desktop` | The Tauri app: React UI + Rust core |
