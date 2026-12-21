@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=DigiPen X11 Preview
+Exec=digipen
+Icon=@ICON@
+Terminal=false
+Categories=Graphics;Utility;

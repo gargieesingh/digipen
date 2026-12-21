@@ -1,0 +1,17 @@
+# Local evaluation only. No public upstream archive has been selected.
+pkgname=digipen-x11-preview-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Screen annotation for composited X11 desktops'
+arch=('x86_64')
+url='https://github.com/gargieesingh/digipen'
+depends=('gtk3' 'webkit2gtk-4.1' 'libayatana-appindicator' 'xdotool' 'openssl')
+source=('digipen.deb')
+noextract=('digipen.deb')
+sha256sums=('@SHA256@')
+
+package() {
+  bsdtar -xf "$srcdir/digipen.deb" -C "$srcdir" 'data.tar.*'
+  bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir" ./usr
+  test -x "$pkgdir/usr/bin/digipen"
+}
