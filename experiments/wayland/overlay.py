@@ -1,5 +1,6 @@
 """Opt-in layer-shell prototype. Run as a desktop user, never via sudo."""
 import os
+import sys
 
 from ink import Ink
 
@@ -115,6 +116,9 @@ def main():
     win.connect("destroy", lambda *_: Gtk.main_quit())
     GLib.timeout_add(200, tick)
     win.show_all()
+    if "--shortcut" in sys.argv:
+        from shortcut import bind
+        bind(toggle, release)
     Gtk.main()
 
 
