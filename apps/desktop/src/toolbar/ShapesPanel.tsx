@@ -1,10 +1,10 @@
 import type { ShapeKind } from "@digipen/ink-engine";
 import {
   Circle,
+  Cloud,
   Minus,
   MoveUpRight,
   PaintBucket,
-  RectangleHorizontal,
   Square,
   Triangle,
   type LucideIcon,
@@ -12,8 +12,8 @@ import {
 import { Divider, ToolButton } from "./controls";
 
 const SHAPES: { shape: ShapeKind; label: string; Icon: LucideIcon }[] = [
-  { shape: "rectangle", label: "Rectangle", Icon: RectangleHorizontal },
-  { shape: "square", label: "Square", Icon: Square },
+  { shape: "cloud", label: "Cloud", Icon: Cloud },
+  { shape: "rectangle", label: "Square or rectangle (Shift for square)", Icon: Square },
   { shape: "circle", label: "Circle", Icon: Circle },
   { shape: "triangle", label: "Triangle", Icon: Triangle },
   { shape: "line", label: "Line", Icon: Minus },
@@ -47,7 +47,12 @@ export function ShapesPanel({
       </button>
       <Divider />
       {SHAPES.map(({ shape: kind, label, Icon }) => (
-        <ToolButton key={kind} label={label} active={kind === shape} onClick={() => onPick(kind)}>
+        <ToolButton
+          key={kind}
+          label={label}
+          active={kind === shape || (kind === "rectangle" && shape === "square")}
+          onClick={() => onPick(kind)}
+        >
           <Icon size={19} strokeWidth={1.75} />
         </ToolButton>
       ))}
