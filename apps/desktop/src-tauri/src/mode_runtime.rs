@@ -56,6 +56,14 @@ pub fn close_digipen(app: AppHandle) {
     send(&app, Intent::CloseClicked);
 }
 
+/// Native WebView pen input is a second device signal, in case the driver did not
+/// mark its compatibility mouse event as pen input.
+#[tauri::command]
+pub fn report_pen_seen(app: AppHandle) {
+    input::note_pen();
+    send(&app, Intent::PenSeen);
+}
+
 /// Called by an overlay when a stroke (or drag) starts and ends, so mode changes wait for
 /// the stroke to finish instead of cutting it short.
 #[tauri::command]

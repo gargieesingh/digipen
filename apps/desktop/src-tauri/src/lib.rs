@@ -30,6 +30,7 @@ pub fn run() {
             mode_runtime::close_digipen,
             mode_runtime::set_stroke_active,
             mode_runtime::get_mode,
+            mode_runtime::report_pen_seen,
             tool_state::get_tool_state,
             tool_state::update_tool_state,
             windows_mgr::resize_toolbar,

@@ -16,7 +16,7 @@ pub const TOOLBAR_LABEL: &str = "toolbar";
 
 /// Toolbar window size in logical pixels; the bar itself is drawn centred inside it with
 /// room for its shadow. The height grows while a panel is open below the bar.
-const TOOLBAR_WIDTH: f64 = 680.0;
+const TOOLBAR_WIDTH: f64 = 740.0;
 const TOOLBAR_HEIGHT: f64 = 64.0;
 const TOOLBAR_MAX_HEIGHT: f64 = 640.0;
 /// Gap between the top of the monitor and the toolbar window, in logical pixels.
@@ -77,7 +77,7 @@ fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Re
         overlay_label(index),
         WebviewUrl::App("overlay.html".into()),
     )
-    .title("DigiPen Overlay")
+    .title("")
     .transparent(true)
     .decorations(false)
     .shadow(false)
@@ -236,20 +236,20 @@ mod tests {
 
     #[test]
     fn toolbar_is_centred_at_the_top_of_the_monitor() {
-        // 1920 px wide monitor at 100%: (1920 - 680) / 2 = 620.
+        // 1920 px wide monitor at 100%: (1920 - 740) / 2 = 590.
         assert_eq!(
             toolbar_position(0, 0, 1920, 1.0),
-            PhysicalPosition::new(620, 8)
+            PhysicalPosition::new(590, 8)
         );
-        // Second monitor to the right, 150% scaling: width 1020, margin 12.
+        // Second monitor to the right, 150% scaling: width 1110, margin 12.
         assert_eq!(
             toolbar_position(1920, 0, 2880, 1.5),
-            PhysicalPosition::new(1920 + 930, 12)
+            PhysicalPosition::new(1920 + 885, 12)
         );
         // Monitor above-left of the primary (negative coordinates).
         assert_eq!(
             toolbar_position(-1280, -1024, 1280, 1.0),
-            PhysicalPosition::new(-1280 + 300, -1024 + 8)
+            PhysicalPosition::new(-1280 + 270, -1024 + 8)
         );
     }
 }

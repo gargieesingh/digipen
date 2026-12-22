@@ -20,7 +20,7 @@ pub enum Mode {
     PassThrough,
     /// Overlays capture pen and mouse input.
     Draw(Reason),
-    /// Closed from the toolbar: no windows, shortcuts ignored, only the tray icon remains.
+    /// Closed from the toolbar: no windows or ink; a new pen session or shortcut reopens it.
     Closed,
 }
 
@@ -120,9 +120,14 @@ impl ModeController {
     /// Returns no effects when the intent does not change the mode.
     pub fn handle(&mut self, intent: Intent) -> Vec<Effect> {
         match (self.mode, intent) {
-            (Mode::Closed, Intent::ShowFromTray) => {
+            (Mode::Closed, Intent::ShowFromTray | Intent::HotkeyDraw | Intent::PenSeen) => {
                 let mut effects = vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)];
-                effects.extend(self.enter_draw(Reason::Hotkey));
+                let reason = if intent == Intent::PenSeen {
+                    Reason::Pen
+                } else {
+                    Reason::Hotkey
+                };
+                effects.extend(self.enter_draw(reason));
                 effects
             }
             (Mode::Closed, _) => Vec::new(),
@@ -145,6 +150,17 @@ impl ModeController {
 
             (Mode::Draw(_), Intent::Escape | Intent::HideFromTray) => self.request_exit(),
             (Mode::Draw(Reason::Pen), Intent::MouseSeen) => self.request_exit(),
+            // A pen used after the manual shortcut starts automatic device switching.
+            // Renewed pen input also cancels a deferred mouse exit.
+            (Mode::Draw(Reason::Hotkey | Reason::Pen), Intent::PenSeen) => {
+                self.exit_pending = false;
+                if self.mode == Mode::Draw(Reason::Hotkey) {
+                    self.mode = Mode::Draw(Reason::Pen);
+                    vec![Effect::EmitModeChanged(self.mode)]
+                } else {
+                    Vec::new()
+                }
+            }
             (Mode::Draw(Reason::Alt), Intent::AltUp | Intent::AltCombo) => self.request_exit(),
 
             (Mode::Draw(_), Intent::StrokeStarted) => {
@@ -236,6 +252,10 @@ mod tests {
         assert!(ctl.handle(Intent::MouseSeen).is_empty());
         ctl.handle(Intent::HotkeyDraw);
         assert!(ctl.handle(Intent::HotkeyDraw).is_empty());
+        assert_eq!(
+            ctl.handle(Intent::PenSeen),
+            vec![Effect::EmitModeChanged(Mode::Draw(Reason::Pen))]
+        );
         assert!(ctl.handle(Intent::PenSeen).is_empty());
     }
 
@@ -332,13 +352,11 @@ mod tests {
     }
 
     #[test]
-    fn closed_ignores_everything_until_shown_from_tray() {
+    fn closed_ignores_unrelated_intents_until_reopened() {
         let mut ctl = ModeController::default();
         ctl.handle(Intent::CloseClicked);
         for intent in [
-            Intent::HotkeyDraw,
             Intent::Escape,
-            Intent::PenSeen,
             Intent::MouseSeen,
             Intent::StrokeStarted,
             Intent::StrokeEnded,
@@ -353,6 +371,39 @@ mod tests {
         let mut expected = vec![Effect::CreateWindows, Effect::SetHotkeysEnabled(true)];
         expected.extend(ENTER_HOTKEY);
         assert_eq!(effects, expected);
+    }
+
+    #[test]
+    fn pen_can_reopen_after_close_and_switch_devices_without_destroying_ink() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::PenSeen);
+        ctl.handle(Intent::CloseClicked);
+        let effects = ctl.handle(Intent::PenSeen);
+        assert_eq!(effects[0], Effect::CreateWindows);
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Pen));
+        assert_eq!(ctl.handle(Intent::MouseSeen), EXIT);
+        let resumed = ctl.handle(Intent::PenSeen);
+        assert!(!resumed.contains(&Effect::CreateWindows));
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Pen));
+    }
+
+    #[test]
+    fn pen_switches_manual_draw_to_automatic_draw() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::HotkeyDraw);
+        ctl.handle(Intent::PenSeen);
+        assert_eq!(ctl.handle(Intent::MouseSeen), EXIT);
+    }
+
+    #[test]
+    fn renewed_pen_input_cancels_deferred_mouse_exit() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::PenSeen);
+        ctl.handle(Intent::StrokeStarted);
+        ctl.handle(Intent::MouseSeen);
+        ctl.handle(Intent::PenSeen);
+        assert!(ctl.handle(Intent::StrokeEnded).is_empty());
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Pen));
     }
 
     #[test]
