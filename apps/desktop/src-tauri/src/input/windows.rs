@@ -1,6 +1,10 @@
 //! Windows low-level keyboard (WH_KEYBOARD_LL) and mouse (WH_MOUSE_LL) hooks.
 
-use std::sync::{mpsc::Sender, Mutex, OnceLock};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc::Sender,
+    Mutex, OnceLock,
+};
 
 use windows::Win32::{
     Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM},
@@ -23,12 +27,13 @@ use windows::Win32::{
 
 use super::{
     keys::{KeyTracker, Modifiers, VK_LMENU, VK_MENU as ALT, VK_RMENU},
-    pointer::{device_from_extra_info, PointerTracker},
+    pointer::{device_from_extra_info, Device, PointerTracker},
 };
 use crate::mode::Intent;
 
 static INTENTS: OnceLock<Sender<Intent>> = OnceLock::new();
-// Only touched from the hook thread; the mutexes just satisfy `static` rules.
+static HOTKEY_REGISTERED: AtomicBool = AtomicBool::new(false);
+// The pointer tracker is also updated by confirmed WebView pen events.
 static POINTER: Mutex<PointerTracker> = Mutex::new(PointerTracker::new());
 static KEYS: Mutex<KeyTracker> = Mutex::new(KeyTracker::new());
 
@@ -60,6 +65,7 @@ fn run_hook_thread() {
                 eprintln!("DigiPen: could not register Ctrl+Shift+D: {err}");
                 return;
             }
+            HOTKEY_REGISTERED.store(true, Ordering::Relaxed);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 if msg.message == WM_HOTKEY {
@@ -88,6 +94,12 @@ fn run_hook_thread() {
     }
 }
 
+pub(super) fn note_pen() {
+    if let Ok(mut tracker) = POINTER.lock() {
+        let _ = tracker.observe(Device::Pen, 0, 0, false);
+    }
+}
+
 fn send(intent: Intent) {
     if let Some(intents) = INTENTS.get() {
         let _ = intents.send(intent);
@@ -96,7 +108,7 @@ fn send(intent: Intent) {
 
 /// Must return quickly: Windows removes hooks that stall input.
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32 && super::hotkeys_enabled() {
+    if code == HC_ACTION as i32 {
         // SAFETY: for HC_ACTION, lparam points to a KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
         // Ignore synthetic keys (including DigiPen's own menu-mask taps).
@@ -108,6 +120,15 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
             // in this hook. This also works when the toolbar was closed to the tray.
             let mods = modifiers();
             if vk == 0x44 && mods.ctrl && mods.shift && !mods.alt && !mods.win {
+                if HOTKEY_REGISTERED.load(Ordering::Relaxed) {
+                    return unsafe { CallNextHookEx(None, code, wparam, lparam) };
+                }
+                if down {
+                    send(Intent::HotkeyDraw);
+                }
+                return LRESULT(1);
+            }
+            if !super::hotkeys_enabled() {
                 return unsafe { CallNextHookEx(None, code, wparam, lparam) };
             }
             if !down && matches!(vk, ALT | VK_LMENU | VK_RMENU) && super::take_alt_drawing() {
@@ -132,7 +153,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
 
 /// Watches which device moves the pointer. Never blocks or changes mouse input.
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32 && super::hotkeys_enabled() {
+    if code == HC_ACTION as i32 {
         // SAFETY: for HC_ACTION, lparam points to an MSLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
         let message = wparam.0 as u32;

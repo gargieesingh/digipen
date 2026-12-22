@@ -35,6 +35,12 @@ pub fn start(intents: Sender<Intent>) {
     drop(intents);
 }
 
+/// Records a pen event confirmed by a WebView.
+pub fn note_pen() {
+    #[cfg(windows)]
+    windows::note_pen();
+}
+
 /// Turns DigiPen's shortcuts on or off. When off, every key reaches apps untouched.
 pub fn set_hotkeys_enabled(enabled: bool) {
     HOTKEYS_ENABLED.store(enabled, Ordering::Relaxed);
