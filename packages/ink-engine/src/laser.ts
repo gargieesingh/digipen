@@ -1,5 +1,6 @@
 /** How long a laser trail stays visible. */
-export const LASER_FADE_MS = 20000;
+export const LASER_FADE_MS = 3000;
+const LASER_FADE_DURATION_MS = 1200;
 /** The laser is always red. */
 export const LASER_COLOR = "#FF2D2D";
 
@@ -11,8 +12,8 @@ export interface LaserPoint {
 }
 
 /**
- * The laser pointer's trail. Nothing here is ever committed to the scene; each point simply
- * fades out `LASER_FADE_MS` after it was drawn.
+ * The laser pointer's trail. Nothing here is ever committed to the scene; each stroke fades
+ * out together within `LASER_FADE_MS` of its latest point.
  */
 export class LaserTrail {
   private strokes: LaserPoint[][] = [];
@@ -27,17 +28,11 @@ export class LaserTrail {
     else this.start(point);
   }
 
-  /** Drops points that have fully faded. Returns true while anything is still visible. */
+  /** Drops complete faded strokes, avoiding abrupt breaks in their paths. */
   prune(now: number): boolean {
     const cutoff = now - LASER_FADE_MS;
-    this.strokes = this.strokes
-      .map((stroke) => {
-        const firstVisible = stroke.findIndex((p) => p.t > cutoff);
-        // Keep one faded point before the first visible one so the trail does not jump.
-        return firstVisible === -1 ? [] : stroke.slice(Math.max(0, firstVisible - 1));
-      })
-      .filter((stroke) => stroke.length > 0);
-    return this.strokes.some((stroke) => stroke.some((p) => p.t > cutoff));
+    this.strokes = this.strokes.filter((stroke) => stroke[stroke.length - 1]!.t > cutoff);
+    return this.strokes.length > 0;
   }
 
   /** Visible strokes, oldest first. */
@@ -52,5 +47,5 @@ export class LaserTrail {
 
 /** Opacity of a laser point at time `now`: 1 when new, 0 after `LASER_FADE_MS`. */
 export function laserOpacity(point: LaserPoint, now: number): number {
-  return Math.max(0, Math.min(1, (LASER_FADE_MS - (now - point.t)) / 2000));
+  return Math.max(0, Math.min(1, (LASER_FADE_MS - (now - point.t)) / LASER_FADE_DURATION_MS));
 }

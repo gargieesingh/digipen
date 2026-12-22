@@ -110,8 +110,7 @@ export function drawLiveStroke(ctx: CanvasRenderingContext2D, stroke: LiveStroke
 }
 
 /** Width of the laser trail in CSS pixels. */
-const LASER_WIDTH = 5;
-/** The fade is drawn in this many opacity steps. */
+const LASER_WIDTH = 3;
 /** Continuous white-hot laser strokes with a red edge and glow. */
 export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now: number): void {
   ctx.save();
@@ -132,7 +131,7 @@ export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now:
     }
     ctx.lineTo(last.x + (stroke.length === 1 ? 0.01 : 0), last.y);
     ctx.shadowColor = LASER_COLOR;
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 7;
     ctx.strokeStyle = LASER_COLOR;
     ctx.lineWidth = LASER_WIDTH + 3;
     ctx.stroke();
@@ -149,7 +148,7 @@ export function drawLaserDot(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.save();
   ctx.fillStyle = LASER_COLOR;
   ctx.shadowColor = LASER_COLOR;
-  ctx.shadowBlur = 12;
+  ctx.shadowBlur = 7;
   ctx.beginPath();
   ctx.arc(x, y, 5, 0, Math.PI * 2);
   ctx.fill();
