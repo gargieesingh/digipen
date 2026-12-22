@@ -1,14 +1,16 @@
-import type { ToolName } from "@digipen/ink-engine";
+import { widthToolFor, type ToolName, type WidthTool } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ChevronLeft,
   ChevronRight,
   Eraser,
-  Menu,
+  Highlighter,
+  MousePointer2,
   PenLine,
   Shapes,
   Sparkles,
   Trash2,
+  Type,
   Undo2,
   X,
 } from "lucide-react";
@@ -19,12 +21,15 @@ import { deleteSelection, useSelectionActive } from "../shared/selection";
 import { useToolState } from "../shared/toolState";
 import { ShapesPanel } from "./ShapesPanel";
 import { PAINT_COLORS, QUICK_COLORS, sameColor } from "./colors";
-import { ColorSwatch, Divider, Popover, ToolButton } from "./controls";
-import { MenuPanel } from "./MenuPanel";
+import { ColorSwatch, Divider, ToolButton } from "./controls";
 
-type Panel = "shapes" | "menu";
-
-const PEN_WIDTHS = [1, 2, 4, 8, 12] as const;
+const WIDTHS: Record<WidthTool, readonly number[]> = {
+  pen: [1, 2, 4, 8, 12],
+  highlighter: [6, 12, 20, 32, 48],
+  eraser: [4, 10, 24, 48, 72],
+  shape: [1, 2, 4, 8, 12],
+  text: [10, 16, 24, 36, 48],
+};
 
 const TOOLBAR_COLORS = [...QUICK_COLORS, ...PAINT_COLORS].filter(
   (color, index, colors) => colors.findIndex((c) => sameColor(c.value, color.value)) === index,
@@ -35,24 +40,38 @@ function closeDigiPen() {
   void invoke("close_digipen");
 }
 
-/** Tells the core how tall the toolbar window must be to fit the bar and any open panel. */
-function useFitWindowHeight(content: React.RefObject<HTMLDivElement | null>) {
+/** Size the native window and protect only the visible bar and open panel. */
+function useFitWindow(
+  content: React.RefObject<HTMLDivElement | null>,
+  shapesOpen: boolean,
+  hasSelection: boolean,
+) {
   useLayoutEffect(() => {
     const element = content.current;
     if (!element) return;
-    let last = 0;
+    let last = "";
     const report = () => {
       const height = Math.ceil(element.getBoundingClientRect().height);
-      if (height !== last) {
-        last = height;
-        void invoke("resize_toolbar", { height });
+      const rects = Array.from(element.querySelectorAll("[data-toolbar-hit-area]"), (area) => {
+        const rect = area.getBoundingClientRect();
+        return {
+          left: Math.floor(rect.left) - 4,
+          top: Math.floor(rect.top) - 4,
+          right: Math.ceil(rect.right) + 4,
+          bottom: Math.ceil(rect.bottom) + 4,
+        };
+      });
+      const geometry = JSON.stringify({ height, rects });
+      if (geometry !== last) {
+        last = geometry;
+        void invoke("resize_toolbar", { height, rects });
       }
     };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [content]);
+  }, [content, shapesOpen, hasSelection]);
 }
 
 /** Horizontal toolbar shown at the top of the active monitor in draw mode. */
@@ -61,47 +80,30 @@ export function ToolbarApp() {
   const [state, update] = useToolState();
   const history = useHistoryState();
   const hasSelection = useSelectionActive();
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const noticeTimer = useRef<number | undefined>(undefined);
-
-  const showNotice = (text: string) => {
-    setNotice(text);
-    window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setNotice(null), 1800);
-  };
-
-  const takeScreenshot = () => {
-    setPanel(null);
-    invoke("screenshot").then(
-      () => showNotice("Screenshot copied to clipboard"),
-      (error: unknown) => showNotice(`Screenshot failed: ${String(error)}`),
-    );
-  };
+  const [shapesOpen, setShapesOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const colorsRef = useRef<HTMLDivElement>(null);
-  useFitWindowHeight(contentRef);
+  useFitWindow(contentRef, shapesOpen, hasSelection);
+  const widthTool = widthToolFor(state.tool) ?? "pen";
 
   // Panels close whenever the mode changes (the toolbar hides or reappears).
   const [panelMode, setPanelMode] = useState(mode);
   if (panelMode !== mode) {
     setPanelMode(mode);
-    setPanel(null);
+    setShapesOpen(false);
   }
 
-  const toggle = (next: Panel) => setPanel((current) => (current === next ? null : next));
-  /** First click picks the tool and shows its options; later clicks toggle the options. */
-  const toolWithOptions = (tool: ToolName, options: Panel) => {
-    if (state.tool === tool) {
-      toggle(options);
+  const toggleShapes = () => {
+    if (state.tool === "shape") {
+      setShapesOpen((open) => !open);
     } else {
-      update({ tool });
-      setPanel(options);
+      update({ tool: "shape" });
+      setShapesOpen(true);
     }
   };
   const selectTool = (tool: ToolName) => {
     update({ tool });
-    setPanel(null);
+    setShapesOpen(false);
   };
 
   return (
@@ -111,25 +113,28 @@ export function ToolbarApp() {
       }`}
       onPointerDown={(e) => {
         // A click on the empty area around the bar closes any open panel.
-        if (e.target === e.currentTarget) setPanel(null);
+        if (e.target === e.currentTarget) setShapesOpen(false);
       }}
     >
-      <div ref={contentRef} className="flex flex-col items-stretch px-2 pt-2 pb-3">
-        <div className="flex h-11 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-1.5 text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
-          <div role="group" aria-label="Pen thickness" className="flex shrink-0 gap-0.5">
-            {PEN_WIDTHS.map((width, index) => (
+      <div ref={contentRef} className="flex flex-col items-center px-2 pt-2 pb-2">
+        <div
+          data-toolbar-hit-area
+          className="flex h-11 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-1.5 text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
+        >
+          <div role="group" aria-label="Tool size" className="flex shrink-0 gap-0.5">
+            {WIDTHS[widthTool].map((width, index) => (
               <button
                 key={width}
                 type="button"
-                title={`${width}px pen`}
-                aria-label={`Pen width ${width} pixels`}
-                aria-pressed={state.widths.pen === width}
+                title={`${width}px ${widthTool}`}
+                aria-label={`${widthTool} size ${width} pixels`}
+                aria-pressed={state.widths[widthTool] === width}
                 onClick={() => {
-                  update({ tool: "pen", widths: { pen: width } });
-                  setPanel(null);
+                  update({ tool: widthTool, widths: { [widthTool]: width } });
+                  setShapesOpen(false);
                 }}
                 className={`flex h-8 w-5 items-center justify-center rounded-md ${
-                  state.widths.pen === width
+                  state.widths[widthTool] === width
                     ? "bg-blue-50 ring-1 ring-blue-200"
                     : "hover:bg-neutral-100"
                 }`}
@@ -142,6 +147,13 @@ export function ToolbarApp() {
             ))}
           </div>
           <Divider />
+          <ToolButton
+            label="Highlighter"
+            active={state.tool === "highlighter"}
+            onClick={() => selectTool("highlighter")}
+          >
+            <Highlighter size={18} strokeWidth={1.75} />
+          </ToolButton>
           <ToolButton label="Pen" active={state.tool === "pen"} onClick={() => selectTool("pen")}>
             <PenLine size={18} strokeWidth={1.75} />
           </ToolButton>
@@ -168,7 +180,7 @@ export function ToolbarApp() {
                 selected={sameColor(c.value, state.color)}
                 onClick={() => {
                   update({ color: c.value });
-                  setPanel(null);
+                  setShapesOpen(false);
                 }}
               />
             ))}
@@ -182,10 +194,20 @@ export function ToolbarApp() {
 
           <Divider />
 
+          <ToolButton label="Text" active={state.tool === "text"} onClick={() => selectTool("text")}>
+            <Type size={18} strokeWidth={1.75} />
+          </ToolButton>
+          <ToolButton
+            label="Select"
+            active={state.tool === "select"}
+            onClick={() => selectTool("select")}
+          >
+            <MousePointer2 size={18} strokeWidth={1.75} />
+          </ToolButton>
           <ToolButton
             label="Shapes"
             active={state.tool === "shape"}
-            onClick={() => toolWithOptions("shape", "shapes")}
+            onClick={toggleShapes}
           >
             <Shapes size={18} strokeWidth={1.75} />
           </ToolButton>
@@ -201,7 +223,7 @@ export function ToolbarApp() {
             active={state.tool === "eraser"}
             onClick={() => {
               update({ tool: "eraser", eraserMode: "stroke" });
-              setPanel(null);
+              setShapesOpen(false);
             }}
           >
             <Eraser size={18} strokeWidth={1.75} />
@@ -220,9 +242,6 @@ export function ToolbarApp() {
           <ToolButton label="Clear all" onClick={() => void invoke("clear_all_ink")}>
             <Trash2 size={18} strokeWidth={1.75} />
           </ToolButton>
-          <ToolButton label="Menu" active={panel === "menu"} onClick={() => toggle("menu")}>
-            <Menu size={18} strokeWidth={1.75} />
-          </ToolButton>
 
           <Divider />
 
@@ -231,33 +250,21 @@ export function ToolbarApp() {
           </ToolButton>
         </div>
 
-        {notice && (
-          <div className="mt-1.5 self-center rounded-full bg-neutral-800 px-3 py-1 text-xs text-white shadow">
-            {notice}
-          </div>
-        )}
-
-        {panel === "shapes" && (
-          <Popover>
+        {shapesOpen && (
+          <div
+            data-toolbar-hit-area
+            className="mt-1.5 w-fit rounded-xl border border-neutral-200 bg-white px-2 py-1 text-sm text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
+          >
             <ShapesPanel
               shape={state.shape}
+              filled={state.filled}
+              onToggleFill={() => update({ filled: !state.filled })}
               onPick={(shape) => {
                 update({ shape });
-                setPanel(null);
+                setShapesOpen(false);
               }}
             />
-          </Popover>
-        )}
-
-        {panel === "menu" && (
-          <Popover>
-            <MenuPanel
-              state={state}
-              history={history}
-              update={update}
-              onScreenshot={takeScreenshot}
-            />
-          </Popover>
+          </div>
         )}
       </div>
     </div>
