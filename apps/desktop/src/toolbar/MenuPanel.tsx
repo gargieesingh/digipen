@@ -19,7 +19,7 @@ import { WidthControl } from "./WidthControl";
 
 const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
-/** Everything that is not on the bar itself: more tools, actions and the width control. */
+/** Everything that is not on the bar itself: more tools and actions. */
 export function MenuPanel({
   state,
   history,
@@ -77,17 +77,15 @@ export function MenuPanel({
           onClick={() => void invoke("clear_all_ink")}
         />
       </div>
-      <div className="border-t border-neutral-100 pt-3">
-        {widthTool ? (
+      {widthTool && widthTool !== "pen" && (
+        <div className="border-t border-neutral-100 pt-3">
           <WidthControl
             tool={widthTool}
             width={state.widths[widthTool]}
             onChange={(width) => update({ widths: { [widthTool]: width } })}
           />
-        ) : (
-          <div className="text-neutral-500">This tool has no width.</div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
