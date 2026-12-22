@@ -147,7 +147,8 @@ export class InkController {
   }
 
   setToolState(state: ToolState): void {
-    this.editor.setToolState(state);
+    // Both the toolbar and the pen's eraser button always remove whole strokes.
+    this.editor.setToolState({ ...state, eraserMode: "stroke" });
     // Picking a color while something is selected recolors the selection.
     if (this.color !== null && state.color !== this.color) {
       this.editor.recolorSelection(state.color);
