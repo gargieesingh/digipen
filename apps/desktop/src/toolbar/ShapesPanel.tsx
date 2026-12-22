@@ -3,12 +3,13 @@ import {
   Circle,
   Minus,
   MoveUpRight,
+  PaintBucket,
   RectangleHorizontal,
   Square,
   Triangle,
   type LucideIcon,
 } from "lucide-react";
-import { ToolButton } from "./controls";
+import { Divider, ToolButton } from "./controls";
 
 const SHAPES: { shape: ShapeKind; label: string; Icon: LucideIcon }[] = [
   { shape: "rectangle", label: "Rectangle", Icon: RectangleHorizontal },
@@ -22,16 +23,32 @@ const SHAPES: { shape: ShapeKind; label: string; Icon: LucideIcon }[] = [
 /** The shape to draw. Hold Shift for perfect squares and circles or 15° lines. */
 export function ShapesPanel({
   shape,
+  filled,
+  onToggleFill,
   onPick,
 }: {
   shape: ShapeKind;
+  filled: boolean;
+  onToggleFill: () => void;
   onPick: (shape: ShapeKind) => void;
 }) {
   return (
-    <div role="group" aria-label="Shapes" className="flex justify-center gap-2">
+    <div role="group" aria-label="Shapes" className="flex items-center gap-0.5">
+      <button
+        type="button"
+        aria-pressed={filled}
+        onClick={onToggleFill}
+        className={`flex h-8 w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm ${
+          filled ? "bg-amber-500 text-neutral-900" : "bg-white hover:bg-neutral-100"
+        }`}
+      >
+        <PaintBucket size={17} strokeWidth={1.75} />
+        {filled ? "Fill" : "Outline"}
+      </button>
+      <Divider />
       {SHAPES.map(({ shape: kind, label, Icon }) => (
         <ToolButton key={kind} label={label} active={kind === shape} onClick={() => onPick(kind)}>
-          <Icon size={21} strokeWidth={1.75} />
+          <Icon size={19} strokeWidth={1.75} />
         </ToolButton>
       ))}
     </div>
