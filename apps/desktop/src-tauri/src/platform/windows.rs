@@ -5,9 +5,10 @@ use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF},
     UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetForegroundWindow,
-        SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindowVisible,
+        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     },
 };
 
@@ -63,8 +64,8 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
             // insufficient: WebView/window updates can put an overlay back above the bar.
             // Physical Win32 coordinates also cover monitors with different DPI scales.
             let mut toolbar_rect = RECT::default();
-            let visible = IsWindowVisible(hwnd).as_bool()
-                && GetWindowRect(hwnd, &mut toolbar_rect).is_ok();
+            let visible =
+                IsWindowVisible(hwnd).as_bool() && GetWindowRect(hwnd, &mut toolbar_rect).is_ok();
             for overlay in overlays {
                 let overlay = HWND(overlay as *mut _);
                 if !visible {
