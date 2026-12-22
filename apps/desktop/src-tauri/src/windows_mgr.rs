@@ -1,10 +1,14 @@
 //! Creates and arranges DigiPen's windows.
 
 use std::{
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
     time::Duration,
 };
 
+use serde::Deserialize;
 use tauri::{
     AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -16,7 +20,7 @@ pub const TOOLBAR_LABEL: &str = "toolbar";
 
 /// Toolbar window size in logical pixels; the bar itself is drawn centred inside it with
 /// room for its shadow. The height grows while a panel is open below the bar.
-const TOOLBAR_WIDTH: f64 = 740.0;
+pub(crate) const TOOLBAR_WIDTH: f64 = 800.0;
 const TOOLBAR_HEIGHT: f64 = 64.0;
 const TOOLBAR_MAX_HEIGHT: f64 = 640.0;
 /// Gap between the top of the monitor and the toolbar window, in logical pixels.
@@ -26,6 +30,22 @@ const TOOLBAR_FADE_OUT: Duration = Duration::from_millis(160);
 
 /// Height last requested by the toolbar page (logical pixels, stored as f64 bits).
 static TOOLBAR_CONTENT_HEIGHT: AtomicU64 = AtomicU64::new(TOOLBAR_HEIGHT.to_bits());
+
+/// Visible bar and popup in toolbar-local logical pixels, including a small shadow margin.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct ToolbarRect {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
+static TOOLBAR_RECTS: Mutex<Vec<ToolbarRect>> = Mutex::new(Vec::new());
+
+#[cfg(windows)]
+pub fn toolbar_rects() -> Vec<ToolbarRect> {
+    TOOLBAR_RECTS.lock().map(|r| r.clone()).unwrap_or_default()
+}
 
 /// Incremented on every toolbar show/hide so a delayed hide never hides a toolbar that
 /// was shown again in the meantime.
@@ -190,8 +210,21 @@ fn clamp_toolbar_height(height: f64) -> f64 {
 /// Called by the toolbar page whenever its content (bar plus any open panel) changes height,
 /// so the window only covers what is visible and never blocks drawing below it.
 #[tauri::command]
-pub fn resize_toolbar(app: AppHandle, height: f64) -> Result<(), String> {
+pub fn resize_toolbar(app: AppHandle, height: f64, rects: Vec<ToolbarRect>) -> Result<(), String> {
     let height = clamp_toolbar_height(height);
+    if let Ok(mut stored) = TOOLBAR_RECTS.lock() {
+        *stored = rects
+            .into_iter()
+            .take(2)
+            .filter(|r| {
+                [r.left, r.top, r.right, r.bottom]
+                    .iter()
+                    .all(|v| v.is_finite())
+                    && r.right > r.left
+                    && r.bottom > r.top
+            })
+            .collect();
+    }
     TOOLBAR_CONTENT_HEIGHT.store(height.to_bits(), Ordering::Relaxed);
     let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
         return Ok(());
@@ -236,20 +269,20 @@ mod tests {
 
     #[test]
     fn toolbar_is_centred_at_the_top_of_the_monitor() {
-        // 1920 px wide monitor at 100%: (1920 - 740) / 2 = 590.
+        // 1920 px wide monitor at 100%: (1920 - 800) / 2 = 560.
         assert_eq!(
             toolbar_position(0, 0, 1920, 1.0),
-            PhysicalPosition::new(590, 8)
+            PhysicalPosition::new(560, 8)
         );
-        // Second monitor to the right, 150% scaling: width 1110, margin 12.
+        // Second monitor to the right, 150% scaling: width 1200, margin 12.
         assert_eq!(
             toolbar_position(1920, 0, 2880, 1.5),
-            PhysicalPosition::new(1920 + 885, 12)
+            PhysicalPosition::new(1920 + 840, 12)
         );
         // Monitor above-left of the primary (negative coordinates).
         assert_eq!(
             toolbar_position(-1280, -1024, 1280, 1.0),
-            PhysicalPosition::new(-1280 + 270, -1024 + 8)
+            PhysicalPosition::new(-1280 + 240, -1024 + 8)
         );
     }
 }
