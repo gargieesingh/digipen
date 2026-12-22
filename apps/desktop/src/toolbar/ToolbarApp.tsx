@@ -1,7 +1,8 @@
 import type { ToolName } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
 import {
-  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Eraser,
   Menu,
   PenLine,
@@ -16,14 +17,16 @@ import { undo, useHistoryState } from "../shared/history";
 import { useMode } from "../shared/mode";
 import { deleteSelection, useSelectionActive } from "../shared/selection";
 import { useToolState } from "../shared/toolState";
-import { ColorsPanel } from "./ColorsPanel";
-import { EraserPanel } from "./EraserPanel";
 import { ShapesPanel } from "./ShapesPanel";
-import { QUICK_COLORS, isQuickColor, sameColor } from "./colors";
+import { PAINT_COLORS, QUICK_COLORS, sameColor } from "./colors";
 import { ColorSwatch, Divider, Popover, ToolButton } from "./controls";
 import { MenuPanel } from "./MenuPanel";
 
-type Panel = "colors" | "shapes" | "eraser" | "menu";
+type Panel = "shapes" | "menu";
+
+const TOOLBAR_COLORS = [...QUICK_COLORS, ...PAINT_COLORS].filter(
+  (color, index, colors) => colors.findIndex((c) => sameColor(c.value, color.value)) === index,
+);
 
 /** Closes the overlays and toolbar; DigiPen keeps running in the tray. */
 function closeDigiPen() {
@@ -74,6 +77,7 @@ export function ToolbarApp() {
     );
   };
   const contentRef = useRef<HTMLDivElement>(null);
+  const colorsRef = useRef<HTMLDivElement>(null);
   useFitWindowHeight(contentRef);
 
   // Panels close whenever the mode changes (the toolbar hides or reappears).
@@ -116,31 +120,36 @@ export function ToolbarApp() {
 
           <Divider />
 
-          {QUICK_COLORS.map((c) => (
-            <ColorSwatch
-              key={c.value}
-              name={c.name}
-              value={c.value}
-              selected={sameColor(c.value, state.color)}
-              onClick={() => {
-                update({ color: c.value });
-                setPanel(null);
-              }}
-            />
-          ))}
           <ToolButton
-            label="More colors"
-            active={panel === "colors"}
-            onClick={() => toggle("colors")}
+            label="Previous colors"
+            onClick={() => colorsRef.current?.scrollBy({ left: -90, behavior: "smooth" })}
           >
-            {isQuickColor(state.color) ? (
-              <ChevronDown size={16} strokeWidth={1.75} />
-            ) : (
-              <span
-                className="h-[18px] w-[18px] rounded-full border border-neutral-300 ring-2 ring-blue-500 ring-offset-1"
-                style={{ backgroundColor: state.color }}
+            <ChevronLeft size={14} />
+          </ToolButton>
+          <div
+            ref={colorsRef}
+            role="group"
+            aria-label="Drawing colors: swipe left or right"
+            className="flex w-[120px] shrink-0 gap-0.5 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {TOOLBAR_COLORS.map((c) => (
+              <ColorSwatch
+                key={c.value}
+                name={c.name}
+                value={c.value}
+                selected={sameColor(c.value, state.color)}
+                onClick={() => {
+                  update({ color: c.value });
+                  setPanel(null);
+                }}
               />
-            )}
+            ))}
+          </div>
+          <ToolButton
+            label="Next colors"
+            onClick={() => colorsRef.current?.scrollBy({ left: 90, behavior: "smooth" })}
+          >
+            <ChevronRight size={14} />
           </ToolButton>
 
           <Divider />
@@ -160,9 +169,12 @@ export function ToolbarApp() {
             <Sparkles size={18} strokeWidth={1.75} />
           </ToolButton>
           <ToolButton
-            label="Eraser"
+            label="Stroke eraser"
             active={state.tool === "eraser"}
-            onClick={() => toolWithOptions("eraser", "eraser")}
+            onClick={() => {
+              update({ tool: "eraser", eraserMode: "stroke" });
+              setPanel(null);
+            }}
           >
             <Eraser size={18} strokeWidth={1.75} />
           </ToolButton>
@@ -176,6 +188,9 @@ export function ToolbarApp() {
           )}
           <ToolButton label="Undo" disabled={!history.canUndo} onClick={undo}>
             <Undo2 size={18} strokeWidth={1.75} />
+          </ToolButton>
+          <ToolButton label="Clear all" onClick={() => void invoke("clear_all_ink")}>
+            <Trash2 size={18} strokeWidth={1.75} />
           </ToolButton>
           <ToolButton label="Menu" active={panel === "menu"} onClick={() => toggle("menu")}>
             <Menu size={18} strokeWidth={1.75} />
@@ -194,36 +209,12 @@ export function ToolbarApp() {
           </div>
         )}
 
-        {panel === "colors" && (
-          <Popover>
-            <ColorsPanel
-              color={state.color}
-              onPick={(color, close) => {
-                update({ color });
-                if (close) setPanel(null);
-              }}
-            />
-          </Popover>
-        )}
-
         {panel === "shapes" && (
           <Popover>
             <ShapesPanel
               shape={state.shape}
               onPick={(shape) => {
                 update({ shape });
-                setPanel(null);
-              }}
-            />
-          </Popover>
-        )}
-
-        {panel === "eraser" && (
-          <Popover>
-            <EraserPanel
-              mode={state.eraserMode}
-              onPick={(eraserMode) => {
-                update({ eraserMode });
                 setPanel(null);
               }}
             />
