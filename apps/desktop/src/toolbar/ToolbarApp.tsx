@@ -194,7 +194,11 @@ export function ToolbarApp() {
 
           <Divider />
 
-          <ToolButton label="Text" active={state.tool === "text"} onClick={() => selectTool("text")}>
+          <ToolButton
+            label="Text"
+            active={state.tool === "text"}
+            onClick={() => selectTool("text")}
+          >
             <Type size={18} strokeWidth={1.75} />
           </ToolButton>
           <ToolButton
@@ -204,11 +208,7 @@ export function ToolbarApp() {
           >
             <MousePointer2 size={18} strokeWidth={1.75} />
           </ToolButton>
-          <ToolButton
-            label="Shapes"
-            active={state.tool === "shape"}
-            onClick={toggleShapes}
-          >
+          <ToolButton label="Shapes" active={state.tool === "shape"} onClick={toggleShapes}>
             <Shapes size={18} strokeWidth={1.75} />
           </ToolButton>
           <ToolButton
