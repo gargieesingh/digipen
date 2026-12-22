@@ -7,8 +7,8 @@ use windows::Win32::{
     UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindowVisible,
         SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_CAPTION, WS_THICKFRAME, SWP_FRAMECHANGED,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_CAPTION, WS_EX_APPWINDOW,
+        WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_THICKFRAME,
     },
 };
 
@@ -40,8 +40,8 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
             }
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
             // Changing input mode must not restore a native caption or resize frame.
-            let frame = GetWindowLongPtrW(hwnd, GWL_STYLE)
-                & !((WS_CAPTION.0 | WS_THICKFRAME.0) as isize);
+            let frame =
+                GetWindowLongPtrW(hwnd, GWL_STYLE) & !((WS_CAPTION.0 | WS_THICKFRAME.0) as isize);
             SetWindowLongPtrW(hwnd, GWL_STYLE, frame);
             let _ = SetWindowPos(
                 hwnd,
@@ -50,7 +50,10 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED
+                SWP_NOMOVE
+                    | SWP_NOSIZE
+                    | SWP_NOACTIVATE
+                    | SWP_FRAMECHANGED
                     | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER,
             );
         }
