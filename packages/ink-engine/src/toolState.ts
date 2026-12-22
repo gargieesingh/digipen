@@ -49,7 +49,7 @@ export const DEFAULT_TOOL_STATE: ToolState = {
   shape: "rectangle",
   color: "#EF4444",
   filled: false,
-  eraserMode: "partial",
+  eraserMode: "stroke",
   widths: {
     pen: WIDTH_PRESETS.pen[1],
     highlighter: WIDTH_PRESETS.highlighter[1],

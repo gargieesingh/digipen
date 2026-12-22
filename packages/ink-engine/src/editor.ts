@@ -21,7 +21,7 @@ export interface PointerSample {
 export interface PointerInfo {
   pointerType: "pen" | "mouse" | "touch";
   shift: boolean;
-  /** The pen's eraser end or eraser (barrel) button is in use: erase partially. */
+  /** The pen's eraser end or eraser (barrel) button is in use. */
   eraserButton?: boolean;
 }
 
@@ -357,7 +357,7 @@ export class Editor {
       const point = { x: sample.x, y: sample.y };
       this.gesture = {
         kind: "erase",
-        mode: info.eraserButton ? "partial" : this.state.eraserMode,
+        mode: this.state.eraserMode,
         radius: this.state.widths.eraser / 2,
         last: point,
         tracker: new ChangeTracker(this.scene),
