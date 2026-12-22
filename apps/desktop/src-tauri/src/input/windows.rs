@@ -7,7 +7,8 @@ use windows::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::{
         Input::KeyboardAndMouse::{
-            GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+            GetAsyncKeyState, RegisterHotKey, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+            MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT,
             KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
             VK_SHIFT,
         },
@@ -16,7 +17,7 @@ use windows::Win32::{
             UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, MSLLHOOKSTRUCT,
             WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN,
             WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
-            WM_XBUTTONDOWN,
+            WM_XBUTTONDOWN, WM_HOTKEY,
         },
     },
 };
@@ -52,6 +53,21 @@ pub fn start(intents: Sender<Intent>) {
 fn run_hook_thread() {
     // SAFETY: plain Win32 calls; the hooks stay installed for the life of this thread.
     unsafe {
+        // Use an OS-registered shortcut on its own message thread. Low-level hooks can
+        // be removed by Windows after a timeout; they must not own our only way back in.
+        std::thread::spawn(|| {
+            let registered = RegisterHotKey(None, 1, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0x44);
+            if let Err(err) = registered {
+                eprintln!("DigiPen: could not register Ctrl+Shift+D: {err}");
+                return;
+            }
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                if msg.message == WM_HOTKEY {
+                    send(Intent::ShowFromTray);
+                }
+            }
+        });
         let module = GetModuleHandleW(None).ok().map(|m| HINSTANCE(m.0));
         let keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0)
             .map_err(|err| eprintln!("DigiPen: failed to install the keyboard hook: {err}"))
@@ -89,6 +105,12 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
             let message = wparam.0 as u32;
             let down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
             let vk = info.vkCode;
+            // Let Windows deliver the registered shortcut, rather than swallowing it
+            // in this hook. This also works when the toolbar was closed to the tray.
+            let mods = modifiers();
+            if vk == 0x44 && mods.ctrl && mods.shift && !mods.alt && !mods.win {
+                return unsafe { CallNextHookEx(None, code, wparam, lparam) };
+            }
             if !down && matches!(vk, ALT | VK_LMENU | VK_RMENU) && super::take_alt_drawing() {
                 tap_menu_mask_key();
             }
