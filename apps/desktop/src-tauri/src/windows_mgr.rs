@@ -16,7 +16,7 @@ pub const TOOLBAR_LABEL: &str = "toolbar";
 
 /// Toolbar window size in logical pixels; the bar itself is drawn centred inside it with
 /// room for its shadow. The height grows while a panel is open below the bar.
-const TOOLBAR_WIDTH: f64 = 520.0;
+const TOOLBAR_WIDTH: f64 = 680.0;
 const TOOLBAR_HEIGHT: f64 = 64.0;
 const TOOLBAR_MAX_HEIGHT: f64 = 640.0;
 /// Gap between the top of the monitor and the toolbar window, in logical pixels.
@@ -146,6 +146,9 @@ pub fn hide_toolbar(app: &AppHandle) {
             if let Err(err) = toolbar.hide() {
                 eprintln!("DigiPen: failed to hide the toolbar: {err}");
             }
+            if let Err(err) = platform::raise_toolbar_window(&toolbar) {
+                eprintln!("DigiPen: failed to restore the drawing area: {err}");
+            }
         }
     });
 }
@@ -195,7 +198,8 @@ pub fn resize_toolbar(app: AppHandle, height: f64) -> Result<(), String> {
     };
     toolbar
         .set_size(LogicalSize::new(TOOLBAR_WIDTH, height))
-        .map_err(|err| err.to_string())
+        .map_err(|err| err.to_string())?;
+    platform::raise_toolbar_window(&toolbar).map_err(|err| err.to_string())
 }
 
 /// Top-centre position of the toolbar on a monitor, in physical pixels.
@@ -232,20 +236,20 @@ mod tests {
 
     #[test]
     fn toolbar_is_centred_at_the_top_of_the_monitor() {
-        // 1920 px wide monitor at 100%: (1920 - 520) / 2 = 700.
+        // 1920 px wide monitor at 100%: (1920 - 680) / 2 = 620.
         assert_eq!(
             toolbar_position(0, 0, 1920, 1.0),
-            PhysicalPosition::new(700, 8)
+            PhysicalPosition::new(620, 8)
         );
-        // Second monitor to the right, 150% scaling: width 780, margin 12.
+        // Second monitor to the right, 150% scaling: width 1020, margin 12.
         assert_eq!(
             toolbar_position(1920, 0, 2880, 1.5),
-            PhysicalPosition::new(1920 + 1050, 12)
+            PhysicalPosition::new(1920 + 930, 12)
         );
         // Monitor above-left of the primary (negative coordinates).
         assert_eq!(
             toolbar_position(-1280, -1024, 1280, 1.0),
-            PhysicalPosition::new(-1280 + 380, -1024 + 8)
+            PhysicalPosition::new(-1280 + 300, -1024 + 8)
         );
     }
 }
