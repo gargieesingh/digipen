@@ -6,9 +6,9 @@ use windows::Win32::{
     Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF},
     UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindowVisible,
-        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
+        SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_CAPTION, WS_THICKFRAME, SWP_FRAMECHANGED,
     },
 };
 
@@ -27,11 +27,11 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
     // (such as `show()`) that would otherwise overwrite the style.
     window.run_on_main_thread(move || {
         let hwnd = HWND(hwnd as *mut _);
-        let pass_through = (WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0) as isize;
+        let pass_through = WS_EX_TRANSPARENT.0 as isize;
         // SAFETY: `hwnd` is a live window owned by this process; only style bits change.
         unsafe {
             let mut style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            style |= (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
+            style |= (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_LAYERED.0) as isize;
             style &= !(WS_EX_APPWINDOW.0 as isize);
             if click_through {
                 style |= pass_through;
@@ -39,6 +39,20 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
                 style &= !pass_through;
             }
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+            // Changing input mode must not restore a native caption or resize frame.
+            let frame = GetWindowLongPtrW(hwnd, GWL_STYLE)
+                & !((WS_CAPTION.0 | WS_THICKFRAME.0) as isize);
+            SetWindowLongPtrW(hwnd, GWL_STYLE, frame);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED
+                    | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER,
+            );
         }
     })
 }
