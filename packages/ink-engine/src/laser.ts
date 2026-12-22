@@ -1,5 +1,5 @@
 /** How long a laser trail stays visible. */
-export const LASER_FADE_MS = 2000;
+export const LASER_FADE_MS = 20000;
 /** The laser is always red. */
 export const LASER_COLOR = "#FF2D2D";
 
@@ -52,5 +52,5 @@ export class LaserTrail {
 
 /** Opacity of a laser point at time `now`: 1 when new, 0 after `LASER_FADE_MS`. */
 export function laserOpacity(point: LaserPoint, now: number): number {
-  return Math.max(0, Math.min(1, 1 - (now - point.t) / LASER_FADE_MS));
+  return Math.max(0, Math.min(1, (LASER_FADE_MS - (now - point.t)) / 2000));
 }
