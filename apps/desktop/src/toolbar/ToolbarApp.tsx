@@ -24,6 +24,8 @@ import { MenuPanel } from "./MenuPanel";
 
 type Panel = "shapes" | "menu";
 
+const PEN_WIDTHS = [1, 2, 4, 8, 12] as const;
+
 const TOOLBAR_COLORS = [...QUICK_COLORS, ...PAINT_COLORS].filter(
   (color, index, colors) => colors.findIndex((c) => sameColor(c.value, color.value)) === index,
 );
@@ -114,6 +116,32 @@ export function ToolbarApp() {
     >
       <div ref={contentRef} className="flex flex-col items-stretch px-2 pt-2 pb-3">
         <div className="flex h-11 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-1.5 text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
+          <div role="group" aria-label="Pen thickness" className="flex shrink-0 gap-0.5">
+            {PEN_WIDTHS.map((width, index) => (
+              <button
+                key={width}
+                type="button"
+                title={`${width}px pen`}
+                aria-label={`Pen width ${width} pixels`}
+                aria-pressed={state.widths.pen === width}
+                onClick={() => {
+                  update({ tool: "pen", widths: { pen: width } });
+                  setPanel(null);
+                }}
+                className={`flex h-8 w-5 items-center justify-center rounded-md ${
+                  state.widths.pen === width
+                    ? "bg-blue-50 ring-1 ring-blue-200"
+                    : "hover:bg-neutral-100"
+                }`}
+              >
+                <span
+                  className="rounded-full bg-current"
+                  style={{ width: 3 + index * 3, height: 3 + index * 3 }}
+                />
+              </button>
+            ))}
+          </div>
+          <Divider />
           <ToolButton label="Pen" active={state.tool === "pen"} onClick={() => selectTool("pen")}>
             <PenLine size={18} strokeWidth={1.75} />
           </ToolButton>

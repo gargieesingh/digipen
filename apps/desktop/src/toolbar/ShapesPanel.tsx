@@ -8,7 +8,7 @@ import {
   Triangle,
   type LucideIcon,
 } from "lucide-react";
-import { MenuItem, SectionTitle } from "./controls";
+import { ToolButton } from "./controls";
 
 const SHAPES: { shape: ShapeKind; label: string; Icon: LucideIcon }[] = [
   { shape: "rectangle", label: "Rectangle", Icon: RectangleHorizontal },
@@ -28,19 +28,12 @@ export function ShapesPanel({
   onPick: (shape: ShapeKind) => void;
 }) {
   return (
-    <div>
-      <SectionTitle>Shapes · hold Shift for perfect shapes</SectionTitle>
-      <div className="grid grid-cols-3 gap-1">
-        {SHAPES.map(({ shape: kind, label, Icon }) => (
-          <MenuItem
-            key={kind}
-            label={label}
-            icon={<Icon size={16} strokeWidth={1.75} />}
-            active={kind === shape}
-            onClick={() => onPick(kind)}
-          />
-        ))}
-      </div>
+    <div role="group" aria-label="Shapes" className="flex justify-center gap-2">
+      {SHAPES.map(({ shape: kind, label, Icon }) => (
+        <ToolButton key={kind} label={label} active={kind === shape} onClick={() => onPick(kind)}>
+          <Icon size={21} strokeWidth={1.75} />
+        </ToolButton>
+      ))}
     </div>
   );
 }
