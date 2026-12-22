@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import {
   Editor,
   textFont,
@@ -16,6 +17,7 @@ import {
   type PointerSample,
   type ToolState,
 } from "@digipen/ink-engine";
+import { crossesToolbar, type PixelRect } from "./toolbarProtection";
 
 function toSample(e: PointerEvent): PointerSample {
   return { x: e.clientX, y: e.clientY, pressure: e.pressure, time: e.timeStamp };
@@ -90,6 +92,9 @@ export class InkController {
   private frame: number | null = null;
   private drawing = false;
   private lastPointerType: string | null = null;
+  private protectedRects: PixelRect[] = [];
+  private capture: { target: Element; id: number } | null = null;
+  private lastPoint: PointerSample | null = null;
 
   private strokeActive = false;
   private selectionActive = false;
@@ -137,7 +142,15 @@ export class InkController {
     };
     onResize();
     window.addEventListener("resize", onResize);
+    const unlisten = listen<PixelRect[]>("toolbar-protection", (event) => {
+      this.protectedRects = event.payload;
+      if (this.lastPoint && this.blocked(this.lastPoint, this.lastPoint)) this.pointerUp();
+      this.hover = null;
+      this.scheduleLive();
+    });
     return () => {
+      void unlisten.then((stop) => stop());
+      this.releaseCapture();
       window.removeEventListener("resize", onResize);
       if (this.frame !== null) cancelAnimationFrame(this.frame);
       if (this.committedFrame !== null) cancelAnimationFrame(this.committedFrame);
@@ -165,6 +178,7 @@ export class InkController {
     this.group = group;
     try {
       this.editor.clearAll();
+      this.releaseCapture();
     } finally {
       this.group = undefined;
     }
@@ -174,7 +188,8 @@ export class InkController {
 
   /** Double-click: edits the text under the pointer. */
   doubleClick(e: MouseEvent): void {
-    if (this.drawing && this.editor.doubleClick({ x: e.clientX, y: e.clientY })) {
+    const point = { x: e.clientX, y: e.clientY };
+    if (this.drawing && !this.blocked(point, point) && this.editor.doubleClick(point)) {
       this.scheduleLive();
     }
   }
@@ -198,10 +213,7 @@ export class InkController {
   /** Enables or disables input. Leaving draw mode mid-stroke keeps what was drawn so far. */
   setDrawing(drawing: boolean): void {
     this.drawing = drawing;
-    if (!drawing && this.editor.isActive) {
-      this.editor.pointerUp();
-      this.scheduleLive();
-    }
+    if (!drawing) this.pointerUp();
     if (!drawing) {
       this.lastPointerType = null;
       this.hover = null;
@@ -216,10 +228,18 @@ export class InkController {
   pointerDown(e: PointerEvent, target: Element): void {
     if (!this.drawing) return;
     this.notePointerType(e);
+    const point = toSample(e);
+    if (this.blocked(point, point)) {
+      if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
+      return;
+    }
     // Mouse: only the primary button draws. Pen: the barrel/eraser buttons erase.
     if (e.pointerType !== "pen" && e.button !== 0) return;
     this.hover = null;
+    this.releaseCapture();
     target.setPointerCapture(e.pointerId);
+    this.capture = { target, id: e.pointerId };
+    this.lastPoint = point;
     const state = this.editor.toolState;
     // Drawing on hidden ink would be invisible, so the ink comes back first.
     if (!state.inkVisible && state.tool !== "laser" && state.tool !== "select") {
@@ -228,30 +248,72 @@ export class InkController {
     const info = toInfo(e);
     info.shift ||= this.externalShift;
     this.editor.setShift(info.shift);
-    this.editor.pointerDown(toSample(e), info);
+    this.editor.pointerDown(point, info);
     this.syncStrokeActive();
     this.scheduleLive();
   }
 
   pointerMove(e: PointerEvent): void {
     this.notePointerType(e);
+    const point = toSample(e);
     if (!this.editor.isActive) {
-      this.updateHover(e);
+      if (this.blocked(point, point)) {
+        this.pointerLeave();
+      } else {
+        this.updateHover(e);
+      }
       return;
     }
+    if (this.capture && e.pointerId !== this.capture.id) return;
     this.editor.setShift(e.shiftKey || this.externalShift);
     const coalesced = e.getCoalescedEvents?.() ?? [];
-    this.editor.pointerMove((coalesced.length > 0 ? coalesced : [e]).map(toSample));
-    // Draw slightly ahead of the pen where the browser predicts it is going (Chromium).
-    this.editor.setPredicted((e.getPredictedEvents?.() ?? []).slice(0, 2).map(toSample));
+    const samples = (coalesced.length > 0 ? coalesced : [e]).map(toSample);
+    const safe = this.safeSamples(samples, this.lastPoint ?? point);
+    if (safe.length > 0) {
+      this.editor.pointerMove(safe);
+      this.lastPoint = safe[safe.length - 1]!;
+    }
+    if (safe.length !== samples.length) {
+      // A contact that drags into a protected toolbar must stop drawing there.
+      // Release capture immediately; the next contact can interact with the toolbar.
+      this.pointerUp();
+      return;
+    }
+    const predicted = (e.getPredictedEvents?.() ?? []).slice(0, 2).map(toSample);
+    this.editor.setPredicted(this.safeSamples(predicted, this.lastPoint ?? point));
     this.scheduleLive();
   }
 
-  pointerUp(): void {
-    if (!this.editor.isActive) return;
-    this.editor.pointerUp();
+  pointerUp(pointerId?: number): void {
+    if (pointerId !== undefined && this.capture?.id !== pointerId) return;
+    if (this.editor.isActive) this.editor.pointerUp();
+    this.releaseCapture();
     this.syncStrokeActive();
     this.scheduleLive();
+  }
+
+  private releaseCapture(): void {
+    const capture = this.capture;
+    this.capture = null;
+    this.lastPoint = null;
+    if (capture?.target.hasPointerCapture(capture.id)) {
+      capture.target.releasePointerCapture(capture.id);
+    }
+  }
+
+  private blocked(from: { x: number; y: number }, to: { x: number; y: number }): boolean {
+    return crossesToolbar(from, to, this.protectedRects, window.devicePixelRatio || 1);
+  }
+
+  private safeSamples(samples: PointerSample[], start: PointerSample): PointerSample[] {
+    let previous = start;
+    const safe: PointerSample[] = [];
+    for (const sample of samples) {
+      if (this.blocked(previous, sample)) break;
+      safe.push(sample);
+      previous = sample;
+    }
+    return safe;
   }
 
   /** Native pen events also confirm the active device when drawing began via a hotkey. */

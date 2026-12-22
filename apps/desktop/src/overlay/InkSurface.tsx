@@ -90,8 +90,9 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
         style={{ touchAction: "none", cursor: cursorFor(drawing, toolState) }}
         onPointerDown={(e) => controller.pointerDown(e.nativeEvent, e.currentTarget)}
         onPointerMove={(e) => controller.pointerMove(e.nativeEvent)}
-        onPointerUp={() => controller.pointerUp()}
-        onPointerCancel={() => controller.pointerUp()}
+        onPointerUp={(e) => controller.pointerUp(e.pointerId)}
+        onPointerCancel={(e) => controller.pointerUp(e.pointerId)}
+        onLostPointerCapture={(e) => controller.pointerUp(e.pointerId)}
         onPointerLeave={() => controller.pointerLeave()}
         onDoubleClick={(e) => controller.doubleClick(e.nativeEvent)}
         onContextMenu={(e) => e.preventDefault()}
