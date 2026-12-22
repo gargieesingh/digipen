@@ -1,8 +1,12 @@
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{
+    atomic::{AtomicIsize, Ordering},
+    Mutex,
+};
 
-use tauri::WebviewWindow;
+use tauri::{Emitter, EventTarget, Manager, WebviewWindow};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
+    Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF, RGN_OR},
     UI::{
         Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
         WindowsAndMessaging::{
@@ -17,40 +21,38 @@ use windows::Win32::{
     },
 };
 
-// Updated on the UI thread after toolbar show/resize/hide. Hit testing uses the same HWND.
-static TOOLBAR: AtomicIsize = AtomicIsize::new(0);
+type PixelRect = [i32; 4];
 
-/// Do not let Windows draw a caption or border on our transparent overlay. In addition,
-/// make the toolbar's rectangle transparent to overlay hit testing. Unlike SetWindowRgn,
-/// this does not change the compositor's window shape or trigger native frame painting.
+// Screen-space protected rectangles, updated only on the UI thread.
+static TOOLBAR_RECTS: Mutex<Vec<PixelRect>> = Mutex::new(Vec::new());
+
+/// Keep both windows frameless even when their native regions are changed. Overlay
+/// hit testing also rejects the protected areas as a fallback if region clipping fails.
 unsafe extern "system" fn overlay_proc(
     hwnd: HWND,
     msg: u32,
     wparam: WPARAM,
     lparam: LPARAM,
     id: usize,
-    _data: usize,
+    toolbar_window: usize,
 ) -> LRESULT {
     match msg {
         WM_NCCALCSIZE | WM_NCPAINT => LRESULT(0),
         WM_NCACTIVATE => unsafe { DefSubclassProc(hwnd, msg, wparam, LPARAM(-1)) },
         WM_NCHITTEST => {
-            let toolbar = HWND(TOOLBAR.load(Ordering::Relaxed) as *mut _);
             let x = (lparam.0 as u16 as i16) as i32;
             let y = ((lparam.0 >> 16) as u16 as i16) as i32;
-            let mut rect = RECT::default();
-            if !toolbar.0.is_null()
-                && unsafe { IsWindowVisible(toolbar).as_bool() }
-                && unsafe { GetWindowRect(toolbar, &mut rect).is_ok() }
-                && x >= rect.left
-                && x < rect.right
-                && y >= rect.top
-                && y < rect.bottom
-            {
-                LRESULT(HTTRANSPARENT as isize)
+            let blocked = toolbar_window == 0
+                && TOOLBAR_RECTS.try_lock().is_ok_and(|rects| {
+                    rects
+                        .iter()
+                        .any(|r| x >= r[0] && x < r[2] && y >= r[1] && y < r[3])
+                });
+            LRESULT(if blocked {
+                HTTRANSPARENT as isize
             } else {
-                LRESULT(HTCLIENT as isize)
-            }
+                HTCLIENT as isize
+            })
         }
         WM_NCDESTROY => unsafe {
             let _ = RemoveWindowSubclass(hwnd, Some(overlay_proc), id);
@@ -103,18 +105,151 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
     })
 }
 
-/// Raise the toolbar without reshaping the transparent drawing windows.
-pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
-    let hwnd = window.hwnd()?.0 as isize;
-    window.run_on_main_thread(move || {
-        let handle = HWND(hwnd as *mut _);
-        // SAFETY: this is a live window owned by the event-loop thread.
-        unsafe {
-            if !IsWindowVisible(handle).as_bool() {
-                TOOLBAR.store(0, Ordering::Relaxed);
+/// Set a native shape containing (or excluding) the supplied client rectangles. Region
+/// ownership transfers to Windows only on success.
+fn set_region(hwnd: HWND, bounds: &RECT, rects: &[PixelRect], exclude: bool) {
+    // SAFETY: this is called on the window owner thread. Every GDI handle is released
+    // unless ownership is transferred to the OS by SetWindowRgn.
+    unsafe {
+        if exclude && rects.is_empty() {
+            let _ = SetWindowRgn(hwnd, None, true);
+            return;
+        }
+        let region = if exclude {
+            CreateRectRgn(0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top)
+        } else {
+            CreateRectRgn(0, 0, 0, 0)
+        };
+        if region.0.is_null() {
+            return;
+        }
+        let operation = if exclude { RGN_DIFF } else { RGN_OR };
+        for r in rects {
+            let piece = CreateRectRgn(r[0], r[1], r[2], r[3]);
+            if piece.0.is_null() {
+                let _ = DeleteObject(region.into());
                 return;
             }
-            TOOLBAR.store(hwnd, Ordering::Relaxed);
+            let combined = CombineRgn(Some(region), Some(region), Some(piece), operation);
+            let _ = DeleteObject(piece.into());
+            if combined.0 == 0 {
+                let _ = DeleteObject(region.into());
+                return;
+            }
+        }
+        if SetWindowRgn(hwnd, Some(region), true) == 0 {
+            let _ = DeleteObject(region.into());
+        }
+    }
+}
+
+/// Translate the toolbar layout into physical window pixels. The monitor scale is derived
+/// from the native window width so this stays correct when moved to a different DPI.
+fn toolbar_regions(bounds: &RECT) -> Vec<PixelRect> {
+    let width = bounds.right - bounds.left;
+    let height = bounds.bottom - bounds.top;
+    let scale = f64::from(width) / crate::windows_mgr::TOOLBAR_WIDTH;
+    let rects: Vec<_> = crate::windows_mgr::toolbar_rects()
+        .iter()
+        .map(|r| {
+            [
+                ((r.left * scale).floor() as i32).clamp(0, width),
+                ((r.top * scale).floor() as i32).clamp(0, height),
+                ((r.right * scale).ceil() as i32).clamp(0, width),
+                ((r.bottom * scale).ceil() as i32).clamp(0, height),
+            ]
+        })
+        .filter(|r| r[0] < r[2] && r[1] < r[3])
+        .collect();
+    if rects.is_empty() {
+        vec![[0, 0, width, height]]
+    } else {
+        rects
+    }
+}
+
+/// Exclude toolbar/popup areas from the overlay at the native HWND level, not just mouse
+/// hit testing: a pen's pointer messages can otherwise still hit the WebView under it.
+/// Preserve all ink and release the excluded area again when the toolbar hides.
+pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0 as isize;
+    let app = window.app_handle().clone();
+    let overlays: Vec<_> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| label.starts_with("overlay-"))
+        .filter_map(|(label, w)| w.hwnd().ok().map(|h| (label, h.0 as isize)))
+        .collect();
+    window.run_on_main_thread(move || {
+        let handle = HWND(hwnd as *mut _);
+        // SAFETY: these windows belong to the event-loop thread.
+        unsafe {
+            let mut toolbar_bounds = RECT::default();
+            let visible = IsWindowVisible(handle).as_bool()
+                && GetWindowRect(handle, &mut toolbar_bounds).is_ok()
+                && toolbar_bounds.right > toolbar_bounds.left
+                && toolbar_bounds.bottom > toolbar_bounds.top;
+            let screen_rects = if visible {
+                let rects = toolbar_regions(&toolbar_bounds);
+                // Protect the toolbar's own frame while changing its native region, too.
+                let _ = SetWindowSubclass(handle, Some(overlay_proc), 1, 1);
+                let frame = (GetWindowLongPtrW(handle, GWL_STYLE)
+                    & !((WS_CAPTION.0 | WS_THICKFRAME.0) as isize))
+                    | WS_POPUP.0 as isize;
+                SetWindowLongPtrW(handle, GWL_STYLE, frame);
+                set_region(handle, &toolbar_bounds, &rects, false);
+                rects
+                    .into_iter()
+                    .map(|r| {
+                        [
+                            r[0] + toolbar_bounds.left,
+                            r[1] + toolbar_bounds.top,
+                            r[2] + toolbar_bounds.left,
+                            r[3] + toolbar_bounds.top,
+                        ]
+                    })
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
+            };
+            if let Ok(mut stored) = TOOLBAR_RECTS.lock() {
+                stored.clone_from(&screen_rects);
+            }
+            for (label, raw) in overlays {
+                let overlay = HWND(raw as *mut _);
+                let mut bounds = RECT::default();
+                if GetWindowRect(overlay, &mut bounds).is_err() {
+                    continue;
+                }
+                let rects: Vec<_> = screen_rects
+                    .iter()
+                    .filter(|r| {
+                        r[0] < bounds.right
+                            && r[2] > bounds.left
+                            && r[1] < bounds.bottom
+                            && r[3] > bounds.top
+                    })
+                    .map(|r| {
+                        [
+                            r[0] - bounds.left,
+                            r[1] - bounds.top,
+                            r[2] - bounds.left,
+                            r[3] - bounds.top,
+                        ]
+                    })
+                    .collect();
+                set_region(overlay, &bounds, &rects, true);
+                // Pointer capture can deliver one last batch after crossing a native hole.
+                // The editor rejects those samples using the same physical rectangles.
+                let _ = app.emit_to(
+                    EventTarget::webview_window(label),
+                    "toolbar-protection",
+                    rects,
+                );
+            }
+            if !visible {
+                return;
+            }
             let mut style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
             style |= (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
             style &= !((WS_EX_APPWINDOW.0 | WS_EX_TRANSPARENT.0) as isize);
