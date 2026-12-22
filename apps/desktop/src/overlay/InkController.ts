@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import {
   Editor,
   textFont,
@@ -88,6 +89,7 @@ export class InkController {
   private live: HTMLCanvasElement | null = null;
   private frame: number | null = null;
   private drawing = false;
+  private lastPointerType: string | null = null;
 
   private strokeActive = false;
   private selectionActive = false;
@@ -148,6 +150,7 @@ export class InkController {
 
   setToolState(state: ToolState): void {
     // Both the toolbar and the pen's eraser button always remove whole strokes.
+    if (state.tool !== this.editor.toolState.tool) this.hover = null;
     this.editor.setToolState({ ...state, eraserMode: "stroke" });
     // Picking a color while something is selected recolors the selection.
     if (this.color !== null && state.color !== this.color) {
@@ -200,6 +203,9 @@ export class InkController {
       this.scheduleLive();
     }
     if (!drawing) {
+      this.lastPointerType = null;
+      this.hover = null;
+      this.scheduleLive();
       this.editor.clearSelection();
       const text = this.editor.editingText;
       if (text) this.editor.commitText(text.text);
@@ -209,6 +215,7 @@ export class InkController {
 
   pointerDown(e: PointerEvent, target: Element): void {
     if (!this.drawing) return;
+    this.notePointerType(e);
     // Mouse: only the primary button draws. Pen: the barrel/eraser buttons erase.
     if (e.pointerType !== "pen" && e.button !== 0) return;
     this.hover = null;
@@ -227,6 +234,7 @@ export class InkController {
   }
 
   pointerMove(e: PointerEvent): void {
+    this.notePointerType(e);
     if (!this.editor.isActive) {
       this.updateHover(e);
       return;
@@ -244,6 +252,13 @@ export class InkController {
     this.editor.pointerUp();
     this.syncStrokeActive();
     this.scheduleLive();
+  }
+
+  /** Native pen events also confirm the active device when drawing began via a hotkey. */
+  private notePointerType(e: PointerEvent): void {
+    if (!this.drawing || e.pointerType === this.lastPointerType) return;
+    this.lastPointerType = e.pointerType;
+    if (e.pointerType === "pen") void invoke("report_pen_seen");
   }
 
   /** Shift state from the core; updates a shape being dragged right away. */
