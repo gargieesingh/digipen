@@ -99,12 +99,12 @@ describe("Editor eraser", () => {
     expect(editor.scene.size).toBe(0);
   });
 
-  it("the pen's eraser button always erases partially, whatever the tool", () => {
+  it("the pen's eraser button removes whole strokes when drawing with the pen", () => {
     const { editor } = editorWithLine({ tool: "pen", eraserMode: "stroke" });
     editor.pointerDown(sample(50, -30), { ...pen, eraserButton: true });
     editor.pointerMove([sample(50, 30)]);
     editor.pointerUp();
-    expect(editor.scene.size).toBe(2);
+    expect(editor.scene.size).toBe(0);
   });
 
   it("erasing nothing records no change", () => {
