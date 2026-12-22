@@ -112,51 +112,39 @@ export function drawLiveStroke(ctx: CanvasRenderingContext2D, stroke: LiveStroke
 /** Width of the laser trail in CSS pixels. */
 const LASER_WIDTH = 5;
 /** The fade is drawn in this many opacity steps. */
-const LASER_OPACITY_STEPS = 24;
-
-/** Draws the laser trail, each segment faded by its age, with a soft red glow. */
+/** Continuous white-hot laser strokes with a red edge and glow. */
 export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now: number): void {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = LASER_COLOR;
-  ctx.shadowColor = LASER_COLOR;
-  ctx.shadowBlur = 10;
-  ctx.lineWidth = LASER_WIDTH;
+  ctx.setLineDash([]);
   for (const stroke of trail.visible) {
-    if (stroke.length === 1) {
-      const p = stroke[0]!;
-      ctx.globalAlpha = laserOpacity(p, now);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, LASER_WIDTH / 2, 0, Math.PI * 2);
-      ctx.fillStyle = LASER_COLOR;
-      ctx.fill();
-      continue;
+    const first = stroke[0];
+    const last = stroke[stroke.length - 1];
+    if (!first || !last) continue;
+    ctx.globalAlpha = laserOpacity(last, now);
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (let i = 1; i < stroke.length - 1; i++) {
+      const p = stroke[i]!;
+      const next = stroke[i + 1]!;
+      ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
     }
-    // Draw runs of (nearly) equal opacity as single paths, so overlapping round caps
-    // between tiny segments do not show up as beads.
-    let i = 1;
-    while (i < stroke.length) {
-      const level = Math.round(laserOpacity(stroke[i]!, now) * LASER_OPACITY_STEPS);
-      ctx.beginPath();
-      ctx.moveTo(stroke[i - 1]!.x, stroke[i - 1]!.y);
-      while (
-        i < stroke.length &&
-        Math.round(laserOpacity(stroke[i]!, now) * LASER_OPACITY_STEPS) === level
-      ) {
-        ctx.lineTo(stroke[i]!.x, stroke[i]!.y);
-        i++;
-      }
-      if (level > 0) {
-        ctx.globalAlpha = level / LASER_OPACITY_STEPS;
-        ctx.stroke();
-      }
-    }
+    ctx.lineTo(last.x + (stroke.length === 1 ? 0.01 : 0), last.y);
+    ctx.shadowColor = LASER_COLOR;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = LASER_COLOR;
+    ctx.lineWidth = LASER_WIDTH + 3;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = LASER_WIDTH;
+    ctx.stroke();
   }
   ctx.restore();
 }
 
-/** The laser dot that follows the pointer while hovering. */
+/** A white-hot dot with the same red rim as the trail. */
 export function drawLaserDot(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.save();
   ctx.fillStyle = LASER_COLOR;
@@ -164,6 +152,11 @@ export function drawLaserDot(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.shadowBlur = 12;
   ctx.beginPath();
   ctx.arc(x, y, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(x, y, 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
