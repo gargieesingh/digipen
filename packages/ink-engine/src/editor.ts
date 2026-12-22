@@ -5,7 +5,7 @@ import { newId } from "./ids";
 import { LaserTrail } from "./laser";
 import { Scene } from "./scene";
 import { DEFAULT_TOOL_STATE, type EraserMode, type ToolState } from "./toolState";
-import { constrainShape, shapeBBox } from "./shapes";
+import { bindArrow, constrainShape, resolveArrow, shapeBBox } from "./shapes";
 import { approximateMeasure, textBBox, type MeasureLine, type TextEditRequest } from "./text";
 import { recolorElement, scaleElement, topmostHit, translateElement } from "./transform";
 import type { BBox, Element, Point, ShapeElement, StrokeElement, TextElement, Vec2 } from "./types";
@@ -299,6 +299,7 @@ export class Editor {
         tracker.touch(id);
         this.scene.remove(id);
       }
+      this.refreshArrowBindings(tracker);
     });
     this.selected.clear();
     this.events.onSelectionChange?.([]);
@@ -549,9 +550,12 @@ export class Editor {
     }
     for (const [id, original] of gesture.originals) {
       if (!this.scene.has(id)) continue;
+      // A fully attached connector follows its shapes rather than being dragged off them.
+      if (original.kind === "shape" && original.startBinding && original.endBinding) continue;
       gesture.tracker.touch(id);
       this.scene.replace(transform(original));
     }
+    this.refreshArrowBindings(gesture.tracker);
     this.events.onSceneChange?.();
     this.events.onSelectionChange?.(this.selection);
   }
@@ -587,14 +591,28 @@ export class Editor {
         changed = true;
       }
     }
-    if (changed) this.events.onSceneChange?.();
+    if (changed) {
+      this.refreshArrowBindings(gesture.tracker);
+      this.events.onSceneChange?.();
+    }
+  }
+
+  /** Dependent connectors participate in the same undoable edit as their target shapes. */
+  private refreshArrowBindings(tracker: ChangeTracker): void {
+    for (const element of this.scene) {
+      if (element.kind !== "shape" || element.shape !== "arrow") continue;
+      const updated = resolveArrow(element, this.scene);
+      if (updated === element) continue;
+      tracker.touch(element.id);
+      this.scene.replace(updated);
+    }
   }
 
   private buildShape(from: Vec2, rawTo: Vec2, id: string): ShapeElement {
     const shape = this.state.shape;
     const width = this.state.widths.shape;
     const to = constrainShape(shape, from, rawTo, this.shift);
-    return {
+    const element: ShapeElement = {
       id,
       kind: "shape",
       shape,
@@ -604,6 +622,7 @@ export class Editor {
       style: { color: this.state.color, width },
       bbox: shapeBBox(shape, from, to, width),
     };
+    return bindArrow(element, this.scene, rawTo);
   }
 
   private toPoint(sample: PointerSample, info: PointerInfo): Point {

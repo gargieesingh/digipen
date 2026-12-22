@@ -1,9 +1,12 @@
 import {
   bboxOfPoints,
+  bboxContains,
+  distance,
   distanceBetweenSegments,
   distanceToSegment,
   pointInPolygon,
 } from "./geometry";
+import type { Scene } from "./scene";
 import type { BBox, ShapeElement, ShapeKind, Vec2 } from "./types";
 
 /** Line and arrow angles snap to multiples of this while Shift is held. */
@@ -45,6 +48,70 @@ function box(from: Vec2, to: Vec2) {
   };
 }
 
+function mix(a: Vec2, b: Vec2, t: number): Vec2 {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+/** Sample short quadratic corner curves; the same outline is used for drawing and hit testing. */
+function roundedPolygon(vertices: Vec2[], radius: number): Vec2[] {
+  const result: Vec2[] = [];
+  for (let i = 0; i < vertices.length; i++) {
+    const corner = vertices[i]!;
+    const previous = vertices[(i + vertices.length - 1) % vertices.length]!;
+    const next = vertices[(i + 1) % vertices.length]!;
+    const incoming = distance(corner, previous);
+    const outgoing = distance(corner, next);
+    // A tiny, stable variation makes the corners feel less mechanical without jitter.
+    const softness = [1, 0.93, 1.05, 0.97][i % 4]!;
+    const trim = Math.min(radius * softness, incoming / 4, outgoing / 4);
+    if (trim === 0) {
+      result.push(corner);
+      continue;
+    }
+    const start = mix(corner, previous, trim / incoming);
+    const end = mix(corner, next, trim / outgoing);
+    for (let j = 0; j <= 8; j++) {
+      const t = j / 8;
+      result.push(mix(mix(start, corner, t), mix(corner, end, t), t));
+    }
+  }
+  return result;
+}
+
+/** A hand-shaped cloud silhouette, traced with smooth cubic curves in a unit box. */
+function cloudOutline(b: BBox): Vec2[] {
+  const segments = [
+    [0.09, 0.94, 0, 0.82, 0, 0.65],
+    [0, 0.48, 0.115, 0.35, 0.24, 0.38],
+    [0.19, 0.16, 0.34, 0, 0.48, 0],
+    [0.63, 0, 0.71, 0.11, 0.73, 0.23],
+    [0.87, 0.13, 1, 0.27, 1, 0.43],
+    [1, 0.52, 0.97, 0.58, 0.93, 0.6],
+    [1, 0.68, 0.99, 0.83, 0.86, 0.9],
+    [0.78, 0.95, 0.71, 0.96, 0.64, 0.91],
+    [0.56, 0.99, 0.38, 1, 0.24, 0.92],
+  ] as const;
+  let start = { x: 0.24, y: 0.92 };
+  const points: Vec2[] = [];
+  for (const [x1, y1, x2, y2, x3, y3] of segments) {
+    const c1 = { x: x1, y: y1 };
+    const c2 = { x: x2, y: y2 };
+    const end = { x: x3, y: y3 };
+    for (let i = 0; i < 12; i++) {
+      const t = i / 12;
+      const left = mix(mix(start, c1, t), mix(c1, c2, t), t);
+      const right = mix(mix(c1, c2, t), mix(c2, end, t), t);
+      const p = mix(left, right, t);
+      points.push({
+        x: b.minX + p.x * (b.maxX - b.minX),
+        y: b.minY + p.y * (b.maxY - b.minY),
+      });
+    }
+    start = end;
+  }
+  return points;
+}
+
 /** Arrowhead length for a given line width. */
 export function arrowHeadLength(width: number): number {
   return Math.max(12, width * 4);
@@ -68,15 +135,21 @@ export function arrowHead(from: Vec2, to: Vec2, width: number): [Vec2, Vec2, Vec
  */
 export function shapeOutline(shape: ShapeKind, from: Vec2, to: Vec2, width: number): Vec2[] {
   const b = box(from, to);
+  const smallSide = Math.min(b.maxX - b.minX, b.maxY - b.minY);
   switch (shape) {
     case "rectangle":
     case "square":
-      return [
-        { x: b.minX, y: b.minY },
-        { x: b.maxX, y: b.minY },
-        { x: b.maxX, y: b.maxY },
-        { x: b.minX, y: b.maxY },
-      ];
+      return roundedPolygon(
+        [
+          { x: b.minX, y: b.minY },
+          { x: b.maxX, y: b.minY },
+          { x: b.maxX, y: b.maxY },
+          { x: b.minX, y: b.maxY },
+        ],
+        Math.min(12, smallSide * 0.09),
+      );
+    case "cloud":
+      return cloudOutline(b);
     case "circle": {
       const cx = (b.minX + b.maxX) / 2;
       const cy = (b.minY + b.maxY) / 2;
@@ -88,11 +161,14 @@ export function shapeOutline(shape: ShapeKind, from: Vec2, to: Vec2, width: numb
       });
     }
     case "triangle":
-      return [
-        { x: (b.minX + b.maxX) / 2, y: b.minY },
-        { x: b.maxX, y: b.maxY },
-        { x: b.minX, y: b.maxY },
-      ];
+      return roundedPolygon(
+        [
+          { x: (b.minX + b.maxX) / 2, y: b.minY },
+          { x: b.maxX, y: b.maxY },
+          { x: b.minX, y: b.maxY },
+        ],
+        Math.min(8, smallSide * 0.06),
+      );
     case "line":
       return [from, to];
     case "arrow": {
@@ -137,4 +213,97 @@ export function shapeTouches(element: ShapeElement, a: Vec2, b: Vec2, radius: nu
       ? distanceToSegment(a, p, q) <= reach
       : distanceBetweenSegments(a, b, p, q) <= reach,
   );
+}
+
+/** Closed shapes can attract an arrow endpoint from inside or just outside their outline. */
+function bindingTarget(scene: Scene, point: Vec2): ShapeElement | undefined {
+  const snapDistance = 16;
+  let hit: ShapeElement | undefined;
+  for (const element of scene) {
+    if (element.kind !== "shape" || !isClosedShape(element.shape)) continue;
+    if (!bboxContains(element.bbox, point, snapDistance)) continue;
+    const polygon = shapeOutline(element.shape, element.from, element.to, element.style.width);
+    if (pointInPolygon(point, polygon) || shapeTouches(element, point, point, snapDistance)) {
+      hit = element;
+    }
+  }
+  return hit;
+}
+
+function center(element: ShapeElement): Vec2 {
+  return mix(element.from, element.to, 0.5);
+}
+
+/** Find the outline at the midpoint of the side facing the other endpoint. */
+function sideAnchor(element: ShapeElement, toward: Vec2, arrowWidth: number): Vec2 {
+  const origin = center(element);
+  const dx = toward.x - origin.x;
+  const dy = toward.y - origin.y;
+  const halfWidth = Math.max(1, Math.abs(element.to.x - element.from.x) / 2);
+  const halfHeight = Math.max(1, Math.abs(element.to.y - element.from.y) / 2);
+  const direction =
+    Math.abs(dx) / halfWidth >= Math.abs(dy) / halfHeight
+      ? { x: Math.sign(dx || 1), y: 0 }
+      : { x: 0, y: Math.sign(dy || 1) };
+  const outline = shapeOutline(element.shape, element.from, element.to, element.style.width);
+  let nearest = Infinity;
+  for (let i = 0; i < outline.length; i++) {
+    const a = outline[i]!;
+    const b = outline[(i + 1) % outline.length]!;
+    const edge = { x: b.x - a.x, y: b.y - a.y };
+    const offset = { x: a.x - origin.x, y: a.y - origin.y };
+    const determinant = direction.x * edge.y - direction.y * edge.x;
+    if (Math.abs(determinant) < 1e-9) continue;
+    const t = (offset.x * edge.y - offset.y * edge.x) / determinant;
+    const u = (offset.x * direction.y - offset.y * direction.x) / determinant;
+    if (t >= 0 && u >= 0 && u <= 1) nearest = Math.min(nearest, t);
+  }
+  const gap = (element.style.width + arrowWidth) / 2 + 2;
+  const length = (Number.isFinite(nearest) ? nearest : 0) + gap;
+  return { x: origin.x + direction.x * length, y: origin.y + direction.y * length };
+}
+
+/** Recalculate an arrow's endpoints whenever either bound shape moves or is resized. */
+export function resolveArrow(arrow: ShapeElement, scene: Scene): ShapeElement {
+  if (arrow.shape !== "arrow" || (!arrow.startBinding && !arrow.endBinding)) return arrow;
+  function target(id: string | undefined): ShapeElement | undefined {
+    const element = id ? scene.get(id) : undefined;
+    return element?.kind === "shape" && isClosedShape(element.shape) ? element : undefined;
+  }
+  const start = target(arrow.startBinding);
+  const end = target(arrow.endBinding);
+  const from = start
+    ? sideAnchor(start, end ? center(end) : arrow.to, arrow.style.width)
+    : arrow.from;
+  const to = end
+    ? sideAnchor(end, start ? center(start) : arrow.from, arrow.style.width)
+    : arrow.to;
+  if (
+    start?.id === arrow.startBinding &&
+    end?.id === arrow.endBinding &&
+    from.x === arrow.from.x &&
+    from.y === arrow.from.y &&
+    to.x === arrow.to.x &&
+    to.y === arrow.to.y
+  ) {
+    return arrow;
+  }
+  return {
+    ...arrow,
+    startBinding: start?.id,
+    endBinding: end?.id,
+    from,
+    to,
+    bbox: shapeBBox("arrow", from, to, arrow.style.width),
+  };
+}
+
+/** Bind new arrows using the raw pointer locations, including while previewing the drag. */
+export function bindArrow(arrow: ShapeElement, scene: Scene, rawTo: Vec2): ShapeElement {
+  if (arrow.shape !== "arrow") return arrow;
+  const start = bindingTarget(scene, arrow.from);
+  const end = bindingTarget(scene, rawTo);
+  // A short arrow drawn inside a single shape should remain free rather than collapse.
+  if (start && start.id === end?.id) return arrow;
+  return resolveArrow({ ...arrow, startBinding: start?.id, endBinding: end?.id }, scene);
 }

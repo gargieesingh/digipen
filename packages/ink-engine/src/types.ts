@@ -37,7 +37,7 @@ export interface StrokeElement extends BaseElement {
   smoothing: "off" | "low" | "medium" | "high";
 }
 
-export type ShapeKind = "rectangle" | "square" | "circle" | "triangle" | "line" | "arrow";
+export type ShapeKind = "rectangle" | "square" | "cloud" | "circle" | "triangle" | "line" | "arrow";
 
 export interface ShapeElement extends BaseElement {
   kind: "shape";
@@ -45,6 +45,9 @@ export interface ShapeElement extends BaseElement {
   from: Vec2;
   to: Vec2;
   filled: boolean;
+  /** Closed shape IDs attached to an arrow's tail and head, if any. */
+  startBinding?: string;
+  endBinding?: string;
 }
 
 export interface TextElement extends BaseElement {
