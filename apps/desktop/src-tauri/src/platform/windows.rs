@@ -1,11 +1,12 @@
 use std::sync::atomic::{AtomicIsize, Ordering};
 
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 use windows::Win32::{
-    Foundation::HWND,
+    Foundation::{HWND, RECT},
+    Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF},
     UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowLongPtrW, SetForegroundWindow, SetWindowLongPtrW,
-        SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetForegroundWindow,
+        SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
         WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     },
 };
@@ -46,11 +47,57 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
 /// is then moved to the top of the always-on-top band so it sits above the overlays.
 pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
     let hwnd = window.hwnd()?.0 as isize;
+    let overlays: Vec<isize> = window
+        .app_handle()
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| label.starts_with("overlay-"))
+        .filter_map(|(_, overlay)| overlay.hwnd().ok().map(|h| h.0 as isize))
+        .collect();
     window.run_on_main_thread(move || {
         let hwnd = HWND(hwnd as *mut _);
         // SAFETY: `hwnd` is a live window owned by this process; only style bits and
         // z-order change.
         unsafe {
+            // Remove the toolbar rectangle from every drawing window. Z-order alone is
+            // insufficient: WebView/window updates can put an overlay back above the bar.
+            // Physical Win32 coordinates also cover monitors with different DPI scales.
+            let mut toolbar_rect = RECT::default();
+            let visible = IsWindowVisible(hwnd).as_bool()
+                && GetWindowRect(hwnd, &mut toolbar_rect).is_ok();
+            for overlay in overlays {
+                let overlay = HWND(overlay as *mut _);
+                if !visible {
+                    let _ = SetWindowRgn(overlay, None, true);
+                    continue;
+                }
+                let mut bounds = RECT::default();
+                if GetWindowRect(overlay, &mut bounds).is_err() {
+                    continue;
+                }
+                let region =
+                    CreateRectRgn(0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top);
+                let hole = CreateRectRgn(
+                    toolbar_rect.left - bounds.left,
+                    toolbar_rect.top - bounds.top,
+                    toolbar_rect.right - bounds.left,
+                    toolbar_rect.bottom - bounds.top,
+                );
+                if region.0.is_null() || hole.0.is_null() {
+                    let _ = DeleteObject(region.into());
+                    let _ = DeleteObject(hole.into());
+                    continue;
+                }
+                let combined = CombineRgn(Some(region), Some(region), Some(hole), RGN_DIFF);
+                let _ = DeleteObject(hole.into());
+                // Windows owns the region after a successful SetWindowRgn call.
+                if combined.0 == 0 || SetWindowRgn(overlay, Some(region), true) == 0 {
+                    let _ = DeleteObject(region.into());
+                }
+            }
+            if !visible {
+                return;
+            }
             let mut style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             style |= (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
             style &= !((WS_EX_APPWINDOW.0 | WS_EX_TRANSPARENT.0) as isize);
