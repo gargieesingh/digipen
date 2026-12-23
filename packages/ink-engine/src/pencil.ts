@@ -10,8 +10,7 @@ function distances(points: readonly Vec2[], closed: boolean): { along: number[];
   }
   const first = points[0];
   const last = points[points.length - 1];
-  const closing =
-    closed && first && last ? Math.hypot(first.x - last.x, first.y - last.y) : 0;
+  const closing = closed && first && last ? Math.hypot(first.x - last.x, first.y - last.y) : 0;
   return { along, total: (along[along.length - 1] ?? 0) + closing };
 }
 
@@ -93,7 +92,12 @@ export function pencilRibbon(
 export function pencilRetraces(points: readonly Vec2[], closed: boolean, width: number): Vec2[][] {
   const { along, total } = distances(points, closed);
   if (total < 26) return [];
-  const sections = closed ? [[0.06, 0.23, 1], [0.54, 0.69, -1]] : [[0.62, 0.95, -1]];
+  const sections = closed
+    ? [
+        [0.06, 0.23, 1],
+        [0.54, 0.69, -1],
+      ]
+    : [[0.62, 0.95, -1]];
   const distance = Math.min(2.1, width * 0.23 + 0.45);
   const strokes: Vec2[][] = [];
   for (const [start, end, sign] of sections) {

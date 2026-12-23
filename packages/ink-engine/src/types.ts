@@ -38,14 +38,7 @@ export interface StrokeElement extends BaseElement {
 }
 
 export type ShapeKind =
-  | "rectangle"
-  | "square"
-  | "cloud"
-  | "circle"
-  | "triangle"
-  | "diamond"
-  | "line"
-  | "arrow";
+  "rectangle" | "square" | "cloud" | "circle" | "triangle" | "diamond" | "line" | "arrow";
 
 export interface ShapeElement extends BaseElement {
   kind: "shape";
