@@ -1,6 +1,6 @@
 import { HANDLE_SIZE, cornersOf, type LiveStroke } from "./editor";
 import { LASER_COLOR, type LaserTrail } from "./laser";
-import { pencilTrace } from "./pencil";
+import { pencilRetraces, pencilRibbon, pencilTrace } from "./pencil";
 import { sketchLines } from "./sketch";
 import type { Scene } from "./scene";
 import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
@@ -47,29 +47,49 @@ function tracePath(
   if (closed) ctx.closePath();
 }
 
-/** Two irregular, overlapping graphite-like passes give each shape a pencil texture. */
-function pencilStroke(
+/** Paint the continuous variable-width silhouette rather than joining many little strokes. */
+function pressureStroke(
   ctx: CanvasRenderingContext2D,
   points: readonly { x: number; y: number }[],
   closed: boolean,
   width: number,
+  accent = false,
 ): void {
-  ctx.globalAlpha = 0.86;
-  ctx.lineWidth = width * 0.74;
-  tracePath(ctx, pencilTrace(points, closed, width), closed);
-  ctx.stroke();
-  ctx.globalAlpha = 0.42;
-  ctx.lineWidth = width * 0.42;
-  tracePath(ctx, pencilTrace(points, closed, width, 1), closed);
-  ctx.stroke();
+  if (points.length < 2) return;
+  const [left, right] = pencilRibbon(points, closed, width, accent);
+  if (closed) {
+    tracePath(ctx, left, true);
+    right.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fill("evenodd");
+  } else {
+    tracePath(ctx, [...left, ...right.reverse()], true);
+    ctx.fill();
+  }
+}
+
+/** One confident pencil contour with occasional light, tapered retracing. */
+function pencilStroke(
+  ctx: CanvasRenderingContext2D,
+  trace: readonly { x: number; y: number }[],
+  closed: boolean,
+  width: number,
+): void {
+  pressureStroke(ctx, trace, closed, width);
+  ctx.globalAlpha = 0.9;
+  for (const accent of pencilRetraces(trace, closed, width)) {
+    pressureStroke(ctx, accent, false, width * 0.44, true);
+  }
   ctx.globalAlpha = 1;
 }
+
 
 /** Draws a pencil-like shape while keeping its geometry and arrow bindings stable. */
 export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement): void {
   const { shape, from, to, style, filled } = element;
   const points = shapeOutline(shape, from, to, style.width);
   const closed = isClosedShape(shape);
+  const trace = pencilTrace(points, closed, style.width);
   ctx.save();
   ctx.strokeStyle = style.color;
   ctx.fillStyle = style.color;
@@ -77,7 +97,7 @@ export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement):
   ctx.lineCap = "round";
   if (closed && element.sketch) {
     ctx.save();
-    tracePath(ctx, pencilTrace(points, true, style.width), true);
+    tracePath(ctx, trace, true);
     ctx.clip();
     ctx.globalAlpha = 0.72;
     ctx.lineWidth = Math.max(0.8, style.width * 0.45);
@@ -87,15 +107,16 @@ export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement):
     }
     ctx.restore();
   } else if (closed && filled) {
-    tracePath(ctx, pencilTrace(points, true, style.width), true);
+    tracePath(ctx, trace, true);
     ctx.fill();
   }
-  pencilStroke(ctx, points, closed, style.width);
+  pencilStroke(ctx, trace, closed, style.width);
   if (shape === "arrow") {
     const head = arrowHead(from, to, style.width);
-    tracePath(ctx, pencilTrace(head, true, style.width / 2), true);
+    const headTrace = pencilTrace(head, true, style.width / 2);
+    tracePath(ctx, headTrace, true);
     ctx.fill();
-    pencilStroke(ctx, head, true, Math.max(1, style.width / 2));
+    pencilStroke(ctx, headTrace, true, Math.max(1, style.width / 2));
   }
   ctx.restore();
 }
