@@ -207,7 +207,10 @@ fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()
     );
     // Position first so a scale-factor change is applied before the size.
     toolbar.set_position(position)?;
-    toolbar.set_size(toolbar_physical_size(monitor.scale_factor(), toolbar_height()))
+    toolbar.set_size(toolbar_physical_size(
+        monitor.scale_factor(),
+        toolbar_height(),
+    ))
 }
 
 /// Use the destination monitor's DPI, not the potentially stale window DPI on reopening.
@@ -312,8 +315,14 @@ mod tests {
 
     #[test]
     fn toolbar_size_and_viewport_survive_mixed_dpi() {
-        assert_eq!(toolbar_physical_size(1.25, 64.0), PhysicalSize::new(1000, 80));
-        assert_eq!(toolbar_physical_size(1.5, 64.0), PhysicalSize::new(1200, 96));
+        assert_eq!(
+            toolbar_physical_size(1.25, 64.0),
+            PhysicalSize::new(1000, 80)
+        );
+        assert_eq!(
+            toolbar_physical_size(1.5, 64.0),
+            PhysicalSize::new(1200, 96)
+        );
         assert_eq!(valid_viewport_width(640.0), 640.0);
         assert_eq!(valid_viewport_width(1000.0), 1000.0);
         assert_eq!(valid_viewport_width(0.0), TOOLBAR_WIDTH);
