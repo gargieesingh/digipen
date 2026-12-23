@@ -3,18 +3,23 @@ import { DEFAULT_TOOL_STATE, Editor, shapeTouches } from "../src";
 import { sketchLines } from "../src/sketch";
 
 describe("sketch fill", () => {
-  it("generates evenly spaced diagonal pencil marks and no marks for flat paths", () => {
+  it("generates fine nonuniform diagonal marks and no marks for flat paths", () => {
     const points = [
       { x: 0, y: 0 },
       { x: 100, y: 0 },
       { x: 100, y: 100 },
     ];
     const lines = sketchLines(points, 4);
-    expect(lines.length).toBeGreaterThan(10);
-    for (const [start, end] of lines) {
-      expect(end!.x - start!.x).toBe(100);
-      expect(end!.y - start!.y).toBe(-100);
+    expect(lines.length).toBeGreaterThan(50);
+    for (const mark of lines) {
+      expect(mark.end.x - mark.start.x).toBeGreaterThan(95);
+      expect(mark.end.y - mark.start.y).toBe(-108);
+      expect(mark.width).toBeLessThan(1.3);
+      expect(mark.opacity).toBeLessThan(0.52);
     }
+    expect(new Set(lines.map((mark) => mark.width)).size).toBeGreaterThan(1);
+    expect(new Set(lines.map((mark) => mark.opacity)).size).toBeGreaterThan(1);
+    expect(sketchLines(points, 4)).toEqual(lines);
     expect(sketchLines(points.slice(0, 2), 4)).toEqual([]);
   });
 
