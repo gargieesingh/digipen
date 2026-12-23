@@ -258,7 +258,9 @@ export function ToolbarApp() {
             <ShapesPanel
               shape={state.shape}
               filled={state.filled}
-              onToggleFill={() => update({ filled: !state.filled })}
+              onToggleFill={() => update({ filled: !state.filled, sketch: false })}
+              sketch={state.sketch}
+              onToggleSketch={() => update({ sketch: !state.sketch, filled: false })}
               onPick={(shape) => {
                 update({ shape });
                 setShapesOpen(false);

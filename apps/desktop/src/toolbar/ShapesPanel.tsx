@@ -5,6 +5,7 @@ import {
   Minus,
   MoveUpRight,
   PaintBucket,
+  Pencil,
   Square,
   Triangle,
   type LucideIcon,
@@ -25,11 +26,15 @@ export function ShapesPanel({
   shape,
   filled,
   onToggleFill,
+  sketch,
+  onToggleSketch,
   onPick,
 }: {
   shape: ShapeKind;
   filled: boolean;
   onToggleFill: () => void;
+  sketch: boolean;
+  onToggleSketch: () => void;
   onPick: (shape: ShapeKind) => void;
 }) {
   return (
@@ -44,6 +49,17 @@ export function ShapesPanel({
       >
         <PaintBucket size={17} strokeWidth={1.75} />
         {filled ? "Fill" : "Outline"}
+      </button>
+      <button
+        type="button"
+        aria-pressed={sketch}
+        onClick={onToggleSketch}
+        className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm ${
+          sketch ? "bg-amber-500 text-neutral-900" : "bg-white hover:bg-neutral-100"
+        }`}
+      >
+        <Pencil size={17} strokeWidth={1.75} />
+        Sketch
       </button>
       <Divider />
       {SHAPES.map(({ shape: kind, label, Icon }) => (
