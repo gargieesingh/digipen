@@ -204,7 +204,7 @@ function outlineSegments(element: ShapeElement): [Vec2, Vec2][] {
 /** True if the segment `a`–`b` with the given radius touches the shape's ink. */
 export function shapeTouches(element: ShapeElement, a: Vec2, b: Vec2, radius: number): boolean {
   const reach = radius + element.style.width / 2;
-  if (element.filled && isClosedShape(element.shape)) {
+  if ((element.filled || element.sketch) && isClosedShape(element.shape)) {
     const polygon = shapeOutline(element.shape, element.from, element.to, element.style.width);
     if (pointInPolygon(a, polygon) || pointInPolygon(b, polygon)) return true;
   }

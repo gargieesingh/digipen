@@ -5,7 +5,7 @@ import { newId } from "./ids";
 import { LaserTrail } from "./laser";
 import { Scene } from "./scene";
 import { DEFAULT_TOOL_STATE, type EraserMode, type ToolState } from "./toolState";
-import { bindArrow, constrainShape, resolveArrow, shapeBBox } from "./shapes";
+import { bindArrow, constrainShape, isClosedShape, resolveArrow, shapeBBox } from "./shapes";
 import { approximateMeasure, textBBox, type MeasureLine, type TextEditRequest } from "./text";
 import { recolorElement, scaleElement, topmostHit, translateElement } from "./transform";
 import type { BBox, Element, Point, ShapeElement, StrokeElement, TextElement, Vec2 } from "./types";
@@ -618,7 +618,8 @@ export class Editor {
       shape,
       from,
       to,
-      filled: this.state.filled,
+      filled: isClosedShape(shape) && this.state.filled && !this.state.sketch,
+      sketch: isClosedShape(shape) && this.state.sketch,
       style: { color: this.state.color, width },
       bbox: shapeBBox(shape, from, to, width),
     };

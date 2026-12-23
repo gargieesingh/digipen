@@ -1,6 +1,7 @@
 import { HANDLE_SIZE, cornersOf, type LiveStroke } from "./editor";
 import { LASER_COLOR, laserOpacity, type LaserTrail } from "./laser";
 import { pencilTrace } from "./pencil";
+import { sketchLines } from "./sketch";
 import type { Scene } from "./scene";
 import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
 import { elementOutline, outlineToSvgPath, strokeOutline } from "./smoothing";
@@ -74,7 +75,18 @@ export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement):
   ctx.fillStyle = style.color;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  if (closed && filled) {
+  if (closed && element.sketch) {
+    ctx.save();
+    tracePath(ctx, pencilTrace(points, true, style.width), true);
+    ctx.clip();
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = Math.max(0.8, style.width * 0.45);
+    for (const line of sketchLines(points, style.width)) {
+      tracePath(ctx, pencilTrace(line, false, ctx.lineWidth), false);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (closed && filled) {
     tracePath(ctx, pencilTrace(points, true, style.width), true);
     ctx.fill();
   }
