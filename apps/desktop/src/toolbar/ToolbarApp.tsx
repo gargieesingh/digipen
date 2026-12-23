@@ -45,12 +45,20 @@ function useFitWindow(
   content: React.RefObject<HTMLDivElement | null>,
   shapesOpen: boolean,
   hasSelection: boolean,
+  mode: ReturnType<typeof useMode>,
 ) {
   useLayoutEffect(() => {
     const element = content.current;
     if (!element) return;
     let last = "";
     const report = () => {
+      const viewportWidth = window.innerWidth;
+      if (viewportWidth <= 0 || element.offsetWidth <= 0) return;
+      // The native WebView can briefly reopen narrower than the toolbar. Keep all controls
+      // in view even during DPI transitions; full size is restored as soon as it fits.
+      const scale = Math.min(1, Math.floor((viewportWidth / element.offsetWidth) * 1000) / 1000);
+      const zoom = String(scale);
+      if (element.style.zoom !== zoom) element.style.zoom = zoom;
       const height = Math.ceil(element.getBoundingClientRect().height);
       const rects = Array.from(element.querySelectorAll("[data-toolbar-hit-area]"), (area) => {
         const rect = area.getBoundingClientRect();
@@ -61,17 +69,23 @@ function useFitWindow(
           bottom: Math.ceil(rect.bottom) + 4,
         };
       });
-      const geometry = JSON.stringify({ height, rects });
+      const geometry = JSON.stringify({ height, viewportWidth, rects });
       if (geometry !== last) {
         last = geometry;
-        void invoke("resize_toolbar", { height, rects });
+        void invoke("resize_toolbar", { height, viewportWidth, rects });
       }
     };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(element);
-    return () => observer.disconnect();
-  }, [content, shapesOpen, hasSelection]);
+    window.addEventListener("resize", report);
+    const frame = requestAnimationFrame(report);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", report);
+      cancelAnimationFrame(frame);
+    };
+  }, [content, shapesOpen, hasSelection, mode]);
 }
 
 /** Horizontal toolbar shown at the top of the active monitor in draw mode. */
@@ -83,7 +97,7 @@ export function ToolbarApp() {
   const [shapesOpen, setShapesOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const colorsRef = useRef<HTMLDivElement>(null);
-  useFitWindow(contentRef, shapesOpen, hasSelection);
+  useFitWindow(contentRef, shapesOpen, hasSelection, mode);
   const widthTool = widthToolFor(state.tool) ?? "pen";
 
   // Panels close whenever the mode changes (the toolbar hides or reappears).
@@ -116,7 +130,7 @@ export function ToolbarApp() {
         if (e.target === e.currentTarget) setShapesOpen(false);
       }}
     >
-      <div ref={contentRef} className="flex flex-col items-center px-2 pt-2 pb-2">
+      <div ref={contentRef} className="flex w-max shrink-0 flex-col items-center px-2 pt-2 pb-2">
         <div
           data-toolbar-hit-area
           className="flex h-11 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-1.5 text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
