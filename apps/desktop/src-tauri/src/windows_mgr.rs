@@ -10,7 +10,7 @@ use std::{
 
 use serde::Deserialize;
 use tauri::{
-    AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow,
+    AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
 
@@ -40,11 +40,22 @@ pub struct ToolbarRect {
     pub bottom: f64,
 }
 
-static TOOLBAR_RECTS: Mutex<Vec<ToolbarRect>> = Mutex::new(Vec::new());
+struct ToolbarLayout {
+    viewport_width: f64,
+    rects: Vec<ToolbarRect>,
+}
+
+static TOOLBAR_LAYOUT: Mutex<ToolbarLayout> = Mutex::new(ToolbarLayout {
+    viewport_width: TOOLBAR_WIDTH,
+    rects: Vec::new(),
+});
 
 #[cfg(windows)]
-pub fn toolbar_rects() -> Vec<ToolbarRect> {
-    TOOLBAR_RECTS.lock().map(|r| r.clone()).unwrap_or_default()
+pub fn toolbar_layout() -> (f64, Vec<ToolbarRect>) {
+    TOOLBAR_LAYOUT
+        .lock()
+        .map(|layout| (layout.viewport_width, layout.rects.clone()))
+        .unwrap_or_else(|_| (TOOLBAR_WIDTH, Vec::new()))
 }
 
 /// Incremented on every toolbar show/hide so a delayed hide never hides a toolbar that
@@ -66,6 +77,11 @@ pub fn create_all(app: &AppHandle) -> tauri::Result<()> {
 /// only the tray icon remains.
 pub fn destroy_all(app: &AppHandle) {
     TOOLBAR_GENERATION.fetch_add(1, Ordering::SeqCst);
+    TOOLBAR_CONTENT_HEIGHT.store(TOOLBAR_HEIGHT.to_bits(), Ordering::Relaxed);
+    if let Ok(mut layout) = TOOLBAR_LAYOUT.lock() {
+        layout.viewport_width = TOOLBAR_WIDTH;
+        layout.rects.clear();
+    }
     for (label, window) in app.webview_windows() {
         if let Err(err) = window.destroy() {
             eprintln!("DigiPen: failed to close window {label}: {err}");
@@ -191,7 +207,15 @@ fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()
     );
     // Position first so a scale-factor change is applied before the size.
     toolbar.set_position(position)?;
-    toolbar.set_size(LogicalSize::new(TOOLBAR_WIDTH, toolbar_height()))
+    toolbar.set_size(toolbar_physical_size(monitor.scale_factor(), toolbar_height()))
+}
+
+/// Use the destination monitor's DPI, not the potentially stale window DPI on reopening.
+fn toolbar_physical_size(scale: f64, height: f64) -> PhysicalSize<u32> {
+    PhysicalSize::new(
+        (TOOLBAR_WIDTH * scale).round() as u32,
+        (height * scale).round() as u32,
+    )
 }
 
 fn toolbar_height() -> f64 {
@@ -210,10 +234,16 @@ fn clamp_toolbar_height(height: f64) -> f64 {
 /// Called by the toolbar page whenever its content (bar plus any open panel) changes height,
 /// so the window only covers what is visible and never blocks drawing below it.
 #[tauri::command]
-pub fn resize_toolbar(app: AppHandle, height: f64, rects: Vec<ToolbarRect>) -> Result<(), String> {
+pub fn resize_toolbar(
+    app: AppHandle,
+    height: f64,
+    viewport_width: f64,
+    rects: Vec<ToolbarRect>,
+) -> Result<(), String> {
     let height = clamp_toolbar_height(height);
-    if let Ok(mut stored) = TOOLBAR_RECTS.lock() {
-        *stored = rects
+    if let Ok(mut stored) = TOOLBAR_LAYOUT.lock() {
+        stored.viewport_width = valid_viewport_width(viewport_width);
+        stored.rects = rects
             .into_iter()
             .take(2)
             .filter(|r| {
@@ -229,10 +259,23 @@ pub fn resize_toolbar(app: AppHandle, height: f64, rects: Vec<ToolbarRect>) -> R
     let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
         return Ok(());
     };
+    let scale = toolbar
+        .current_monitor()
+        .map_err(|err| err.to_string())?
+        .map(|monitor| monitor.scale_factor())
+        .unwrap_or(toolbar.scale_factor().map_err(|err| err.to_string())?);
     toolbar
-        .set_size(LogicalSize::new(TOOLBAR_WIDTH, height))
+        .set_size(toolbar_physical_size(scale, height))
         .map_err(|err| err.to_string())?;
     platform::raise_toolbar_window(&toolbar).map_err(|err| err.to_string())
+}
+
+fn valid_viewport_width(width: f64) -> f64 {
+    if width.is_finite() && width > 0.0 {
+        width
+    } else {
+        TOOLBAR_WIDTH
+    }
 }
 
 /// Top-centre position of the toolbar on a monitor, in physical pixels.
@@ -265,6 +308,16 @@ mod tests {
         assert_eq!(clamp_toolbar_height(200.0), 200.0);
         assert_eq!(clamp_toolbar_height(5000.0), TOOLBAR_MAX_HEIGHT);
         assert_eq!(clamp_toolbar_height(f64::NAN), TOOLBAR_HEIGHT);
+    }
+
+    #[test]
+    fn toolbar_size_and_viewport_survive_mixed_dpi() {
+        assert_eq!(toolbar_physical_size(1.25, 64.0), PhysicalSize::new(1000, 80));
+        assert_eq!(toolbar_physical_size(1.5, 64.0), PhysicalSize::new(1200, 96));
+        assert_eq!(valid_viewport_width(640.0), 640.0);
+        assert_eq!(valid_viewport_width(1000.0), 1000.0);
+        assert_eq!(valid_viewport_width(0.0), TOOLBAR_WIDTH);
+        assert_eq!(valid_viewport_width(f64::NAN), TOOLBAR_WIDTH);
     }
 
     #[test]
