@@ -58,7 +58,7 @@ function useFitWindow(
       // in view even during DPI transitions; full size is restored as soon as it fits.
       const scale = Math.min(1, Math.floor((viewportWidth / element.offsetWidth) * 1000) / 1000);
       const zoom = String(scale);
-      if (element.style.zoom !== zoom) element.style.zoom = zoom;
+      if (element.style.zoom !== zoom) element.style.setProperty("zoom", zoom);
       const height = Math.ceil(element.getBoundingClientRect().height);
       const rects = Array.from(element.querySelectorAll("[data-toolbar-hit-area]"), (area) => {
         const rect = area.getBoundingClientRect();
