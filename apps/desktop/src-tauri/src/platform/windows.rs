@@ -143,13 +143,22 @@ fn set_region(hwnd: HWND, bounds: &RECT, rects: &[PixelRect], exclude: bool) {
     }
 }
 
-/// Translate the toolbar layout into physical window pixels. The monitor scale is derived
-/// from the native window width so this stays correct when moved to a different DPI.
+/// Translate the actual WebView viewport into physical window pixels.
+/// Do not assume the CSS viewport retained its original width after recreation.
 fn toolbar_regions(bounds: &RECT) -> Vec<PixelRect> {
+    let (viewport_width, layout) = crate::windows_mgr::toolbar_layout();
+    toolbar_regions_for_layout(bounds, viewport_width, &layout)
+}
+
+fn toolbar_regions_for_layout(
+    bounds: &RECT,
+    viewport_width: f64,
+    layout: &[crate::windows_mgr::ToolbarRect],
+) -> Vec<PixelRect> {
     let width = bounds.right - bounds.left;
     let height = bounds.bottom - bounds.top;
-    let scale = f64::from(width) / crate::windows_mgr::TOOLBAR_WIDTH;
-    let rects: Vec<_> = crate::windows_mgr::toolbar_rects()
+    let scale = f64::from(width) / viewport_width;
+    let rects: Vec<_> = layout
         .iter()
         .map(|r| {
             [
@@ -305,4 +314,36 @@ pub fn end_keyboard_focus(window: &WebviewWindow) -> tauri::Result<()> {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod toolbar_region_tests {
+    use super::*;
+    use crate::windows_mgr::ToolbarRect;
+
+    #[test]
+    fn preserves_rightmost_controls_when_webview_width_changes() {
+        // A reopened WebView can report a viewport other than the requested 800 CSS px.
+        // The full right edge must be mapped into the native region at the true ratio.
+        let bounds = RECT {
+            left: 20,
+            top: 10,
+            right: 1020,
+            bottom: 90,
+        };
+        let bar = ToolbarRect {
+            left: 8.0,
+            top: 8.0,
+            right: 632.0,
+            bottom: 48.0,
+        };
+        assert_eq!(
+            toolbar_regions_for_layout(&bounds, 640.0, &[bar]),
+            vec![[12, 12, 988, 75]]
+        );
+        assert_eq!(
+            toolbar_regions_for_layout(&bounds, 640.0, &[]),
+            vec![[0, 0, 1000, 80]]
+        );
+    }
 }
