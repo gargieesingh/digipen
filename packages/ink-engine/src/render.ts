@@ -99,10 +99,12 @@ export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement):
     ctx.save();
     tracePath(ctx, trace, true);
     ctx.clip();
-    ctx.globalAlpha = 0.72;
-    ctx.lineWidth = Math.max(0.8, style.width * 0.45);
-    for (const line of sketchLines(points, style.width)) {
-      tracePath(ctx, pencilTrace(line, false, ctx.lineWidth), false);
+    for (const mark of sketchLines(trace, style.width)) {
+      ctx.globalAlpha = mark.opacity;
+      ctx.lineWidth = mark.width;
+      ctx.beginPath();
+      ctx.moveTo(mark.start.x, mark.start.y);
+      ctx.quadraticCurveTo(mark.control.x, mark.control.y, mark.end.x, mark.end.y);
       ctx.stroke();
     }
     ctx.restore();
