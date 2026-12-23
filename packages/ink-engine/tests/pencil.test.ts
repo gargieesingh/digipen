@@ -22,7 +22,8 @@ describe("pencil outlines", () => {
     ];
     const trace = pencilTrace(points, true, 4);
     expect(pencilTrace(points, true, 4)).toEqual(trace);
-    const moved = pencilTrace(points.map((p) => ({ x: p.x + 20, y: p.y - 10 })), true, 4);
+    const translated = points.map((p) => ({ x: p.x + 20, y: p.y - 10 }));
+    const moved = pencilTrace(translated, true, 4);
     moved.forEach((p, i) => {
       expect(p.x).toBeCloseTo(trace[i]!.x + 20);
       expect(p.y).toBeCloseTo(trace[i]!.y - 10);
