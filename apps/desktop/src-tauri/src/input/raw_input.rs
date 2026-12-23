@@ -95,17 +95,20 @@ fn run() {
         };
         // Register individually: failure to register one type must not disable the
         // others. Do not use NOLEGACY or any input redirection/suppression flags.
-        for (page, usage) in [(DIGITIZER, PEN), (DIGITIZER, TOUCHPAD), (GENERIC_DESKTOP, MOUSE)] {
+        for (page, usage) in [
+            (DIGITIZER, PEN),
+            (DIGITIZER, TOUCHPAD),
+            (GENERIC_DESKTOP, MOUSE),
+        ] {
             let registration = RAWINPUTDEVICE {
                 usUsagePage: page,
                 usUsage: usage,
                 dwFlags: RIDEV_INPUTSINK | RIDEV_DEVNOTIFY,
                 hwndTarget: hwnd,
             };
-            if let Err(err) = RegisterRawInputDevices(
-                &[registration],
-                mem::size_of::<RAWINPUTDEVICE>() as u32,
-            ) {
+            if let Err(err) =
+                RegisterRawInputDevices(&[registration], mem::size_of::<RAWINPUTDEVICE>() as u32)
+            {
                 eprintln!("DigiPen: raw input {page:#x}/{usage:#x} unavailable: {err}");
             }
         }
@@ -354,7 +357,8 @@ impl HidDevice {
             return;
         }
         let active = switch(0) || tip || switch(2);
-        let switches = (0..switch_usages.len()).fold(0, |bits, i| bits | (u8::from(switch(i)) << i));
+        let switches =
+            (0..switch_usages.len()).fold(0, |bits, i| bits | (u8::from(switch(i)) << i));
         let sample = PenSample {
             active,
             x,
