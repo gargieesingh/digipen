@@ -5,6 +5,7 @@ use std::sync::{
     mpsc::Sender,
     Mutex, OnceLock,
 };
+use std::time::Instant;
 
 use windows::Win32::{
     Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM},
@@ -16,11 +17,12 @@ use windows::Win32::{
             VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
         },
         WindowsAndMessaging::{
-            CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
+            CallNextHookEx, DispatchMessageW, GetMessageW, KillTimer, SetTimer, SetWindowsHookExW,
+            TranslateMessage,
             UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, MSLLHOOKSTRUCT,
             WH_KEYBOARD_LL, WH_MOUSE_LL, WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN,
             WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
-            WM_XBUTTONDOWN,
+            WM_TIMER, WM_XBUTTONDOWN,
         },
     },
 };
@@ -36,6 +38,7 @@ static HOTKEY_REGISTERED: AtomicBool = AtomicBool::new(false);
 // The pointer tracker is also updated by confirmed WebView pen events.
 static POINTER: Mutex<PointerTracker> = Mutex::new(PointerTracker::new());
 static KEYS: Mutex<KeyTracker> = Mutex::new(KeyTracker::new());
+static CLOCK: OnceLock<Instant> = OnceLock::new();
 
 /// An unassigned virtual key. Tapping it before Alt is released tells Windows that Alt was
 /// used with another key, so the app does not open its menu bar.
@@ -45,6 +48,9 @@ pub fn start(intents: Sender<Intent>) {
     if INTENTS.set(intents).is_err() {
         return; // Already running.
     }
+    // Independent of both the overlay and the low-level hook: background HID reports
+    // are still delivered when a normal application has focus or a hook is removed.
+    super::raw_input::start();
     let spawned = std::thread::Builder::new()
         .name("digipen-input-hooks".into())
         .spawn(run_hook_thread);
@@ -83,10 +89,20 @@ fn run_hook_thread() {
         if keyboard.is_none() && mouse.is_none() {
             return;
         }
+        let timer = SetTimer(None, 0, 15, None);
+        if timer == 0 {
+            eprintln!("DigiPen: failed to start legacy pointer timer");
+        }
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            if msg.message == WM_TIMER && msg.wParam.0 == timer {
+                update_tracker(|tracker| tracker.flush(now_ms()));
+            }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
+        }
+        if timer != 0 {
+            let _ = KillTimer(None, timer);
         }
         for hook in [keyboard, mouse].into_iter().flatten() {
             let _ = UnhookWindowsHookEx(hook);
@@ -95,8 +111,38 @@ fn run_hook_thread() {
 }
 
 pub(super) fn note_pen() {
+    update_tracker(|tracker| {
+        let _ = tracker.confirmed(Device::Pen, now_ms());
+        // A WebView also confirms that manual drawing has switched to the pen.
+        Some(Intent::PenSeen)
+    });
+}
+
+pub(super) fn raw_device(device: Device) {
+    update_tracker(|tracker| tracker.confirmed(device, now_ms()));
+}
+
+pub(super) fn pen_left_range() {
+    update_tracker(|tracker| {
+        tracker.pen_left_range();
+        None
+    });
+}
+
+pub(super) fn legacy_device(device: Device, x: i32, y: i32, button: bool) {
+    update_tracker(|tracker| tracker.observe_legacy(device, x, y, button, now_ms()));
+}
+
+fn now_ms() -> u64 {
+    CLOCK.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+fn update_tracker(update: impl FnOnce(&mut PointerTracker) -> Option<Intent>) {
+    // Keep state and dispatch ordered across the hook, Raw Input and WebView threads.
     if let Ok(mut tracker) = POINTER.lock() {
-        let _ = tracker.observe(Device::Pen, 0, 0, false);
+        if let Some(intent) = update(&mut tracker) {
+            send(intent);
+        }
     }
 }
 
@@ -168,13 +214,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         );
         if button || message == WM_MOUSEMOVE {
             let device = device_from_extra_info(info.dwExtraInfo);
-            let intent = POINTER
-                .lock()
-                .ok()
-                .and_then(|mut t| t.observe(device, info.pt.x, info.pt.y, button));
-            if let Some(intent) = intent {
-                send(intent);
-            }
+            legacy_device(device, info.pt.x, info.pt.y, button);
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
