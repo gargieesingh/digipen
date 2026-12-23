@@ -350,7 +350,7 @@ export class Editor {
   }
 
   pointerDown(sample: PointerSample, info: PointerInfo): void {
-    this.cancel();
+    this.cancel(sample.time);
     // A press anywhere while typing finishes the text first.
     const wasTyping = this.textEdit !== null;
     if (wasTyping) this.commitText(this.textEdit!.text);
@@ -419,10 +419,11 @@ export class Editor {
     }
   }
 
-  pointerUp(): void {
+  pointerUp(now = performance.now()): void {
     const gesture = this.gesture;
     this.gesture = null;
     this.predicted = [];
+    if (gesture?.kind === "laser") this.laser.end(now);
     if (gesture?.kind === "stroke") this.finishStroke(gesture.stroke);
     if (gesture?.kind === "erase") this.record(gesture.tracker);
     if (gesture?.kind === "move" || gesture?.kind === "resize") {
@@ -467,10 +468,11 @@ export class Editor {
   }
 
   /** Abandons the current gesture. An erase, move or resize in progress is kept and recorded. */
-  cancel(): void {
+  cancel(now = performance.now()): void {
     const gesture = this.gesture;
     this.gesture = null;
     this.predicted = [];
+    if (gesture?.kind === "laser") this.laser.end(now);
     if (gesture?.kind === "erase" || gesture?.kind === "move" || gesture?.kind === "resize") {
       this.record(gesture.tracker);
     }
