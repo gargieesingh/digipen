@@ -83,7 +83,6 @@ function pencilStroke(
   ctx.globalAlpha = 1;
 }
 
-
 /** Draws a pencil-like shape while keeping its geometry and arrow bindings stable. */
 export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement): void {
   const { shape, from, to, style, filled } = element;

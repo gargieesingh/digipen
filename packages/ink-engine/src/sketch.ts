@@ -41,7 +41,7 @@ export function sketchLines(points: readonly Vec2[], width: number): SketchMark[
   const pencilWidth = Math.max(0.55, Math.min(1.15, 0.49 + width * 0.085));
   const overhang = 5 + run * 0.035;
   const marks: SketchMark[] = [];
-  for (let offset = -run - overhang; offset <= breadth + overhang; ) {
+  for (let offset = -run - overhang; offset <= breadth + overhang;) {
     const index = marks.length;
     const slope = 0.94 + 0.12 * variation(index, 0);
     const x = minX + offset;
