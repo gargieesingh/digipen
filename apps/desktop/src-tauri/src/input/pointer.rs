@@ -14,6 +14,11 @@ const TOUCH_FLAG: usize = 0x80;
 /// to the mouse", so a bumped desk or a tiny touchpad brush does not leave draw mode.
 pub const MOUSE_SWITCH_DISTANCE: i32 = 8;
 
+// A compatibility mouse message may precede or follow its underlying HID pen report.
+// Give native pen evidence priority over an otherwise indistinguishable mouse message.
+const LEGACY_MOUSE_DELAY_MS: u64 = 40;
+const PEN_COMPATIBILITY_MS: u64 = 65;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Device {
     Pen,
@@ -41,6 +46,8 @@ pub struct PointerTracker {
     last: Option<Device>,
     /// Where the mouse was when it started moving after the pen (or at start-up).
     mouse_anchor: Option<(i32, i32)>,
+    last_pen_at: Option<u64>,
+    pending_mouse_at: Option<u64>,
 }
 
 impl PointerTracker {
@@ -48,15 +55,19 @@ impl PointerTracker {
         Self {
             last: None,
             mouse_anchor: None,
+            last_pen_at: None,
+            pending_mouse_at: None,
         }
     }
 
-    /// `button` is true for button presses and wheel turns, which count immediately.
-    pub fn observe(&mut self, device: Device, x: i32, y: i32, button: bool) -> Option<Intent> {
+    /// Immediate, identified device activity. Raw mouse and pen reports do not need
+    /// the legacy mouse delay. The timestamp is monotonic milliseconds.
+    pub fn confirmed(&mut self, device: Device, now: u64) -> Option<Intent> {
         match device {
-            // Touch input is not supported in v1.
             Device::Touch => None,
             Device::Pen => {
+                self.last_pen_at = Some(now);
+                self.pending_mouse_at = None;
                 self.mouse_anchor = None;
                 (self.last != Some(Device::Pen)).then(|| {
                     self.last = Some(Device::Pen);
@@ -64,17 +75,63 @@ impl PointerTracker {
                 })
             }
             Device::Mouse => {
-                if self.last == Some(Device::Mouse) {
-                    return None;
-                }
-                let (ax, ay) = *self.mouse_anchor.get_or_insert((x, y));
-                let moved = (x - ax).abs().max((y - ay).abs()) >= MOUSE_SWITCH_DISTANCE;
-                (button || moved).then(|| {
+                self.pending_mouse_at = None;
+                self.mouse_anchor = None;
+                (self.last != Some(Device::Mouse)).then(|| {
                     self.last = Some(Device::Mouse);
-                    self.mouse_anchor = None;
                     Intent::MouseSeen
                 })
             }
+        }
+    }
+
+    /// The low-level mouse hook is a fallback for devices which do not expose raw HID.
+    /// A tagged pen is authoritative. Untagged mouse events wait briefly for a native
+    /// pen report before changing mode, preventing pen-driver compatibility events
+    /// from immediately closing the overlay they just opened.
+    pub fn observe_legacy(
+        &mut self,
+        device: Device,
+        x: i32,
+        y: i32,
+        button: bool,
+        now: u64,
+    ) -> Option<Intent> {
+        if device != Device::Mouse {
+            return self.confirmed(device, now);
+        }
+        if self.last == Some(Device::Mouse) {
+            return None;
+        }
+        if self
+            .last_pen_at
+            .is_some_and(|t| now.saturating_sub(t) < PEN_COMPATIBILITY_MS)
+        {
+            return None;
+        }
+        let (ax, ay) = *self.mouse_anchor.get_or_insert((x, y));
+        let moved = x.abs_diff(ax).max(y.abs_diff(ay)) >= MOUSE_SWITCH_DISTANCE as u32;
+        if button || moved {
+            self.pending_mouse_at.get_or_insert(now);
+        }
+        None
+    }
+
+    pub fn flush(&mut self, now: u64) -> Option<Intent> {
+        if self
+            .pending_mouse_at
+            .is_some_and(|t| now.saturating_sub(t) >= LEGACY_MOUSE_DELAY_MS)
+        {
+            return self.confirmed(Device::Mouse, now);
+        }
+        None
+    }
+
+    /// Leaving proximity is not mouse activity. Rearm the next hover, including after
+    /// Escape/close, when the previous detected device was still the pen.
+    pub fn pen_left_range(&mut self) {
+        if self.last == Some(Device::Pen) {
+            self.last = None;
         }
     }
 }
@@ -96,49 +153,92 @@ mod tests {
     #[test]
     fn reports_the_pen_once_per_switch() {
         let mut t = PointerTracker::default();
-        assert_eq!(t.observe(Device::Pen, 0, 0, false), Some(Intent::PenSeen));
-        assert_eq!(t.observe(Device::Pen, 5, 5, false), None);
-        assert_eq!(t.observe(Device::Pen, 9, 9, true), None);
+        assert_eq!(t.confirmed(Device::Pen, 0), Some(Intent::PenSeen));
+        assert_eq!(t.confirmed(Device::Pen, 5), None);
+        assert_eq!(t.observe_legacy(Device::Pen, 9, 9, true, 9), None);
     }
 
     #[test]
     fn mouse_must_really_move_before_it_counts() {
         let mut t = PointerTracker::default();
-        t.observe(Device::Pen, 0, 0, false);
-        assert_eq!(t.observe(Device::Mouse, 100, 100, false), None);
-        assert_eq!(t.observe(Device::Mouse, 104, 103, false), None);
-        assert_eq!(
-            t.observe(Device::Mouse, 108, 100, false),
-            Some(Intent::MouseSeen)
-        );
-        assert_eq!(t.observe(Device::Mouse, 300, 300, false), None);
+        t.confirmed(Device::Pen, 0);
+        assert_eq!(t.observe_legacy(Device::Mouse, 100, 100, false, 100), None);
+        assert_eq!(t.observe_legacy(Device::Mouse, 104, 103, false, 101), None);
+        assert_eq!(t.flush(150), None);
+        assert_eq!(t.observe_legacy(Device::Mouse, 108, 100, false, 151), None);
+        assert_eq!(t.flush(190), None);
+        assert_eq!(t.flush(191), Some(Intent::MouseSeen));
+        assert_eq!(t.observe_legacy(Device::Mouse, 300, 300, false, 200), None);
         // Back to the pen.
-        assert_eq!(t.observe(Device::Pen, 0, 0, false), Some(Intent::PenSeen));
+        assert_eq!(t.confirmed(Device::Pen, 201), Some(Intent::PenSeen));
     }
 
     #[test]
     fn mouse_clicks_count_immediately() {
         let mut t = PointerTracker::default();
-        t.observe(Device::Pen, 0, 0, false);
-        assert_eq!(
-            t.observe(Device::Mouse, 1, 1, true),
-            Some(Intent::MouseSeen)
-        );
+        t.confirmed(Device::Pen, 0);
+        assert_eq!(t.confirmed(Device::Mouse, 1), Some(Intent::MouseSeen));
     }
 
     #[test]
     fn the_pen_resets_the_mouse_anchor() {
         let mut t = PointerTracker::default();
-        t.observe(Device::Mouse, 0, 0, false); // anchor (0, 0)
-        t.observe(Device::Pen, 50, 50, false);
+        t.observe_legacy(Device::Mouse, 0, 0, false, 0); // anchor (0, 0)
+        t.confirmed(Device::Pen, 1);
         // A new anchor is taken after the pen, so 5 px of mouse movement is not enough.
-        assert_eq!(t.observe(Device::Mouse, 200, 200, false), None);
-        assert_eq!(t.observe(Device::Mouse, 205, 200, false), None);
+        assert_eq!(t.observe_legacy(Device::Mouse, 200, 200, false, 100), None);
+        assert_eq!(t.observe_legacy(Device::Mouse, 205, 200, false, 101), None);
+        assert_eq!(t.flush(150), None);
     }
 
     #[test]
     fn touch_is_ignored() {
         let mut t = PointerTracker::default();
-        assert_eq!(t.observe(Device::Touch, 0, 0, true), None);
+        assert_eq!(t.observe_legacy(Device::Touch, 0, 0, true, 0), None);
+    }
+
+    #[test]
+    fn pen_hover_reopens_after_every_raw_mouse_switch() {
+        use crate::mode::{Mode, ModeController, Reason};
+        let mut t = PointerTracker::default();
+        let mut mode = ModeController::default();
+        for i in 0..100 {
+            let now = i * 100;
+            // Works with no WebView events and no tagged mouse events at all.
+            mode.handle(t.confirmed(Device::Pen, now).unwrap());
+            assert_eq!(mode.mode(), Mode::Draw(Reason::Pen));
+            mode.handle(t.confirmed(Device::Mouse, now + 1).unwrap());
+            assert_eq!(mode.mode(), Mode::PassThrough);
+        }
+    }
+
+    #[test]
+    fn untagged_compatibility_mouse_does_not_hide_pen_mode() {
+        let mut t = PointerTracker::default();
+        // An emulated mouse click arrives before a raw pen report.
+        assert_eq!(t.observe_legacy(Device::Mouse, 100, 100, true, 0), None);
+        assert_eq!(t.confirmed(Device::Pen, 5), Some(Intent::PenSeen));
+        // Additional untagged compatibility events after the raw report are ignored.
+        assert_eq!(t.observe_legacy(Device::Mouse, 200, 200, true, 10), None);
+        assert_eq!(t.flush(100), None);
+    }
+
+    #[test]
+    fn mouse_fallback_still_works_with_no_raw_mouse() {
+        let mut t = PointerTracker::default();
+        t.confirmed(Device::Pen, 0);
+        t.observe_legacy(Device::Mouse, 100, 100, true, 100);
+        assert_eq!(t.flush(139), None);
+        assert_eq!(t.flush(140), Some(Intent::MouseSeen));
+        assert_eq!(t.confirmed(Device::Pen, 141), Some(Intent::PenSeen));
+    }
+
+    #[test]
+    fn lifting_pen_rearms_hover_without_hiding_ink() {
+        let mut t = PointerTracker::default();
+        t.confirmed(Device::Pen, 0);
+        t.pen_left_range();
+        assert_eq!(t.flush(100), None);
+        assert_eq!(t.confirmed(Device::Pen, 101), Some(Intent::PenSeen));
     }
 }

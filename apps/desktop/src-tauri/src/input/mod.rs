@@ -6,6 +6,8 @@
 mod keys;
 mod pointer;
 #[cfg(windows)]
+mod raw_input;
+#[cfg(windows)]
 mod windows;
 
 use std::sync::{
