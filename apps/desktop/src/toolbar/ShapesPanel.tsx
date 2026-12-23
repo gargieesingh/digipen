@@ -2,6 +2,7 @@ import type { ShapeKind } from "@digipen/ink-engine";
 import {
   Circle,
   Cloud,
+  Diamond,
   Minus,
   MoveUpRight,
   PaintBucket,
@@ -17,6 +18,7 @@ const SHAPES: { shape: ShapeKind; label: string; Icon: LucideIcon }[] = [
   { shape: "rectangle", label: "Square or rectangle (Shift for square)", Icon: Square },
   { shape: "circle", label: "Circle", Icon: Circle },
   { shape: "triangle", label: "Triangle", Icon: Triangle },
+  { shape: "diamond", label: "Diamond", Icon: Diamond },
   { shape: "line", label: "Line", Icon: Minus },
   { shape: "arrow", label: "Arrow", Icon: MoveUpRight },
 ];
