@@ -169,6 +169,16 @@ export function shapeOutline(shape: ShapeKind, from: Vec2, to: Vec2, width: numb
         ],
         Math.min(8, smallSide * 0.06),
       );
+    case "diamond":
+      return roundedPolygon(
+        [
+          { x: (b.minX + b.maxX) / 2, y: b.minY },
+          { x: b.maxX, y: (b.minY + b.maxY) / 2 },
+          { x: (b.minX + b.maxX) / 2, y: b.maxY },
+          { x: b.minX, y: (b.minY + b.maxY) / 2 },
+        ],
+        Math.min(4, smallSide * 0.045),
+      );
     case "line":
       return [from, to];
     case "arrow": {
