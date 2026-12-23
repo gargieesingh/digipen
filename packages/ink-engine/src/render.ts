@@ -1,5 +1,6 @@
 import { HANDLE_SIZE, cornersOf, type LiveStroke } from "./editor";
 import { LASER_COLOR, laserOpacity, type LaserTrail } from "./laser";
+import { pencilTrace } from "./pencil";
 import type { Scene } from "./scene";
 import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
 import { elementOutline, outlineToSvgPath, strokeOutline } from "./smoothing";
@@ -34,33 +35,55 @@ function fillStroke(
   ctx.restore();
 }
 
-/** Draws a shape: outline (and fill) with round joins; arrows get a solid head. */
+/** Trace points as a canvas path, optionally closing the silhouette. */
+function tracePath(
+  ctx: CanvasRenderingContext2D,
+  points: readonly { x: number; y: number }[],
+  closed: boolean,
+): void {
+  ctx.beginPath();
+  points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+  if (closed) ctx.closePath();
+}
+
+/** Two irregular, overlapping graphite-like passes give each shape a pencil texture. */
+function pencilStroke(
+  ctx: CanvasRenderingContext2D,
+  points: readonly { x: number; y: number }[],
+  closed: boolean,
+  width: number,
+): void {
+  ctx.globalAlpha = 0.86;
+  ctx.lineWidth = width * 0.74;
+  tracePath(ctx, pencilTrace(points, closed, width), closed);
+  ctx.stroke();
+  ctx.globalAlpha = 0.42;
+  ctx.lineWidth = width * 0.42;
+  tracePath(ctx, pencilTrace(points, closed, width, 1), closed);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/** Draws a pencil-like shape while keeping its geometry and arrow bindings stable. */
 export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement): void {
   const { shape, from, to, style, filled } = element;
   const points = shapeOutline(shape, from, to, style.width);
+  const closed = isClosedShape(shape);
   ctx.save();
   ctx.strokeStyle = style.color;
   ctx.fillStyle = style.color;
-  ctx.lineWidth = style.width;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  ctx.beginPath();
-  points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-  if (isClosedShape(shape)) {
-    ctx.closePath();
-    if (filled) ctx.fill();
-  }
-  ctx.stroke();
-  if (shape === "arrow") {
-    const [tip, left, right] = arrowHead(from, to, style.width);
-    ctx.beginPath();
-    ctx.moveTo(tip.x, tip.y);
-    ctx.lineTo(left.x, left.y);
-    ctx.lineTo(right.x, right.y);
-    ctx.closePath();
+  if (closed && filled) {
+    tracePath(ctx, pencilTrace(points, true, style.width), true);
     ctx.fill();
-    ctx.lineWidth = Math.max(1, style.width / 2);
-    ctx.stroke();
+  }
+  pencilStroke(ctx, points, closed, style.width);
+  if (shape === "arrow") {
+    const head = arrowHead(from, to, style.width);
+    tracePath(ctx, pencilTrace(head, true, style.width / 2), true);
+    ctx.fill();
+    pencilStroke(ctx, head, true, Math.max(1, style.width / 2));
   }
   ctx.restore();
 }
