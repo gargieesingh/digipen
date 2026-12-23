@@ -1,4 +1,4 @@
-/** How long a laser trail stays visible. */
+/** How long a released laser trail stays visible. */
 export const LASER_FADE_MS = 3000;
 const LASER_FADE_DURATION_MS = 1200;
 /** The laser is always red. */
@@ -11,27 +11,37 @@ export interface LaserPoint {
   t: number;
 }
 
-/**
- * The laser pointer's trail. Nothing here is ever committed to the scene; each stroke fades
- * out together within `LASER_FADE_MS` of its latest point.
- */
+/** All visible laser strokes stay opaque during contact and fade together after release. */
 export class LaserTrail {
   private strokes: LaserPoint[][] = [];
+  private releasedAt: number | null = null;
 
   start(point: LaserPoint): void {
+    this.prune(point.t);
+    this.releasedAt = null;
     this.strokes.push([point]);
   }
 
   add(point: LaserPoint): void {
     const current = this.strokes[this.strokes.length - 1];
-    if (current) current.push(point);
+    if (current && this.releasedAt === null) current.push(point);
     else this.start(point);
   }
 
-  /** Drops complete faded strokes, avoiding abrupt breaks in their paths. */
+  /** Start the shared fade timer only when contact ends, even after a long pause. */
+  end(now: number): void {
+    if (this.strokes.length > 0 && this.releasedAt === null) this.releasedAt = now;
+  }
+
+  opacity(now: number): number {
+    if (this.strokes.length === 0) return 0;
+    if (this.releasedAt === null) return 1;
+    return fadeOpacity(this.releasedAt, now);
+  }
+
+  /** Drop all the strokes at the same time, never while contact is active. */
   prune(now: number): boolean {
-    const cutoff = now - LASER_FADE_MS;
-    this.strokes = this.strokes.filter((stroke) => stroke[stroke.length - 1]!.t > cutoff);
+    if (this.opacity(now) === 0) this.clear();
     return this.strokes.length > 0;
   }
 
@@ -42,10 +52,15 @@ export class LaserTrail {
 
   clear(): void {
     this.strokes = [];
+    this.releasedAt = null;
   }
 }
 
-/** Opacity of a laser point at time `now`: 1 when new, 0 after `LASER_FADE_MS`. */
+function fadeOpacity(releasedAt: number, now: number): number {
+  return Math.max(0, Math.min(1, (LASER_FADE_MS - (now - releasedAt)) / LASER_FADE_DURATION_MS));
+}
+
+/** Opacity after the given timestamp: 1 at release, 0 after LASER_FADE_MS. */
 export function laserOpacity(point: LaserPoint, now: number): number {
-  return Math.max(0, Math.min(1, (LASER_FADE_MS - (now - point.t)) / LASER_FADE_DURATION_MS));
+  return fadeOpacity(point.t, now);
 }

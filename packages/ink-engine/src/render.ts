@@ -1,5 +1,5 @@
 import { HANDLE_SIZE, cornersOf, type LiveStroke } from "./editor";
-import { LASER_COLOR, laserOpacity, type LaserTrail } from "./laser";
+import { LASER_COLOR, type LaserTrail } from "./laser";
 import { pencilTrace } from "./pencil";
 import { sketchLines } from "./sketch";
 import type { Scene } from "./scene";
@@ -152,11 +152,11 @@ export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now:
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.setLineDash([]);
+  ctx.globalAlpha = trail.opacity(now);
   for (const stroke of trail.visible) {
     const first = stroke[0];
     const last = stroke[stroke.length - 1];
     if (!first || !last) continue;
-    ctx.globalAlpha = laserOpacity(last, now);
     ctx.beginPath();
     ctx.moveTo(first.x, first.y);
     for (let i = 1; i < stroke.length - 1; i++) {
