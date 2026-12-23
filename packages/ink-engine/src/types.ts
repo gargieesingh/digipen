@@ -45,6 +45,8 @@ export interface ShapeElement extends BaseElement {
   from: Vec2;
   to: Vec2;
   filled: boolean;
+  /** A pencil-hatched interior instead of a solid fill. */
+  sketch?: boolean;
   /** Closed shape IDs attached to an arrow's tail and head, if any. */
   startBinding?: string;
   endBinding?: string;

@@ -19,6 +19,7 @@ export interface ToolState {
   shape: ShapeKind;
   color: string;
   filled: boolean;
+  sketch: boolean;
   eraserMode: EraserMode;
   widths: Record<WidthTool, number>;
   pressureEnabled: boolean;
@@ -49,6 +50,7 @@ export const DEFAULT_TOOL_STATE: ToolState = {
   shape: "rectangle",
   color: "#EF4444",
   filled: false,
+  sketch: false,
   eraserMode: "stroke",
   widths: {
     pen: WIDTH_PRESETS.pen[1],
