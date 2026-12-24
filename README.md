@@ -97,8 +97,7 @@ DigiPen has three main layers: a native Windows host, a WebView-based interface,
 ```mermaid
 ---
 config:
-  look: handDrawn
-  handDrawnSeed: 42
+  look: classic
   theme: neutral
   themeVariables:
     fontFamily: 'Segoe Print, Comic Sans MS, cursive'
@@ -137,8 +136,7 @@ Live pointer samples are handled by the overlay and ink engine; the native host 
 ```mermaid
 ---
 config:
-  look: handDrawn
-  handDrawnSeed: 23
+  look: classic
   theme: neutral
   themeVariables:
     fontFamily: 'Segoe Print, Comic Sans MS, cursive'
