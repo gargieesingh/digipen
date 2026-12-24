@@ -94,13 +94,66 @@ The toolbar and shape panel are protected from drawing gestures so a pen can sel
 
 DigiPen has three main layers: a native Windows host, a WebView-based interface, and a reusable TypeScript ink engine. The native host manages system-level behavior; the frontend handles gestures and controls; the engine turns gestures into shapes, ink and other scene elements.
 
-![DigiPen system architecture](docs/diagrams/architecture.svg)
+```mermaid
+---
+config:
+  look: handDrawn
+  handDrawnSeed: 42
+  theme: neutral
+  themeVariables:
+    fontFamily: 'Segoe Print, Comic Sans MS, cursive'
+---
+flowchart TB
+    U([Pen / mouse / keyboard]) --> I
+    subgraph Native["Native host · Rust + Tauri"]
+        I[Input monitor] --> M[Mode controller]
+        M --> W[Window manager]
+        A[App state and tray]
+    end
+    subgraph UI["Frontend · React + TypeScript"]
+        T[Toolbar] <-->|Tauri IPC| A
+        W --> O[Transparent overlay]
+        A <-->|Tauri IPC| O
+    end
+    subgraph Engine["Shared ink engine"]
+        E[Editor and geometry] --> S[Scene and undo history]
+        E --> L[Temporary laser trail]
+        S --> C[Canvas renderer]
+        L --> C
+    end
+    O -->|Pointer samples| E
+    C --> D([Annotated desktop])
+```
 
 ## Data flow: from the pen to the screen
 
 Live pointer samples are handled by the overlay and ink engine; the native host controls the system mode and coordinates shared application state.
 
-![Data flow from pen to screen](docs/diagrams/data-flow.svg)
+```mermaid
+---
+config:
+  look: handDrawn
+  handDrawnSeed: 23
+  theme: neutral
+  themeVariables:
+    fontFamily: 'Segoe Print, Comic Sans MS, cursive'
+---
+flowchart TB
+    P([Pen in range]) --> N[Native host opens drawing mode]
+    N --> O[Overlay receives position and pressure]
+    O --> E[Ink engine processes gesture]
+    E --> R{Selected tool}
+    R -->|Drawing tool| S[Live ink and scene changes]
+    R -->|Laser| L[Temporary glowing trail]
+    S --> C[Canvas draws over desktop]
+    L --> C
+    S -->|Pen lifted| K[Commit change to scene]
+    L -->|Pen lifted| F[Fade entire laser trail]
+    C --> M[Mouse or touchpad activity]
+    M --> H[Hide toolbar and allow clicks through]
+    H --> V[Existing annotations stay visible]
+    V -->|Pen returns| P
+```
 
 Ordinary annotations live in the session's in-memory scene. The laser is a separate, temporary rendering path, not an undoable permanent drawing. Settings persist between launches; drawings do not. Usage and crash reporting can be controlled through tray settings.
 
@@ -128,7 +181,7 @@ DigiPen/
 └── REQUIREMENTS.md         # Original project requirements
 ```
 
-The editable Mermaid diagram sources are in [docs/diagrams/README.md](docs/diagrams/README.md).
+The diagrams above are editable Mermaid code within this README.
 
 ## Development
 
