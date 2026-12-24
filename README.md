@@ -102,6 +102,10 @@ config:
   theme: neutral
   themeVariables:
     fontFamily: 'Segoe Print, Comic Sans MS, cursive'
+    primaryColor: '#ffffff'
+    primaryTextColor: '#151515'
+    primaryBorderColor: '#949494'
+    lineColor: '#949494'
 ---
 flowchart TB
     U([Pen / mouse / keyboard]) --> I
@@ -123,6 +127,7 @@ flowchart TB
     end
     O -->|Pointer samples| E
     C --> D([Annotated desktop])
+    classDef default fill:#ffffff,stroke:#949494,color:#151515,stroke-width:1.5px;
 ```
 
 ## Data flow: from the pen to the screen
@@ -137,6 +142,10 @@ config:
   theme: neutral
   themeVariables:
     fontFamily: 'Segoe Print, Comic Sans MS, cursive'
+    primaryColor: '#ffffff'
+    primaryTextColor: '#151515'
+    primaryBorderColor: '#949494'
+    lineColor: '#949494'
 ---
 flowchart TB
     P([Pen in range]) --> N[Native host opens drawing mode]
@@ -153,6 +162,7 @@ flowchart TB
     M --> H[Hide toolbar and allow clicks through]
     H --> V[Existing annotations stay visible]
     V -->|Pen returns| P
+    classDef default fill:#ffffff,stroke:#949494,color:#151515,stroke-width:1.5px;
 ```
 
 Ordinary annotations live in the session's in-memory scene. The laser is a separate, temporary rendering path, not an undoable permanent drawing. Settings persist between launches; drawings do not. Usage and crash reporting can be controlled through tray settings.
