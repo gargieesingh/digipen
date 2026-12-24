@@ -8,7 +8,9 @@ DigiPen is an on-screen annotation tool for teaching, studying, presenting, revi
 
 Designed for digital pens, DigiPen automatically switches between drawing and normal desktop interaction. Bring a supported pen near its tablet or display to start drawing; use a mouse or touchpad to return to the underlying application while your annotations remain visible.
 
-[Windows builds](https://github.com/gargieesingh/digipen/actions) · [Source code](https://github.com/gargieesingh/digipen)
+**[Download DigiPen for Windows (.exe installer ZIP)](https://github.com/gargieesingh/digipen/actions/runs/51526323587/artifacts/17743193171)**
+
+Windows build #58 · [View build artifacts](https://github.com/gargieesingh/digipen/actions/runs/51526323587#artifacts) · [Latest Windows builds](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml)
 
 ## DigiPen in action
 
@@ -54,11 +56,10 @@ The compact shape panel places Outline/Fill and Sketch beside the shape icons. U
 
 ## Getting started
 
-1. Open the [Windows build workflow](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml) under GitHub Actions.
-2. Select the latest successful run and download the Windows installer artifact.
-3. Extract the ZIP and run the setup executable.
-4. Launch DigiPen; it remains available in the notification area (system tray).
-5. Bring your supported pen into range, hold Alt to draw with a mouse, or press Ctrl+Shift+D.
+1. Use the download link above to get the Windows installer ZIP. For newer builds, open the [Windows build workflow](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml) and select the latest successful run.
+2. Extract the ZIP and run the setup executable.
+3. Launch DigiPen; it remains available in the notification area (system tray).
+4. Bring your supported pen into range, hold Alt to draw with a mouse, or press Ctrl+Shift+D.
 
 No development toolchain is needed to use the built installer. To update, download and run a newer build. Artifacts have limited retention and may require repository access.
 
