@@ -1,6 +1,8 @@
+![DigiPen running on the Windows desktop](docs/diagrams/laser-pen.png)
+
 # DigiPen
 
-**Draw directly on your Windows desktop — without leaving the app you're using.**
+**Draw directly on your Windows desktop without leaving the app you're using.**
 
 DigiPen is an on-screen annotation tool for teaching, studying, presenting, reviewing designs and explaining ideas. It places a transparent drawing layer above your applications, so you can annotate a document, browser, slide, video or desktop without changing its contents or switching to a separate whiteboard.
 
@@ -9,8 +11,6 @@ Designed for digital pens, DigiPen automatically switches between drawing and no
 [Windows builds](https://github.com/gargieesingh/digipen/actions) · [Source code](https://github.com/gargieesingh/digipen)
 
 ## DigiPen in action
-
-![DigiPen annotating directly over the desktop](docs/diagrams/desktop-demo.png)
 
 ![Floating annotation toolbar](docs/diagrams/toolbar.png)
 
@@ -24,7 +24,7 @@ Designed for digital pens, DigiPen automatically switches between drawing and no
 
 **Laser pointer**
 
-![Temporary glowing laser writing on the Windows desktop](docs/diagrams/laser-pen.png)
+![Temporary glowing laser writing on the Windows desktop](docs/diagrams/desktop-demo.png)
 
 **Text annotations**
 
@@ -80,34 +80,20 @@ The toolbar and shape panel are protected from drawing gestures so a pen can sel
 
 ## How it works
 
-- The desktop and running applications remain unchanged.
-- Transparent always-on-top overlays display ink above the desktop. A separate floating toolbar controls the tools.
-- The background native input monitor observes pen, mouse and keyboard activity even when the overlay is click-through.
-- In drawing mode the overlay accepts gestures. In pass-through mode it permits interaction with the apps underneath without clearing ink.
-- Closing the session removes its windows and drawings, but leaves the tray process available.
-
-### Drawing mode lifecycle
-
-![Drawing mode lifecycle](docs/diagrams/drawing-mode.svg)
-
-Mode transitions can wait until an active stroke or drag finishes instead of abruptly interrupting it.
+| Part | Where | What it does |
+|---|---|---|
+| Input monitor | [`input/`](apps/desktop/src-tauri/src/input) | Detects pen, mouse and keyboard activity even when the overlay is click-through. Filters pen-generated compatibility mouse events. |
+| Mode controller | [`mode.rs`](apps/desktop/src-tauri/src/mode.rs), [`mode_runtime.rs`](apps/desktop/src-tauri/src/mode_runtime.rs) | Switches between drawing and normal desktop interaction. Keeps ink visible in pass-through mode. |
+| Window manager | [`windows_mgr.rs`](apps/desktop/src-tauri/src/windows_mgr.rs), [`platform/`](apps/desktop/src-tauri/src/platform) | Manages transparent overlays, toolbar placement, display scaling and input hit testing. |
+| Toolbar and overlay | [`toolbar/`](apps/desktop/src/toolbar), [`overlay/`](apps/desktop/src/overlay) | Presents drawing tools, handles pen gestures and synchronizes application state with the native host. |
+| Ink engine | [`packages/ink-engine/`](packages/ink-engine) | Turns gestures into strokes, shapes, text and laser trails. Handles selection, connected arrows, erasing, undo and Canvas rendering. |
+| App services | [`apps/desktop/src-tauri/src/`](apps/desktop/src-tauri/src) | Coordinates tool state, the tray, preferences and the drawing session. |
 
 ## System architecture
 
-DigiPen is a local desktop application. It has three main layers: a native Windows host, a WebView-based interface, and a reusable TypeScript ink engine. The native host manages system-level behavior; the frontend handles gestures and controls; the engine turns gestures into shapes, ink and other scene elements.
+DigiPen has three main layers: a native Windows host, a WebView-based interface, and a reusable TypeScript ink engine. The native host manages system-level behavior; the frontend handles gestures and controls; the engine turns gestures into shapes, ink and other scene elements.
 
 ![DigiPen system architecture](docs/diagrams/architecture.svg)
-
-### Layer responsibilities
-
-| Layer | Responsibility | Source |
-|---|---|---|
-| Input monitor | Detect device activity; filter pen-generated compatibility mouse events; WebView pen recognition adds another signal. | [input/](apps/desktop/src-tauri/src/input) |
-| Mode controller | Serialize input intents and determine drawing/pass-through/closed state. | [mode.rs](apps/desktop/src-tauri/src/mode.rs), [mode_runtime.rs](apps/desktop/src-tauri/src/mode_runtime.rs) |
-| Window manager | Manage windows, placement, DPI, toolbar regions and click-through. | [windows_mgr.rs](apps/desktop/src-tauri/src/windows_mgr.rs), [platform/](apps/desktop/src-tauri/src/platform) |
-| App services | Coordinate tool state, undo history, selection, preferences and the tray. | [Native source](apps/desktop/src-tauri/src) |
-| WebViews | Handle toolbar controls, pointer events and text input; synchronize through Tauri commands/events. | [Frontend](apps/desktop/src) |
-| Ink engine | Handle gestures, scene elements, smoothing, geometry, transforms and rendering. | [ink-engine](packages/ink-engine) |
 
 ## Data flow: from the pen to the screen
 
@@ -115,32 +101,11 @@ Live pointer samples are handled by the overlay and ink engine; the native host 
 
 ![Data flow from pen to screen](docs/diagrams/data-flow.svg)
 
-### Inside the ink engine
-
-| Module | Responsibility |
-|---|---|
-| editor.ts | Coordinates pen, shape, text, selection, eraser and laser gestures. |
-| scene.ts, changes.ts | Committed drawing elements and undoable changes. |
-| smoothing.ts | Smooths sampled points using pen pressure. |
-| shapes.ts, pencil.ts | Generates shape geometry and natural pencil contours. |
-| sketch.ts | Generates diagonal hatch shading clipped to closed shapes. |
-| geometry.ts, transform.ts | Geometry, selection, transformations and shape connections. |
-| erase.ts | Identifies elements intersected by eraser gestures. |
-| laser.ts | Tracks transient ink, with fading after writing ends. |
-| render.ts | Renders the scene and temporary ink to Canvas 2D. |
-
 Ordinary annotations live in the session's in-memory scene. The laser is a separate, temporary rendering path, not an undoable permanent drawing. Settings persist between launches; drawings do not. Usage and crash reporting can be controlled through tray settings.
 
 ## Technology stack
 
-| Technology | Purpose |
-|---|---|
-| Rust + Tauri 2 | Native Windows process, global input, transparent windows, IPC. |
-| React + TypeScript | Toolbar and overlay user interfaces. |
-| Canvas 2D | Real-time rendering of ink and scene elements. |
-| Vite + pnpm | Frontend tooling and monorepo package management. |
-| Vitest + Rust tests | Ink engine, frontend logic, native mode and window/input regressions. |
-| GitHub Actions | Automated checks and Windows installer packaging. |
+![Rust, Tauri, React, TypeScript, Vite, pnpm, Vitest and GitHub Actions](https://skillicons.dev/icons?i=rust,tauri,react,ts,vite,pnpm,vitest,githubactions&theme=dark&perline=8)
 
 ## Project structure
 
