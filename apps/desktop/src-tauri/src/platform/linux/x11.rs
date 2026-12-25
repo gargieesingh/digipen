@@ -88,8 +88,8 @@ fn window_id(gtk_window: &gtk::ApplicationWindow) -> Result<Window> {
         gtk_window.realize();
     }
     let native = gtk_window.window().ok_or("GTK window not realised")?;
-    let is_x11 = gtk::glib::Type::from_name("GdkX11Window")
-        .is_some_and(|kind| native.type_().is_a(kind));
+    let is_x11 =
+        gtk::glib::Type::from_name("GdkX11Window").is_some_and(|kind| native.type_().is_a(kind));
     if !is_x11 {
         return Err("Expected a native GDK X11 window".into());
     }
