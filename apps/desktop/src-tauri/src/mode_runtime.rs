@@ -140,6 +140,8 @@ fn apply(app: &AppHandle, effect: Effect) {
         Effect::SetClickThrough(click_through) => {
             if let Err(err) = windows_mgr::set_overlays_click_through(app, click_through) {
                 eprintln!("DigiPen: failed to update overlay click-through: {err}");
+                #[cfg(target_os = "linux")]
+                std::process::exit(1);
             }
             // In draw mode Esc belongs to DigiPen; otherwise it goes to apps.
             input::set_escape_captured(!click_through);
@@ -147,6 +149,8 @@ fn apply(app: &AppHandle, effect: Effect) {
         Effect::ShowToolbar => {
             if let Err(err) = windows_mgr::show_toolbar(app) {
                 eprintln!("DigiPen: failed to show the toolbar: {err}");
+                #[cfg(target_os = "linux")]
+                std::process::exit(1);
             }
         }
         Effect::HideToolbar => windows_mgr::hide_toolbar(app),
@@ -159,6 +163,8 @@ fn apply(app: &AppHandle, effect: Effect) {
         Effect::CreateWindows => {
             if let Err(err) = windows_mgr::create_all(app) {
                 eprintln!("DigiPen: failed to create windows: {err}");
+                #[cfg(target_os = "linux")]
+                std::process::exit(1);
             }
         }
         Effect::SetHotkeysEnabled(enabled) => {
