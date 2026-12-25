@@ -2,12 +2,13 @@
 
 use std::{error::Error, sync::Mutex};
 
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tauri::WebviewWindow;
 use x11rb::{
     connection::Connection,
     protocol::{
-        shape::ConnectionExt as _,
-        xproto::{AtomEnum, ConnectionExt as _, InputFocus, Window},
+        shape::{ConnectionExt as _, SK, SO},
+        xproto::{AtomEnum, ClipOrdering, ConnectionExt as _, InputFocus, Window},
     },
     rust_connection::RustConnection,
     CURRENT_TIME, NONE,
@@ -51,6 +52,43 @@ pub(crate) fn validate_display() -> Result<()> {
         return Err("An EWMH-compatible X11 window manager is required".into());
     }
     Ok(())
+}
+
+/// Obtain the actual X11 client window rather than relying on an asynchronous GTK
+/// ignore-cursor request. Never make an unsupported native window input-capturing.
+fn window_id(window: &WebviewWindow) -> Result<Window> {
+    match window.window_handle()?.as_raw() {
+        RawWindowHandle::Xlib(handle) => Ok(u32::try_from(handle.window)?),
+        RawWindowHandle::Xcb(handle) => Ok(handle.window.get()),
+        _ => Err("Expected an X11 window handle".into()),
+    }
+}
+
+fn change_input_shape(window: &WebviewWindow, click_through: bool) -> Result<()> {
+    let xid = window_id(window)?;
+    let (conn, _) = x11rb::connect(None)?;
+    if click_through {
+        // An empty input region leaves the visible ink untouched.
+        conn.shape_rectangles(SO::SET, SK::INPUT, ClipOrdering::UNSORTED, xid, 0, 0, &[])?
+            .check()?;
+    } else {
+        // None as source bitmap restores the window's default input region.
+        conn.shape_mask(SO::SET, SK::INPUT, xid, 0, 0, NONE)?
+            .check()?;
+    }
+    let region = conn.shape_get_rectangles(xid, SK::INPUT)?.reply()?;
+    if region.rectangles.is_empty() != click_through {
+        return Err("X11 overlay input region did not match requested mode".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn overlay_click_through(
+    window: &WebviewWindow,
+    click_through: bool,
+) -> tauri::Result<()> {
+    change_input_shape(window, click_through)
+        .map_err(|err| std::io::Error::other(err.to_string()).into())
 }
 
 /// Save keyboard focus before temporarily enabling text editing.
