@@ -46,7 +46,10 @@ mod tests {
     fn native_x11_requires_display() {
         assert_eq!(classify(Some("x11"), None, None, Some(":0")), Session::X11);
         assert_eq!(classify(None, None, None, Some(":99")), Session::X11);
-        assert_eq!(classify(Some("x11"), None, None, None), Session::Unsupported);
+        assert_eq!(
+            classify(Some("x11"), None, None, None),
+            Session::Unsupported
+        );
         assert_eq!(classify(None, None, None, Some(" ")), Session::Unsupported);
     }
 
