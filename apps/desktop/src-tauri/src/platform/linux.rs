@@ -2,7 +2,7 @@
 
 mod x11;
 pub(crate) use x11::ensure_compositor;
-pub(super) use x11::{begin_focus, end_focus, validate_display};
+pub(super) use x11::{begin_focus, end_focus, overlay_click_through, validate_display};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Session {
