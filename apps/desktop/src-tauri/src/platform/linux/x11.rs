@@ -1,14 +1,21 @@
 //! Native X11 safety checks and window focus. No Windows code is involved.
 
-use std::{error::Error, sync::Mutex};
+use std::{
+    error::Error,
+    sync::{mpsc, Mutex},
+    time::Duration,
+};
 
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use gtk::{glib::object::ObjectType, prelude::*};
 use tauri::WebviewWindow;
 use x11rb::{
     connection::Connection,
     protocol::{
         shape::{ConnectionExt as _, SK, SO},
-        xproto::{AtomEnum, ClipOrdering, ConnectionExt as _, InputFocus, Window},
+        xproto::{
+            AtomEnum, ClipOrdering, ConfigureWindowAux, ConnectionExt as _, InputFocus, Rectangle,
+            StackMode, Window,
+        },
     },
     rust_connection::RustConnection,
     CURRENT_TIME, NONE,
@@ -54,25 +61,57 @@ pub(crate) fn validate_display() -> Result<()> {
     Ok(())
 }
 
-/// Obtain the actual X11 client window rather than relying on an asynchronous GTK
-/// ignore-cursor request. Never make an unsupported native window input-capturing.
-fn window_id(window: &WebviewWindow) -> Result<Window> {
-    match window.window_handle()?.as_raw() {
-        RawWindowHandle::Xlib(handle) => Ok(u32::try_from(handle.window)?),
-        RawWindowHandle::Xcb(handle) => Ok(handle.window.get()),
-        _ => Err("Expected an X11 window handle".into()),
+/// GTK windows must be realised and manipulated on their own UI thread. The
+/// mode controller runs on a background thread; startup already runs on GTK's.
+fn on_gtk_thread(
+    window: &WebviewWindow,
+    action: impl FnOnce(&WebviewWindow) -> Result<()> + Send + 'static,
+) -> tauri::Result<()> {
+    if gtk::is_initialized_main_thread() {
+        return action(window).map_err(|err| std::io::Error::other(err.to_string()).into());
     }
+    let (sender, receiver) = mpsc::sync_channel(1);
+    let window_on_thread = window.clone();
+    window.run_on_main_thread(move || {
+        let result = action(&window_on_thread).map_err(|err| err.to_string());
+        let _ = sender.send(result);
+    })?;
+    receiver
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|err| std::io::Error::other(err.to_string()))?
+        .map_err(|err| std::io::Error::other(err).into())
+}
+
+/// Use the realised GDK X11 window, even while the Tauri WebView is hidden.
+fn window_id(gtk_window: &gtk::ApplicationWindow) -> Result<Window> {
+    if !gtk_window.is_realized() {
+        gtk_window.realize();
+    }
+    let native = gtk_window.window().ok_or("GTK window not realised")?;
+    let is_x11 = gtk::glib::Type::from_name("GdkX11Window")
+        .is_some_and(|kind| native.type_().is_a(kind));
+    if !is_x11 {
+        return Err("Expected a native GDK X11 window".into());
+    }
+    // SAFETY: this is a live GdkX11Window on GTK's owning thread. GDK owns
+    // the handle and the local GTK reference remains alive during the call.
+    let xid = unsafe { gdk_x11_sys::gdk_x11_window_get_xid(native.as_ptr().cast()) };
+    Ok(u32::try_from(xid)?)
 }
 
 fn change_input_shape(window: &WebviewWindow, click_through: bool) -> Result<()> {
-    let xid = window_id(window)?;
+    let gtk_window = window.gtk_window()?;
+    let xid = window_id(&gtk_window)?;
+    // Store the shape with GTK so mapping or resizing the window cannot undo
+    // it, then verify and enforce the actual server-side input region.
+    let empty = gtk::cairo::Region::create();
+    gtk_window.input_shape_combine_region(click_through.then_some(&empty));
+    gtk_window.display().sync();
     let (conn, _) = x11rb::connect(None)?;
     if click_through {
-        // An empty input region leaves the visible ink untouched.
         conn.shape_rectangles(SO::SET, SK::INPUT, ClipOrdering::UNSORTED, xid, 0, 0, &[])?
             .check()?;
     } else {
-        // None as source bitmap restores the window's default input region.
         conn.shape_mask(SO::SET, SK::INPUT, xid, 0, 0, NONE)?
             .check()?;
     }
@@ -87,8 +126,108 @@ pub(crate) fn overlay_click_through(
     window: &WebviewWindow,
     click_through: bool,
 ) -> tauri::Result<()> {
-    change_input_shape(window, click_through)
-        .map_err(|err| std::io::Error::other(err.to_string()).into())
+    on_gtk_thread(window, move |window| {
+        change_input_shape(window, click_through)
+    })
+}
+
+/// Convert frontend hit rectangles from CSS coordinates to X11 physical pixels.
+/// X11 accepts signed origins and unsigned sizes; guard the conversion at the bounds.
+fn toolbar_rectangles(
+    viewport: f64,
+    width: u16,
+    rects: &[crate::windows_mgr::ToolbarRect],
+) -> Vec<Rectangle> {
+    if !viewport.is_finite() || viewport <= 0.0 || width == 0 {
+        return Vec::new();
+    }
+    let scale = f64::from(width) / viewport;
+    let max_x = f64::from(width.min(i16::MAX as u16));
+    let max_y = f64::from(i16::MAX);
+    rects
+        .iter()
+        .filter_map(|rect| {
+            if ![rect.left, rect.top, rect.right, rect.bottom]
+                .iter()
+                .all(|value| value.is_finite())
+            {
+                return None;
+            }
+            let left = (rect.left * scale).floor().clamp(0.0, max_x) as i16;
+            let right = (rect.right * scale).ceil().clamp(0.0, max_x) as i16;
+            let top = (rect.top * scale).floor().clamp(0.0, max_y) as i16;
+            let bottom = (rect.bottom * scale).ceil().clamp(0.0, max_y) as i16;
+            (right > left && bottom > top).then(|| Rectangle {
+                x: left,
+                y: top,
+                width: (right - left) as u16,
+                height: (bottom - top) as u16,
+            })
+        })
+        .collect()
+}
+
+fn update_toolbar_region(window: &WebviewWindow) -> Result<()> {
+    let gtk_window = window.gtk_window()?;
+    if !gtk_window.is_visible() {
+        return Ok(());
+    }
+    let xid = window_id(&gtk_window)?;
+    gtk_window.display().sync();
+    let (conn, _) = x11rb::connect(None)?;
+    let geometry = conn.get_geometry(xid)?.reply()?;
+    let (viewport, rects) = crate::windows_mgr::toolbar_layout();
+    let rectangles = toolbar_rectangles(viewport, geometry.width, &rects);
+    // The WebView can report its layout after the window is first shown. Until
+    // then allow the whole toolbar to receive clicks instead of blocking its controls.
+    if !rectangles.is_empty() {
+        conn.shape_rectangles(
+            SO::SET,
+            SK::INPUT,
+            ClipOrdering::UNSORTED,
+            xid,
+            0,
+            0,
+            &rectangles,
+        )?
+        .check()?;
+    }
+    // Raise without explicitly taking keyboard focus from the underlying app.
+    conn.configure_window(xid, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE))?
+        .check()?;
+    Ok(())
+}
+
+pub(crate) fn raise_toolbar(window: &WebviewWindow) -> tauri::Result<()> {
+    window.set_always_on_top(true)?;
+    on_gtk_thread(window, update_toolbar_region)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::windows_mgr::ToolbarRect;
+
+    #[test]
+    fn toolbar_region_scales_and_clips_to_physical_window_width() {
+        let rect = ToolbarRect {
+            left: -4.0,
+            top: 8.0,
+            right: 900.0,
+            bottom: 52.0,
+        };
+        let regions = toolbar_rectangles(800.0, 1200, &[rect]);
+        assert_eq!(
+            regions,
+            vec![Rectangle {
+                x: 0,
+                y: 12,
+                width: 1200,
+                height: 66,
+            }]
+        );
+        assert!(toolbar_rectangles(0.0, 1200, &[rect]).is_empty());
+    }
 }
 
 /// Save keyboard focus before temporarily enabling text editing.

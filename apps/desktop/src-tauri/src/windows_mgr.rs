@@ -50,7 +50,7 @@ static TOOLBAR_LAYOUT: Mutex<ToolbarLayout> = Mutex::new(ToolbarLayout {
     rects: Vec::new(),
 });
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn toolbar_layout() -> (f64, Vec<ToolbarRect>) {
     TOOLBAR_LAYOUT
         .lock()
@@ -136,9 +136,14 @@ fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Re
     window.set_position(*monitor.position())?;
     window.set_size(*monitor.size())?;
 
+    // GTK needs its input region configured before the first map to avoid
+    // briefly intercepting clicks. Windows retains its existing post-show ordering.
+    #[cfg(target_os = "linux")]
+    platform::set_overlay_click_through(&window, true)?;
     window.show()?;
     // Pass-through by default: clicks reach the apps underneath. Applied after `show()`
     // because showing the window resets its extended style.
+    #[cfg(not(target_os = "linux"))]
     platform::set_overlay_click_through(&window, true)?;
     Ok(())
 }
