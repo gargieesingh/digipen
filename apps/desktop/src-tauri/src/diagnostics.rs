@@ -64,13 +64,17 @@ pub fn report() -> String {
                 conn.shape_query_version()
                     .ok()
                     .and_then(|cookie| cookie.reply().ok())
-                    .is_some_and(|version| (version.major_version, version.minor_version) >= (1, 1)),
+                    .is_some_and(|version| {
+                        (version.major_version, version.minor_version) >= (1, 1)
+                    }),
             );
             xi2 = Some(
                 conn.xinput_xi_query_version(2, 1)
                     .ok()
                     .and_then(|cookie| cookie.reply().ok())
-                    .is_some_and(|version| (version.major_version, version.minor_version) >= (2, 1)),
+                    .is_some_and(|version| {
+                        (version.major_version, version.minor_version) >= (2, 1)
+                    }),
             );
             if xi2 == Some(true) {
                 if let Ok((pen, mouse)) = crate::input::linux_device_availability(&conn) {
