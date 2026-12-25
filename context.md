@@ -1,6 +1,6 @@
 # DigiPen cross-platform context
 
-Updated: 25 December 2026. This is the engineering plan and handoff for Linux support. It is not a claim that Linux is already supported.
+Updated: 25 December 2026. See [Linux preview guide](LINUX_SUPPORT.md) for testing and distribution gates. This is the engineering plan and handoff for Linux support. It is not a claim that Linux is already supported.
 
 ## Baseline and current status
 
@@ -33,13 +33,13 @@ Detect session and capabilities rather than distro names. XWayland is not a nati
 
 | PR | Scope | Status / acceptance gate |
 | --- | --- | --- |
-| 1 | Context + Windows regression baseline | PR #13 open; 500 switching cycles, 100 close/reopen cycles and deferred exit tests; Windows CI running |
-| 2 | Platform/session capability boundary | Draft PR #14; Linux-only startup guard and classifier tests; Windows frontend passed, first Rust format check corrected |
-| 3 | X11 input backend | Draft PR #15; prototype code and classifier tests, Linux native CI added; validation outstanding |
-| 4 | X11 overlay/toolbar | Pending; transparency, click-through, focus, topmost, real pen hit-testing; emergency escape, DPI and monitor tests |
-| 5 | Linux CI/package preview | Native CI introduced early in PR #15 to validate input; packaging remains pending |
+| 1 | Context + Windows regression baseline | PR #13 open; Windows CI passed, including new tests |
+| 2 | Platform/session capability boundary | PR #14 ready for review; Windows CI passed |
+| 3 | X11 input backend | PR #15 passed Linux and Windows CI; hardware/overlay validation is still required |
+| 4 | X11 overlay/toolbar | Draft PR #16; native safety preflight, focus recovery, emergency exit and Xvfb smoke test; CI pending |
+| 5 | Linux CI/package preview | Draft PR #17; Linux-only deb/rpm/AppImage configuration and artifact workflow; package CI pending |
 | 6 | Wayland feasibility and integrations | Pending; prove supported compositor capabilities; manual mode only if safe, otherwise clear incompatibility |
-| 7 | Optional local compatibility diagnostics | Pending; OS/session, capabilities and device availability, no personal input; issue template |
+| 7 | Optional local compatibility diagnostics | Implemented opt-in CLI and tray clipboard diagnostics on the diagnostics branch; test validation pending |
 | 8 | Distribution and release | Pending; verify GitHub beta first; Flathub, Snap, AUR separately after packaging/security review |
 
 Prefer Linux Mint Cinnamon X11 first, then Debian/Xfce X11, Ubuntu Xorg where available. Ubuntu GNOME Wayland, KDE Wayland and Arch compositors are separate validation targets. Do not promise all distributions. If a safe overlay cannot be created, fail closed (desktop accessible); if the monitor stops, release or destroy capture immediately, retain ink where possible, and report failure. Never leave an input-blocking overlay when recovery fails. Manual mode must be explicitly labelled and have a reliable exit.
