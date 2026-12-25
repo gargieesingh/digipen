@@ -69,6 +69,24 @@ def main():
         def input_rectangles(window):
             return window.shape_get_rectangles(shape.SK.Input).rectangles
 
+        def input_targets(window):
+            targets = [window]
+            parent = window.query_tree().parent
+            while parent.id != root.id:
+                targets.append(parent)
+                parent = parent.query_tree().parent
+            return targets
+
+        def passthrough(window):
+            return all(not input_rectangles(target) for target in input_targets(window))
+
+        def click_details(overlay, probe):
+            return (
+                f"pointer child={root.query_pointer().child}, "
+                f"overlay/client frames={[(w.id, input_rectangles(w)) for w in input_targets(overlay)]}, "
+                f"probe={probe.id}, probe position={root.translate_coords(probe, 0, 0)}"
+            )
+
         def key(combo):
             subprocess.run(["xdotool", "key", "--clearmodifiers", combo], check=True, env=env)
 
@@ -119,6 +137,8 @@ def main():
             d.sync()
             wait_for("probe window", lambda: visible("DigiPen smoke probe"))
             time.sleep(0.3)  # Let the compositor paint the underlying test window.
+            click(640, 400)
+            assert probe_clicked(), "Baseline probe did not receive the click before DigiPen launched"
             pixel_before = root.get_image(640, 400, 1, 1, X.ZPixmap, 0xFFFFFFFF).data
 
             with app_log.open("w") as out:
@@ -130,10 +150,10 @@ def main():
                     return visible("DigiPen Overlay 0")
 
                 overlay = wait_for("DigiPen overlay", running_overlay, 45)
-                wait_for("pass-through input shape", lambda: not input_rectangles(overlay))
+                wait_for("pass-through input shape", lambda: passthrough(overlay))
                 assert not visible("DigiPen Toolbar"), "Toolbar must start hidden"
                 click(640, 400)
-                assert probe_clicked(), "Underlying application did not receive the click"
+                assert probe_clicked(), click_details(overlay, probe)
                 wait_for(
                     "transparent overlay renders the same underlying pixel",
                     lambda: root.get_image(640, 400, 1, 1, X.ZPixmap, 0xFFFFFFFF).data == pixel_before,
@@ -153,7 +173,7 @@ def main():
                     assert not probe_clicked(0.5), "Draw mode allowed a click through"
                     key("Escape")
                     wait_for("toolbar hidden", lambda: not visible("DigiPen Toolbar"))
-                    wait_for("click-through restored", lambda: not input_rectangles(overlay))
+                    wait_for("click-through restored", lambda: passthrough(overlay))
                     click(640, 400)
                     assert probe_clicked(), f"Underlying click blocked after cycle {cycle}"
                 print("PASS: repeated draw/escape transitions, toolbar above overlay")
