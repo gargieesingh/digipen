@@ -5,6 +5,9 @@
 
 mod keys;
 mod pointer;
+#[cfg(test)]
+#[path = "linux/devices.rs"]
+mod linux_devices;
 #[cfg(windows)]
 mod raw_input;
 #[cfg(windows)]
