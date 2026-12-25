@@ -33,11 +33,11 @@ Detect session and capabilities rather than distro names. XWayland is not a nati
 
 | PR | Scope | Status / acceptance gate |
 | --- | --- | --- |
-| 1 | Context + Windows regression baseline | In progress; tests-only changes, existing Windows CI must pass |
-| 2 | Platform/session capability boundary | Pending; Linux-only session checks, no Windows behaviour change; unsupported session fails safely |
-| 3 | X11 input backend | Pending; native XI2, conservative classification, repeated switching, device rediscovery; shortcut recovery and failure paths |
+| 1 | Context + Windows regression baseline | PR #13 open; 500 switching cycles, 100 close/reopen cycles and deferred exit tests; Windows CI running |
+| 2 | Platform/session capability boundary | Draft PR #14; Linux-only startup guard and classifier tests; Windows frontend passed, first Rust format check corrected |
+| 3 | X11 input backend | Draft PR #15; prototype code and classifier tests, Linux native CI added; validation outstanding |
 | 4 | X11 overlay/toolbar | Pending; transparency, click-through, focus, topmost, real pen hit-testing; emergency escape, DPI and monitor tests |
-| 5 | Linux CI/package preview | Pending; Linux compile/test and validated deb, rpm, AppImage artifacts; Windows workflow unchanged |
+| 5 | Linux CI/package preview | Native CI introduced early in PR #15 to validate input; packaging remains pending |
 | 6 | Wayland feasibility and integrations | Pending; prove supported compositor capabilities; manual mode only if safe, otherwise clear incompatibility |
 | 7 | Optional local compatibility diagnostics | Pending; OS/session, capabilities and device availability, no personal input; issue template |
 | 8 | Distribution and release | Pending; verify GitHub beta first; Flathub, Snap, AUR separately after packaging/security review |
