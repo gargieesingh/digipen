@@ -20,7 +20,7 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     if let Err(message) = platform::check_session() {
         eprintln!("DigiPen: {message}");
-        return;
+        std::process::exit(1);
     }
 
     tauri::Builder::default()

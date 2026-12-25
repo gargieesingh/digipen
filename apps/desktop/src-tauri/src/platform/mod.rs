@@ -6,9 +6,13 @@ mod linux;
 mod windows;
 
 #[cfg(target_os = "linux")]
-pub fn check_session() -> Result<(), &'static str> {
-    linux::check_session()
+pub fn check_session() -> Result<(), String> {
+    linux::check_session().map_err(str::to_owned)?;
+    linux::validate_display().map_err(|err| err.to_string())
 }
+
+#[cfg(target_os = "linux")]
+pub(crate) use linux::ensure_compositor;
 
 use tauri::WebviewWindow;
 
@@ -51,7 +55,11 @@ pub fn begin_keyboard_focus(window: &WebviewWindow) -> tauri::Result<()> {
     {
         windows::begin_keyboard_focus(window)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::begin_focus(window)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         window.set_focus()
     }
@@ -63,7 +71,11 @@ pub fn end_keyboard_focus(window: &WebviewWindow) -> tauri::Result<()> {
     {
         windows::end_keyboard_focus(window)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::end_focus(window)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = window;
         Ok(())

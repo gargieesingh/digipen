@@ -108,12 +108,17 @@ pub fn set_overlays_click_through(app: &AppHandle, click_through: bool) -> tauri
 }
 
 fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Result<()> {
+    // X11 window managers and integration tests can identify the undecorated overlay.
+    #[cfg(target_os = "linux")]
+    let title = format!("DigiPen Overlay {index}");
+    #[cfg(not(target_os = "linux"))]
+    let title = "";
     let window = WebviewWindowBuilder::new(
         app,
         overlay_label(index),
         WebviewUrl::App("overlay.html".into()),
     )
-    .title("")
+    .title(title)
     .transparent(true)
     .decorations(false)
     .shadow(false)
