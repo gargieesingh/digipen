@@ -147,8 +147,16 @@ fn apply_overlay_shape(gtk_window: &gtk::ApplicationWindow, click_through: bool)
     let frame = own_frame(&conn, xid)?;
     for target in std::iter::once(xid).chain(frame) {
         if click_through {
-            conn.shape_rectangles(SO::SET, SK::INPUT, ClipOrdering::UNSORTED, target, 0, 0, &[])?
-                .check()?;
+            conn.shape_rectangles(
+                SO::SET,
+                SK::INPUT,
+                ClipOrdering::UNSORTED,
+                target,
+                0,
+                0,
+                &[],
+            )?
+            .check()?;
         } else {
             conn.shape_mask(SO::SET, SK::INPUT, target, 0, 0, NONE)?
                 .check()?;
