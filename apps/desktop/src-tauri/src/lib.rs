@@ -17,6 +17,12 @@ mod windows_mgr;
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    if let Err(message) = platform::check_session() {
+        eprintln!("DigiPen: {message}");
+        return;
+    }
+
     tauri::Builder::default()
         // A second launch must not start a second DigiPen.
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))

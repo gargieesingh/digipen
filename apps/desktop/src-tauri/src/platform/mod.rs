@@ -1,7 +1,14 @@
 //! OS-specific window behaviour. Everything outside this module stays platform-neutral.
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(windows)]
 mod windows;
+
+#[cfg(target_os = "linux")]
+pub fn check_session() -> Result<(), &'static str> {
+    linux::check_session()
+}
 
 use tauri::WebviewWindow;
 
