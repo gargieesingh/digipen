@@ -8,7 +8,7 @@ Updated: 25 December 2026. See [Linux preview guide](LINUX_SUPPORT.md) for testi
 - Shared Rust `mode.rs` is a pure state machine. `mode_runtime.rs` applies its effects through `windows_mgr.rs` and `platform/mod.rs`. Native Windows input is already isolated in `input/windows.rs` and `input/raw_input.rs`. React/TypeScript drawing, shapes, text, selection, laser and toolbar are shared.
 - On main, non-Windows input monitoring is a no-op; platform fallback uses Tauri cursor-ignore/topmost. The NSIS-only packaging and Windows CI do not establish Linux support.
 - A prior local experiment against an old snapshot contains X11 XI2 device classification and monitoring, session detection, Linux package config/CI and pure regression tests (21 passed locally at that time). These changes are not on GitHub main. Reuse the ideas only after checking current source; never overwrite the newer Windows fixes with the old snapshot.
-- No Linux native compilation, real tablet, compositor, multi-monitor, or store validation has been established.
+- Linux native compilation and unit tests have passed on the input branch; real X11 smoke testing found input-region/startup issues and is gating packages. Physical tablet, real desktop, multi-monitor and store validation remain pending.
 
 ## Non-negotiables
 
@@ -37,8 +37,8 @@ Detect session and capabilities rather than distro names. XWayland is not a nati
 | 2 | Platform/session capability boundary | PR #14 ready for review; Windows CI passed |
 | 3 | X11 input backend | PR #15 passed Linux and Windows CI; hardware/overlay validation is still required |
 | 4 | X11 overlay/toolbar | Draft PR #16; native safety preflight, focus recovery, emergency exit and Xvfb smoke test; CI pending |
-| 5 | Linux CI/package preview | Draft PR #17; Linux-only deb/rpm/AppImage configuration and artifact workflow; package CI pending |
-| 6 | Wayland feasibility and integrations | Pending; prove supported compositor capabilities; manual mode only if safe, otherwise clear incompatibility |
+| 5 | Linux CI/package preview | Draft PR #17; Linux-only deb/rpm/AppImage configuration; upload gated by native and release X11 smoke tests |
+| 6 | Wayland feasibility and integrations | Feasibility documented; native Wayland still unsupported pending a safe compositor integration. |
 | 7 | Optional local compatibility diagnostics | Implemented opt-in CLI and tray clipboard diagnostics on the diagnostics branch; test validation pending |
 | 8 | Distribution and release | Pending; verify GitHub beta first; Flathub, Snap, AUR separately after packaging/security review |
 

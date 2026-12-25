@@ -16,7 +16,7 @@ It must report `x11`. Do not run as root, change input-device permissions, or di
 
 ## Preview packages
 
-After the Linux preview packages workflow passes, download the CI artifact named `DigiPen-linux-x11-preview-amd64` from the corresponding GitHub Actions run. The archive contains the .deb, .rpm and .AppImage files. These are test builds, not a stable release. For the private repository, access is required to download.
+After both jobs in the Linux native checks workflow pass, download the CI artifact named `DigiPen-linux-x11-preview-amd64` from the corresponding GitHub Actions run. The archive contains the .deb, .rpm and .AppImage files. These are test builds, not a stable release. For the private repository, access is required to download.
 
 - Debian/Ubuntu/Mint: from a terminal in the extracted package folder, use `sudo apt install ./<filename>.deb`.
 - RPM-based systems: from the extracted package folder use `sudo dnf install ./<filename>.rpm` after confirming that the WebKitGTK 4.1 runtime is available.
@@ -66,6 +66,6 @@ A virtual X11 desktop in CI can automate overlay shape, stacking, click-through,
 
 ## Wayland and software stores
 
-Wayland restricts observation of other applications' input. Layer-shell overlays may be viable on certain compositors, but do not themselves provide global pen detection; GNOME and KDE are separate investigations. XWayland is not a workaround. Investigate permissioned compositor APIs and a safe manual mode, without relaxing security. Do not ship a fake Wayland implementation.
+Wayland restricts observation of other applications' input. Layer-shell overlays may be viable on certain compositors, but do not themselves provide global pen detection; GNOME and KDE are separate investigations. XWayland is not a workaround. See [Wayland and store feasibility](docs/linux/wayland-and-stores.md) for the investigation and rollout gates. Investigate permissioned compositor APIs and a safe manual mode, without relaxing security. Do not ship a fake Wayland implementation.
 
 GitHub beta artifacts are the first delivery step. Flathub, Snap Store and AUR publishing require separate packaging, license/repository visibility and publisher review, and supported security permissions. Do not publish until native testing passes. AppImage, deb and rpm are not proof of store approval. Preserve Windows v1 rollback; version v2 beta only when the Linux beta is approved.
