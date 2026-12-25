@@ -94,7 +94,10 @@ mod tests {
             DeviceKind::Ignore
         );
         assert_eq!(classify("Tablet stylus", &relative), DeviceKind::Pen);
-        assert_eq!(classify("Virtual XTEST pointer", &relative), DeviceKind::Ignore);
+        assert_eq!(
+            classify("Virtual XTEST pointer", &relative),
+            DeviceKind::Ignore
+        );
         assert_eq!(classify("Tablet pad", &relative), DeviceKind::Ignore);
     }
 

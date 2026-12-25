@@ -5,16 +5,14 @@
 
 mod devices;
 
-use std::{
-    collections::HashMap, error::Error, sync::mpsc::Sender, thread, time::Duration,
-};
+use std::{collections::HashMap, error::Error, sync::mpsc::Sender, thread, time::Duration};
 
 use x11rb::{
     connection::Connection,
     protocol::{
         xinput::{
-            ConnectionExt as _, DeviceClassData, DeviceType, EventMask, TouchMode,
-            ValuatorMode, XIEventMask,
+            ConnectionExt as _, DeviceClassData, DeviceType, EventMask, TouchMode, ValuatorMode,
+            XIEventMask,
         },
         xproto::{ConnectionExt as _, GrabMode, ModMask, Window},
         Event,
@@ -62,7 +60,10 @@ fn enumerate(conn: &RustConnection) -> Result<HashMap<u16, DeviceKind>> {
                 _ => {}
             }
         }
-        devices.insert(info.deviceid, classify(&String::from_utf8_lossy(&info.name), &caps));
+        devices.insert(
+            info.deviceid,
+            classify(&String::from_utf8_lossy(&info.name), &caps),
+        );
     }
     Ok(devices)
 }
@@ -70,10 +71,7 @@ fn enumerate(conn: &RustConnection) -> Result<HashMap<u16, DeviceKind>> {
 fn keycode(conn: &RustConnection, keysym: u32) -> Result<Option<u8>> {
     let setup = conn.setup();
     let mapping = conn
-        .get_keyboard_mapping(
-            setup.min_keycode,
-            setup.max_keycode - setup.min_keycode + 1,
-        )?
+        .get_keyboard_mapping(setup.min_keycode, setup.max_keycode - setup.min_keycode + 1)?
         .reply()?;
     let width = usize::from(mapping.keysyms_per_keycode);
     if width == 0 {

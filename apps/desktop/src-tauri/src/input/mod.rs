@@ -4,12 +4,12 @@
 //! in use; they never record or store input.
 
 mod keys;
-mod pointer;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(all(test, not(target_os = "linux")))]
 #[path = "linux/devices.rs"]
 mod linux_devices;
+mod pointer;
 #[cfg(windows)]
 mod raw_input;
 #[cfg(windows)]
