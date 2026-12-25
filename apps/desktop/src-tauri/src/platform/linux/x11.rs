@@ -217,15 +217,9 @@ mod tests {
             bottom: 52.0,
         };
         let regions = toolbar_rectangles(800.0, 1200, &[rect]);
-        assert_eq!(
-            regions,
-            vec![Rectangle {
-                x: 0,
-                y: 12,
-                width: 1200,
-                height: 66,
-            }]
-        );
+        assert_eq!(regions.len(), 1);
+        let rect = regions[0];
+        assert_eq!((rect.x, rect.y, rect.width, rect.height), (0, 12, 1200, 66));
         assert!(toolbar_rectangles(0.0, 1200, &[rect]).is_empty());
     }
 }
