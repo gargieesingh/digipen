@@ -428,4 +428,64 @@ mod tests {
         assert_eq!(Mode::Draw(Reason::Hotkey).as_str(), "draw");
         assert_eq!(Mode::Draw(Reason::Pen).as_str(), "draw");
     }
+
+    #[test]
+    fn five_hundred_pen_mouse_cycles_preserve_overlay_windows() {
+        let mut ctl = ModeController::default();
+        let enter_pen = [
+            Effect::SetClickThrough(false),
+            Effect::ShowToolbar,
+            Effect::EmitModeChanged(Mode::Draw(Reason::Pen)),
+        ];
+        for cycle in 0..500 {
+            assert_eq!(ctl.handle(Intent::PenSeen), enter_pen, "cycle {cycle}");
+            assert!(ctl.handle(Intent::PenSeen).is_empty());
+            assert!(ctl.handle(Intent::StrokeStarted).is_empty());
+            assert!(ctl.handle(Intent::StrokeEnded).is_empty());
+            // No destroy or recreate effects: ink and undo history remain intact.
+            assert_eq!(ctl.handle(Intent::MouseSeen), EXIT, "cycle {cycle}");
+            assert!(ctl.handle(Intent::MouseSeen).is_empty());
+            assert_eq!(ctl.mode(), Mode::PassThrough);
+        }
+    }
+
+    #[test]
+    fn repeated_close_and_pen_reopen_restores_toolbar_and_capture() {
+        let mut ctl = ModeController::default();
+        for cycle in 0..100 {
+            ctl.handle(Intent::PenSeen);
+            assert_eq!(
+                ctl.handle(Intent::CloseClicked),
+                vec![Effect::SetHotkeysEnabled(false), Effect::DestroyWindows]
+            );
+            assert!(ctl.handle(Intent::MouseSeen).is_empty());
+            assert_eq!(
+                ctl.handle(Intent::PenSeen),
+                vec![
+                    Effect::CreateWindows,
+                    Effect::SetHotkeysEnabled(true),
+                    Effect::SetClickThrough(false),
+                    Effect::ShowToolbar,
+                    Effect::EmitModeChanged(Mode::Draw(Reason::Pen)),
+                ],
+                "cycle {cycle}"
+            );
+            assert_eq!(ctl.handle(Intent::MouseSeen), EXIT);
+        }
+    }
+
+    #[test]
+    fn mouse_during_stroke_releases_capture_once_stroke_finishes() {
+        let mut ctl = ModeController::default();
+        ctl.handle(Intent::PenSeen);
+        ctl.handle(Intent::StrokeStarted);
+        for _ in 0..100 {
+            assert!(ctl.handle(Intent::MouseSeen).is_empty());
+        }
+        assert_eq!(ctl.mode(), Mode::Draw(Reason::Pen));
+        assert_eq!(ctl.handle(Intent::StrokeEnded), EXIT);
+        assert!(ctl.handle(Intent::StrokeEnded).is_empty());
+        assert_eq!(ctl.mode(), Mode::PassThrough);
+        assert_eq!(ctl.handle(Intent::PenSeen)[1], Effect::ShowToolbar);
+    }
 }
