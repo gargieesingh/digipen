@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Exercise the real GTK/WebKit X11 windows in an isolated virtual desktop.
+
+XTEST is used for the explicit shortcuts and clicks, not to claim real pen coverage.
+Run only on an isolated Xvfb display started by CI.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from Xlib import X, display, error
+from Xlib.ext import shape
+
+
+def wait_for(description, condition, timeout=20):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            value = condition()
+            if value:
+                return value
+        except error.XError:
+            pass
+        time.sleep(0.1)
+    raise AssertionError(f"Timed out waiting for {description}")
+
+
+def main():
+    binary = Path(sys.argv[1]).resolve()
+    assert binary.is_file(), binary
+    with tempfile.TemporaryDirectory(prefix="digipen-x11-") as tmp:
+        env = dict(os.environ)
+        env.update(
+            GDK_BACKEND="x11",
+            XDG_SESSION_TYPE="x11",
+            XDG_CONFIG_HOME=tmp,
+            XDG_DATA_HOME=tmp,
+            XDG_CACHE_HOME=tmp,
+            WEBKIT_DISABLE_DMABUF_RENDERER="1",
+        )
+        env.pop("WAYLAND_DISPLAY", None)
+        env.pop("WAYLAND_SOCKET", None)
+        d = display.Display()
+        root = d.screen().root
+        wm_atom = d.intern_atom("_NET_SUPPORTING_WM_CHECK")
+        compositor_atom = d.intern_atom("_NET_WM_CM_S0")
+        stack_atom = d.intern_atom("_NET_CLIENT_LIST_STACKING")
+
+        def windows():
+            prop = root.get_full_property(stack_atom, X.AnyPropertyType)
+            return [
+                d.create_resource_object("window", item)
+                for item in ([] if prop is None else prop.value)
+            ]
+
+        def visible(name):
+            for window in windows():
+                try:
+                    if window.get_wm_name() == name and window.get_attributes().map_state == X.IsViewable:
+                        return window
+                except error.XError:
+                    continue
+            return None
+
+        def input_rectangles(window):
+            return window.shape_get_rectangles(shape.SK.Input).rectangles
+
+        def key(combo):
+            subprocess.run(["xdotool", "key", "--clearmodifiers", combo], check=True, env=env)
+
+        def click(x, y):
+            subprocess.run(
+                ["xdotool", "mousemove", str(x), str(y), "click", "1"],
+                check=True,
+                env=env,
+            )
+
+        def probe_clicked(timeout=2):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                while d.pending_events():
+                    if d.next_event().type == X.ButtonPress:
+                        return True
+                time.sleep(0.02)
+            return False
+
+        processes = []
+        app_log = Path(tmp) / "app.log"
+        try:
+            wm = subprocess.Popen(["openbox"], env=env)
+            processes.append(wm)
+            wait_for("window manager", lambda: root.get_full_property(wm_atom, X.AnyPropertyType))
+            unsupported = subprocess.run(
+                [str(binary)],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            assert unsupported.returncode != 0, "App must reject a non-compositing X11 session"
+            assert "compositing is unavailable" in unsupported.stderr, unsupported.stderr
+            print("PASS: non-compositing session refused")
+
+            compositor = subprocess.Popen(["xcompmgr", "-a"], env=env)
+            processes.append(compositor)
+            wait_for("compositor", lambda: d.get_selection_owner(compositor_atom))
+            probe = root.create_window(
+                40, 100, 1100, 600, 0, d.screen().root_depth,
+                X.InputOutput, X.CopyFromParent,
+                background_pixel=d.screen().white_pixel,
+                event_mask=X.ButtonPressMask,
+            )
+            probe.set_wm_name("DigiPen smoke probe")
+            probe.map()
+            d.sync()
+            wait_for("probe window", lambda: visible("DigiPen smoke probe"))
+
+            with app_log.open("w") as out:
+                app = subprocess.Popen([str(binary)], env=env, stdout=out, stderr=out)
+                processes.append(app)
+                overlay = wait_for("DigiPen overlay", lambda: visible("DigiPen Overlay 0"), 45)
+                wait_for("pass-through input shape", lambda: not input_rectangles(overlay))
+                assert not visible("DigiPen Toolbar"), "Toolbar must start hidden"
+                click(640, 400)
+                assert probe_clicked(), "Underlying application did not receive the click"
+                print("PASS: initial overlay is click-through")
+
+                for cycle in range(3):
+                    key("ctrl+shift+d")
+                    toolbar = wait_for("toolbar", lambda: visible("DigiPen Toolbar"))
+                    wait_for("drawing input shape", lambda: input_rectangles(overlay))
+                    wait_for(
+                        "toolbar above overlay",
+                        lambda: [w.id for w in windows()].index(toolbar.id)
+                        > [w.id for w in windows()].index(overlay.id),
+                    )
+                    click(640, 400)
+                    assert not probe_clicked(0.5), "Draw mode allowed a click through"
+                    key("Escape")
+                    wait_for("toolbar hidden", lambda: not visible("DigiPen Toolbar"))
+                    wait_for("click-through restored", lambda: not input_rectangles(overlay))
+                    click(640, 400)
+                    assert probe_clicked(), f"Underlying click blocked after cycle {cycle}"
+                print("PASS: repeated draw/escape transitions, toolbar above overlay")
+
+                key("ctrl+shift+d")
+                wait_for("draw before emergency exit", lambda: visible("DigiPen Toolbar"))
+                key("ctrl+alt+shift+d")
+                assert app.wait(timeout=10) == 0, "Emergency shortcut did not exit cleanly"
+                click(640, 400)
+                assert probe_clicked(), "Desktop remained blocked after emergency exit"
+                print("PASS: emergency exit restores desktop")
+
+                app = subprocess.Popen([str(binary)], env=env, stdout=out, stderr=out)
+                processes.append(app)
+                wait_for("overlay after relaunch", lambda: visible("DigiPen Overlay 0"), 45)
+                key("ctrl+shift+d")
+                wait_for("draw before compositor loss", lambda: visible("DigiPen Toolbar"))
+                compositor.terminate()
+                compositor.wait(timeout=5)
+                assert app.wait(timeout=10) != 0, "App must fail safely on compositor loss"
+                click(640, 400)
+                assert probe_clicked(), "Desktop remained blocked after compositor loss"
+                print("PASS: compositor loss releases desktop")
+        finally:
+            if app_log.exists():
+                print("DigiPen output:\n" + app_log.read_text(errors="replace"))
+            for process in reversed(processes):
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+            d.close()
+
+
+if __name__ == "__main__":
+    main()

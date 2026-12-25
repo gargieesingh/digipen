@@ -28,7 +28,7 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential xvfb xauth xdotool openbox xcompmgr dbus-x11 python3-xlib
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -55,3 +55,10 @@ jobs:
       - name: Check native Linux code
         working-directory: apps/desktop/src-tauri
         run: cargo clippy --locked --all-targets
+
+      - name: Build X11 smoke-test binary
+        run: pnpm --filter @digipen/desktop tauri build --debug --no-bundle
+
+      - name: Exercise real X11 overlays
+        run: |
+          xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- /usr/bin/python3 tests/linux/x11_smoke.py apps/desktop/src-tauri/target/debug/digipen
