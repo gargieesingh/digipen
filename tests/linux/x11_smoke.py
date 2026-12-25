@@ -118,16 +118,27 @@ def main():
             probe.map()
             d.sync()
             wait_for("probe window", lambda: visible("DigiPen smoke probe"))
+            time.sleep(0.3)  # Let the compositor paint the underlying test window.
+            pixel_before = root.get_image(640, 400, 1, 1, X.ZPixmap, 0xFFFFFFFF).data
 
             with app_log.open("w") as out:
                 app = subprocess.Popen([str(binary)], env=env, stdout=out, stderr=out)
                 processes.append(app)
-                overlay = wait_for("DigiPen overlay", lambda: visible("DigiPen Overlay 0"), 45)
+                def running_overlay():
+                    if app.poll() is not None:
+                        raise AssertionError(f"DigiPen exited unexpectedly: {app.returncode}")
+                    return visible("DigiPen Overlay 0")
+
+                overlay = wait_for("DigiPen overlay", running_overlay, 45)
                 wait_for("pass-through input shape", lambda: not input_rectangles(overlay))
                 assert not visible("DigiPen Toolbar"), "Toolbar must start hidden"
                 click(640, 400)
                 assert probe_clicked(), "Underlying application did not receive the click"
-                print("PASS: initial overlay is click-through")
+                wait_for(
+                    "transparent overlay renders the same underlying pixel",
+                    lambda: root.get_image(640, 400, 1, 1, X.ZPixmap, 0xFFFFFFFF).data == pixel_before,
+                )
+                print("PASS: initial overlay is transparent and click-through")
 
                 for cycle in range(3):
                     key("ctrl+shift+d")
@@ -146,6 +157,25 @@ def main():
                     click(640, 400)
                     assert probe_clicked(), f"Underlying click blocked after cycle {cycle}"
                 print("PASS: repeated draw/escape transitions, toolbar above overlay")
+
+                key("ctrl+shift+d")
+                toolbar = wait_for("toolbar before close", lambda: visible("DigiPen Toolbar"))
+
+                def toolbar_bar_region():
+                    rects = input_rectangles(toolbar)
+                    if len(rects) == 1 and rects[0].width < toolbar.get_geometry().width - 4:
+                        return rects[0]
+                    return None
+
+                bar = wait_for("toolbar hit region", toolbar_bar_region)
+                position = root.translate_coords(toolbar, 0, 0)
+                # Close is the last 32px button; the hit-area includes 4px padding.
+                click(position.x + bar.x + bar.width - 26, position.y + bar.y + bar.height // 2)
+                wait_for("toolbar closed", lambda: not visible("DigiPen Toolbar"))
+                wait_for("overlay destroyed by toolbar", lambda: not visible("DigiPen Overlay 0"))
+                click(640, 400)
+                assert probe_clicked(), "Desktop blocked after closing via toolbar"
+                print("PASS: toolbar close button is accessible and releases the desktop")
 
                 key("ctrl+shift+d")
                 wait_for("draw before emergency exit", lambda: visible("DigiPen Toolbar"))
