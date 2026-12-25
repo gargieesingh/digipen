@@ -42,6 +42,7 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+arboard = { version = "3.7", default-features = false }
 x11rb = { version = "0.13.2", features = ["shape", "xinput"] }
 
 [profile.release]

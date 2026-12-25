@@ -12,7 +12,7 @@ pub fn check_session() -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) use linux::ensure_compositor;
+pub(crate) use linux::{ensure_compositor, session_name as linux_session_name};
 
 use tauri::WebviewWindow;
 

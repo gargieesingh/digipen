@@ -1,4 +1,6 @@
 mod autostart;
+#[cfg(target_os = "linux")]
+mod diagnostics;
 mod history;
 mod ink;
 mod input;
@@ -17,6 +19,12 @@ mod windows_mgr;
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    if std::env::args_os().any(|arg| arg == "--diagnostics") {
+        println!("{}", diagnostics::report());
+        return;
+    }
+
     #[cfg(target_os = "linux")]
     if let Err(message) = platform::check_session() {
         eprintln!("DigiPen: {message}");
@@ -78,7 +86,11 @@ pub fn run() {
             RunEvent::ExitRequested {
                 code: None, api, ..
             } => api.prevent_exit(),
-            RunEvent::Exit => telemetry::shutdown(),
+            RunEvent::Exit => {
+                #[cfg(target_os = "linux")]
+                diagnostics::shutdown();
+                telemetry::shutdown();
+            }
             _ => {}
         });
 }
