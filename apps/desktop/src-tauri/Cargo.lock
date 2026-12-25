@@ -944,6 +944,8 @@ name = "digipen"
 version = "1.0.0"
 dependencies = [
  "arboard",
+ "gdkx11-sys",
+ "gtk",
  "sentry",
  "serde",
  "serde_json",

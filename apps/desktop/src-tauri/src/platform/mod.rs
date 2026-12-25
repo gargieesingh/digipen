@@ -28,7 +28,11 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
     {
         windows::set_overlay_click_through(window, click_through)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::overlay_click_through(window, click_through)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         window.set_ignore_cursor_events(click_through)
     }
@@ -43,7 +47,11 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
     {
         windows::raise_toolbar_window(window)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::raise_toolbar(window)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         window.set_always_on_top(true)
     }
