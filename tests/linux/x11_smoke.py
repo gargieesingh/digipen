@@ -5,6 +5,7 @@ XTEST is used for the explicit shortcuts and clicks, not to claim real pen cover
 Run only on an isolated Xvfb display started by CI.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -94,6 +95,19 @@ def main():
             wm = subprocess.Popen(["openbox"], env=env)
             processes.append(wm)
             wait_for("window manager", lambda: root.get_full_property(wm_atom, X.AnyPropertyType))
+            diagnostics = subprocess.run(
+                [str(binary), "--diagnostics"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=10,
+            )
+            report = json.loads(diagnostics.stdout)
+            assert report["session"] == "x11", report
+            assert report["compositor_available"] is False, report
+            assert report["hardware_test_required"] is True, report
+            print("PASS: diagnostic-only launch without overlay")
             unsupported = subprocess.run(
                 [str(binary)],
                 env=env,
