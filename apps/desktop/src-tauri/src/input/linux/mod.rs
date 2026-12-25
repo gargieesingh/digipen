@@ -5,7 +5,13 @@
 
 mod devices;
 
-use std::{collections::HashMap, error::Error, sync::mpsc::Sender, thread, time::Duration};
+use std::{
+    collections::HashMap,
+    error::Error,
+    sync::mpsc::Sender,
+    thread,
+    time::{Duration, Instant},
+};
 
 use x11rb::{
     connection::Connection,
@@ -138,8 +144,21 @@ fn run(intents: &Sender<Intent>) -> Result<()> {
     let hotkey = keycode(&conn, u32::from(b'd'))?.ok_or("D key unavailable")?;
     let escape = keycode(&conn, 0xff1b)?.ok_or("Escape key unavailable")?;
     grab(&conn, root, hotkey, ModMask::CONTROL | ModMask::SHIFT, true)?;
+    // This separate shortcut is an unconditional escape even during text editing.
+    grab(
+        &conn,
+        root,
+        hotkey,
+        ModMask::CONTROL | ModMask::SHIFT | ModMask::M1,
+        true,
+    )?;
     let mut escape_grabbed = false;
+    let mut last_compositor_check = Instant::now();
     loop {
+        if last_compositor_check.elapsed() >= Duration::from_secs(1) {
+            crate::platform::ensure_compositor(&conn, screen)?;
+            last_compositor_check = Instant::now();
+        }
         let capture_escape = super::captures().escape;
         if escape_grabbed != capture_escape {
             grab(&conn, root, escape, ModMask::from(0u16), capture_escape)?;
@@ -164,6 +183,10 @@ fn run(intents: &Sender<Intent>) -> Result<()> {
                 continue;
             }
             Event::KeyPress(event) if event.detail == hotkey => {
+                if u16::from(event.state) & u16::from(ModMask::M1) != 0 {
+                    // Intent processing may itself be stuck. Release every X11 window.
+                    std::process::exit(0);
+                }
                 intents.send(Intent::HotkeyDraw)?;
                 continue;
             }

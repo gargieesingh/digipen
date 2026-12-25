@@ -1,5 +1,9 @@
 //! Detect the native display session before creating any input-capturing windows.
 
+mod x11;
+pub(crate) use x11::ensure_compositor;
+pub(super) use x11::{begin_focus, end_focus, validate_display};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Session {
     X11,
