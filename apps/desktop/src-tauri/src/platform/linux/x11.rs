@@ -219,10 +219,10 @@ mod tests {
         let regions = toolbar_rectangles(800.0, 1200, &[rect]);
         assert_eq!(regions.len(), 1);
         let actual = regions[0];
-        assert_eq!(
-            (actual.x, actual.y, actual.width, actual.height),
-            (0, 12, 1200, 66)
-        );
+        assert_eq!(actual.x, 0);
+        assert_eq!(actual.y, 12);
+        assert_eq!(actual.width, 1200);
+        assert_eq!(actual.height, 66);
         assert!(toolbar_rectangles(0.0, 1200, &[rect]).is_empty());
     }
 }
