@@ -3,6 +3,8 @@ name: Select platform checks
 on:
   workflow_call:
     outputs:
+      package:
+        value: ${{ jobs.scope.outputs.package }}
       linux:
         value: ${{ jobs.scope.outputs.linux }}
       windows:
@@ -15,6 +17,7 @@ jobs:
   scope:
     runs-on: ubuntu-24.04
     outputs:
+      package: ${{ steps.select.outputs.package }}
       linux: ${{ steps.select.outputs.linux }}
       windows: ${{ steps.select.outputs.windows }}
     steps:

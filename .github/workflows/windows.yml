@@ -76,14 +76,14 @@ jobs:
         run: pnpm --filter @digipen/desktop build
 
       - name: Build installer
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: needs.changes.outputs.package == 'true'
         run: pnpm build
         env:
           # Crash reports and usage stats are only sent when this secret is set.
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_DSN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_DSN || '' }}
 
       - name: Upload installer
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: needs.changes.outputs.package == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: DigiPen-windows-installer

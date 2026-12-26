@@ -28,10 +28,18 @@ def classify(paths):
     return targets
 
 
+def packaging(paths):
+    return any(path.startswith(".github/workflows/") or path in {
+        ".github/ci/scope.py", "tests/linux/install.sh",
+        ROOT + "tauri.conf.json", ROOT + "tauri.linux.conf.json",
+        ROOT + "tauri.windows.conf.json",
+    } for path in paths)
+
+
 def select():
     event = os.environ["GITHUB_EVENT_NAME"]
     if event == "workflow_dispatch" or os.environ["GITHUB_REF"].startswith("refs/tags/"):
-        return {"windows", "linux"}
+        return {"windows", "linux", "package"}
     # The default PR checkout is a merge commit. Compare its tree with the base.
     base = "HEAD^1" if event == "pull_request" else os.environ["BEFORE"]
     try:
@@ -41,7 +49,11 @@ def select():
     except subprocess.CalledProcessError:
         print("::warning::Comparison unavailable. Checking both platforms.")
         return {"windows", "linux"}
-    return classify(os.fsdecode(diff).split("\0")[:-1])
+    paths = os.fsdecode(diff).split("\0")[:-1]
+    selected = classify(paths)
+    if event == "pull_request" and packaging(paths):
+        selected.add("package")
+    return selected
 
 
 if __name__ == "__main__":
@@ -56,8 +68,10 @@ if __name__ == "__main__":
         assert classify([SRC + "input/linux/devices.rs"]) == both
         assert classify(["pnpm-lock.yaml", linux]) == both
         assert classify(["unrecognised"]) == both
+        assert packaging(["tests/linux/install.sh"])
+        assert not packaging([linux, windows, "README.md"])
     else:
         selected = select()
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-            for platform in ("linux", "windows"):
+            for platform in ("linux", "windows", "package"):
                 print(f"{platform}={str(platform in selected).lower()}", file=output)
