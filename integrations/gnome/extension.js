@@ -19,7 +19,7 @@ export default class DigiPenProbe extends Extension {
         style: "background-color: #172137; color: white; border-radius: 12px; padding: 10px;",
       });
       this._button.connect("clicked", () => this._toggle());
-      Main.layoutManager.addTopChrome(this._canvas, { affectsInputRegion: false });
+      Main.layoutManager.addTopChrome(this._canvas);
       Main.layoutManager.addTopChrome(this._input);
       Main.layoutManager.addTopChrome(this._button);
       this._position();
