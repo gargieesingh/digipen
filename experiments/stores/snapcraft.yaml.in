@@ -1,0 +1,23 @@
+name: digipen-x11-preview
+base: core24
+version: "@VERSION@"
+summary: Experimental X11 desktop annotation
+description: Local evaluation build for composited X11 sessions on amd64.
+grade: devel
+confinement: strict
+platforms:
+  amd64:
+apps:
+  digipen:
+    command: digipen
+    desktop: digipen.desktop
+    extensions: [gnome]
+    plugs: [x11, opengl, desktop]
+parts:
+  digipen:
+    plugin: dump
+    source: payload
+    stage-packages:
+      - libayatana-appindicator3-1
+      - libwebkit2gtk-4.1-0
+      - libxdo3
