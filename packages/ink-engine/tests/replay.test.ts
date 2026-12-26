@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { drawShape, shapeBBox, shapeOutline, shapeTouches } from "../src";
+import { drawShape, shapeBBox, shapeOutline, shapePlan, shapeTouches } from "../src";
 import type { ShapeElement } from "../src";
 
 const from = { x: 20, y: 20 };
@@ -53,4 +53,17 @@ it("reports synthetic geometry time separately from display latency", () => {
   times.sort((a, b) => a - b);
   console.info("100 diamond outlines (ms)", { p50: times[24], p95: times[47] });
   expect(times).toHaveLength(50);
+});
+
+it("replays the portable diamond as SVG and compares the Canvas fill contour", () => {
+  const { trace, closed } = shapePlan(diamond);
+  expect(closed).toBe(true);
+  const points = trace.map(({ x, y }) => [x, y].join(",")).join(" ");
+  const svg = `<polygon points="${points}" fill="${diamond.style.color}"/>`;
+  const commands = record(diamond);
+  const end = commands.findIndex(([key]) => key === "closePath");
+  const path = commands.slice(0, end).filter(([key]) => key === "moveTo" || key === "lineTo");
+  expect(path.length).toBeGreaterThan(4);
+  const vertices = path.map(([, x, y]) => [x, y].join(",")).join(" ");
+  expect(svg).toBe(`<polygon points="${vertices}" fill="#123456"/>`);
 });
