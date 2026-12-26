@@ -4,6 +4,11 @@
 //! in use; they never record or store input.
 
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(all(test, not(target_os = "linux")))]
+#[path = "linux/devices.rs"]
+mod linux_devices;
 mod pointer;
 #[cfg(windows)]
 mod raw_input;
@@ -32,8 +37,9 @@ static ESCAPE_CAPTURED: AtomicBool = AtomicBool::new(false);
 pub fn start(intents: Sender<Intent>) {
     #[cfg(windows)]
     windows::start(intents);
-    // Linux support comes in v2; without hooks the mode simply never changes.
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    linux::start(intents);
+    #[cfg(not(any(windows, target_os = "linux")))]
     drop(intents);
 }
 

@@ -50,7 +50,7 @@ static TOOLBAR_LAYOUT: Mutex<ToolbarLayout> = Mutex::new(ToolbarLayout {
     rects: Vec::new(),
 });
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn toolbar_layout() -> (f64, Vec<ToolbarRect>) {
     TOOLBAR_LAYOUT
         .lock()
@@ -108,12 +108,17 @@ pub fn set_overlays_click_through(app: &AppHandle, click_through: bool) -> tauri
 }
 
 fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Result<()> {
+    // X11 window managers and integration tests can identify the undecorated overlay.
+    #[cfg(target_os = "linux")]
+    let title = format!("DigiPen Overlay {index}");
+    #[cfg(not(target_os = "linux"))]
+    let title = "";
     let window = WebviewWindowBuilder::new(
         app,
         overlay_label(index),
         WebviewUrl::App("overlay.html".into()),
     )
-    .title("")
+    .title(title)
     .transparent(true)
     .decorations(false)
     .shadow(false)
@@ -131,9 +136,14 @@ fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Re
     window.set_position(*monitor.position())?;
     window.set_size(*monitor.size())?;
 
+    // GTK needs its input region configured before the first map to avoid
+    // briefly intercepting clicks. Windows retains its existing post-show ordering.
+    #[cfg(target_os = "linux")]
+    platform::set_overlay_click_through(&window, true)?;
     window.show()?;
     // Pass-through by default: clicks reach the apps underneath. Applied after `show()`
     // because showing the window resets its extended style.
+    #[cfg(not(target_os = "linux"))]
     platform::set_overlay_click_through(&window, true)?;
     Ok(())
 }

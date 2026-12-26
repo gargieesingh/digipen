@@ -17,6 +17,12 @@ mod windows_mgr;
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    if let Err(message) = platform::check_session() {
+        eprintln!("DigiPen: {message}");
+        std::process::exit(1);
+    }
+
     tauri::Builder::default()
         // A second launch must not start a second DigiPen.
         .plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}))
@@ -55,8 +61,12 @@ pub fn run() {
             app.manage(settings);
             autostart::apply_saved(app.handle());
             telemetry::init(app.handle());
+            // X11 may report pen activity immediately after registering raw input.
+            #[cfg(target_os = "linux")]
+            windows_mgr::create_all(app.handle())?;
             mode_runtime::start(app.handle())?;
             tray::create(app.handle())?;
+            #[cfg(not(target_os = "linux"))]
             windows_mgr::create_all(app.handle())?;
             Ok(())
         })
