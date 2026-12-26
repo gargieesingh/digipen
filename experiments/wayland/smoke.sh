@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 test "$(id -u)" != 0
-for tool in sway swaymsg grim dbus-run-session python3; do command -v "$tool" >/dev/null; done
+for tool in sway grim dbus-run-session python3; do command -v "$tool" >/dev/null; done
 if [[ "${1:-}" != --private ]]; then
   runtime=$(mktemp -d)
   trap 'rm -rf -- "$runtime"' EXIT
@@ -46,4 +46,6 @@ if not box or box[2] > 420 or box[3] > 48:
 PY
 kill "$app"
 wait "$app" || true
-swaymsg exit
+# The EXIT trap stops only the Sway process started by this test.
+# An IPC exit request can close its own socket before returning a reply.
+echo "Verified DigiPen toolbar and transparent Wayland background."
