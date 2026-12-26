@@ -3,12 +3,15 @@ set -euo pipefail
 # Only run inside a disposable Fedora container, never a user's Shell session.
 test -f /.dockerenv
 if [[ $(id -u) == 0 ]]; then
-  dnf -y install gnome-shell dbus-daemon mesa-dri-drivers glib2 gsettings-desktop-schemas
+  dnf -y install python3-dbusmock gnome-shell dbus-daemon mesa-dri-drivers glib2 gsettings-desktop-schemas
   # Shell's time limits manager needs a system bus even in a headless session.
   # Keep it inside the disposable container. Never mount the host's bus.
   mkdir -p /run/dbus
   dbus-uuidgen --ensure=/etc/machine-id
   dbus-daemon --system --fork --nopidfile
+  # No systemd PID 1 in Docker. Supply only the missing login manager.
+  python3 -m dbusmock --system -t logind &
+  timeout 15s gdbus wait --system org.freedesktop.login1
   useradd -m tester
   exec runuser -u tester -- dbus-run-session -- bash "$0" "$1"
 fi
