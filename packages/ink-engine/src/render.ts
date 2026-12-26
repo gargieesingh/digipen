@@ -1,9 +1,9 @@
 import { HANDLE_SIZE, cornersOf, type LiveStroke } from "./editor";
 import { LASER_COLOR, type LaserTrail } from "./laser";
 import { pencilRetraces, pencilRibbon, pencilTrace } from "./pencil";
-import { sketchLines } from "./sketch";
+import { shapePlan } from "./shapePlan";
 import type { Scene } from "./scene";
-import { arrowHead, isClosedShape, shapeOutline } from "./shapes";
+import { arrowHead } from "./shapes";
 import { elementOutline, outlineToSvgPath, strokeOutline } from "./smoothing";
 import { TEXT_LINE_HEIGHT, textFont, textLines } from "./text";
 import type { BBox, Element, ShapeElement, StrokeElement, TextElement } from "./types";
@@ -86,9 +86,7 @@ function pencilStroke(
 /** Draws a pencil-like shape while keeping its geometry and arrow bindings stable. */
 export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement): void {
   const { shape, from, to, style, filled } = element;
-  const points = shapeOutline(shape, from, to, style.width);
-  const closed = isClosedShape(shape);
-  const trace = pencilTrace(points, closed, style.width);
+  const { closed, trace, marks } = shapePlan(element);
   ctx.save();
   ctx.strokeStyle = style.color;
   ctx.fillStyle = style.color;
@@ -98,7 +96,7 @@ export function drawShape(ctx: CanvasRenderingContext2D, element: ShapeElement):
     ctx.save();
     tracePath(ctx, trace, true);
     ctx.clip();
-    for (const mark of sketchLines(trace, style.width)) {
+    for (const mark of marks) {
       ctx.globalAlpha = mark.opacity;
       ctx.lineWidth = mark.width;
       ctx.beginPath();

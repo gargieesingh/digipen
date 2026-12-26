@@ -1,3 +1,9 @@
+## Shared drawing work • 26 December 2026
+
+Read [the migration note](docs/shared-ink.md) first for the P1 review order,
+limitations, checks and rollback. Recheck live PRs before acting on old
+release or branch instructions below. The trial stays behind --shared-ink.
+
 # DigiPen Linux port | Engineering handoff
 
 ## v1.0.0 release work, 26 December 2026
