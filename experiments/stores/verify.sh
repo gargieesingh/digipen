@@ -23,10 +23,13 @@ case "$1" in
     flatpak run com.digipen.app --diagnostics > report.json
     ;;
   snap)
+    # Build directly only on a disposable GitHub-hosted core24-compatible VM.
+    test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+    test "${GITHUB_ACTIONS:-}" = true
+    source /etc/os-release
+    test "$ID:$VERSION_ID" = ubuntu:24.04
     sudo snap install snapcraft --classic
-    snap list lxd >/dev/null 2>&1 || sudo snap install lxd
-    sudo lxd init --auto
-    sudo /snap/bin/snapcraft pack --use-lxd --output digipen.snap
+    sudo /snap/bin/snapcraft pack --destructive-mode --output digipen.snap
     sudo snap install --dangerous ./*.snap
     snap run digipen-x11-preview.digipen --diagnostics > report.json
     ;;
