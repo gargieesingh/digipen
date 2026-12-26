@@ -274,6 +274,22 @@ mod tests {
     }
 
     #[test]
+    fn grouped_clear_survives_redo_then_branches_as_one_edit() {
+        let mut h = History::default();
+        h.push("left", "pen", None);
+        h.push("left", "a", Some("clear"));
+        h.push("right", "b", Some("clear"));
+        let group = vec![pair("left", "a"), pair("right", "b")];
+        assert_eq!(ids(h.undo()), group);
+        assert_eq!(ids(h.redo()), group);
+        assert_eq!(ids(h.undo()), group);
+        h.push("right", "text", None);
+        assert!(h.redo().is_none());
+        assert_eq!(ids(h.undo()), vec![pair("right", "text")]);
+        assert_eq!(ids(h.undo()), vec![pair("left", "pen")]);
+    }
+
+    #[test]
     fn clear_forgets_everything() {
         let mut h = History::default();
         h.push("overlay-0", "a", None);
