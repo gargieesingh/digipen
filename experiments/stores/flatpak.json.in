@@ -15,6 +15,7 @@
       "name": "digipen",
       "buildsystem": "simple",
       "build-commands": [
+        "if test -d lib; then mkdir -p /app/lib && cp -a lib/. /app/lib/; fi",
         "install -Dm755 digipen /app/bin/digipen",
         "install -Dm644 digipen.png /app/share/icons/hicolor/128x128/apps/com.digipen.app.png",
         "install -Dm644 com.digipen.app.desktop /app/share/applications/com.digipen.app.desktop",

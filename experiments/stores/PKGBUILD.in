@@ -12,6 +12,6 @@ sha256sums=('@SHA256@')
 
 package() {
   bsdtar -xf "$srcdir/digipen.deb" -C "$srcdir" 'data.tar.*'
-  bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir" ./usr
+  bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir"
   test -x "$pkgdir/usr/bin/digipen"
 }

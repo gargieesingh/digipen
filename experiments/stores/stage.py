@@ -62,6 +62,8 @@ def main():
     def field(key):
         return subprocess.check_output(["dpkg-deb", "-f", package, key], text=True).strip()
 
+    if hashlib.sha256(package.read_bytes()).hexdigest() != args.sha256:
+        raise ValueError("Package checksum mismatch")
     version = field("Version")
     verify(package, args.sha256, version, field("Architecture"))
     with tempfile.TemporaryDirectory() as temp:
