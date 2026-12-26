@@ -39,7 +39,9 @@ pub(crate) fn run() -> ! {
         .arg(include_str!("../../../../experiments/wayland/ink.py"))
         .arg(include_str!("../../../../experiments/wayland/shortcut.py"))
         .arg(include_str!("../../../../experiments/wayland/overlay.py"))
-        .arg(include_str!("../../../../experiments/wayland/shared_host.py"))
+        .arg(include_str!(
+            "../../../../experiments/wayland/shared_host.py"
+        ))
         .arg(shared);
     if std::env::args_os().any(|arg| arg == "--shortcut") {
         cmd.arg("--shortcut");
