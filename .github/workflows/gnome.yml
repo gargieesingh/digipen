@@ -1,0 +1,34 @@
+name: GNOME overlay experiment
+
+on:
+  pull_request:
+    paths:
+      - "integrations/gnome/**"
+      - "tests/gnome/**"
+      - ".github/workflows/gnome.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fedora: 44
+            shell: 50
+          - fedora: 45
+            shell: 51
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test isolated extension lifecycle
+        run: |
+          docker run --rm -v "$PWD/integrations:/src/integrations:ro" \
+            -v "$PWD/tests/gnome:/src/tests/gnome:ro" -w /src \
+            fedora:${{ matrix.fedora }} bash tests/gnome/run.sh ${{ matrix.shell }}
