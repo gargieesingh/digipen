@@ -12,3 +12,4 @@ export * from "./shapes";
 export * from "./laser";
 export * from "./transform";
 export * from "./text";
+export * from "./shapePlan";
