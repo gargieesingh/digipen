@@ -5,11 +5,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  merge_group:
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
 
 concurrency:
   group: linux-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -20,16 +25,17 @@ env:
 jobs:
   changes:
     uses: ./.github/workflows/changes.yml
+    with:
+      full: ${{ inputs.full || false }}
 
   display:
     needs: changes
-    if: needs.changes.outputs.linux == 'true'
+    if: contains(fromJSON(needs.changes.outputs.plan), 'display')
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: python3 tests/linux/check_wayland_probe.py
-      - run: python3 -B -m unittest discover -s experiments/wayland
       - run: python3 -B -m unittest discover -s experiments/stores
       - name: Prepare isolated desktop
         run: |
@@ -54,7 +60,7 @@ jobs:
 
   frontend:
     needs: changes
-    if: needs.changes.outputs.linux == 'true'
+    if: contains(fromJSON(needs.changes.outputs.plan), 'frontend')
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -64,11 +70,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: python3 -B -m unittest discover -s experiments/wayland
       - run: pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
 
   native:
     needs: changes
-    if: needs.changes.outputs.linux == 'true'
+    if: contains(fromJSON(needs.changes.outputs.plan), 'native')
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -153,7 +160,7 @@ jobs:
           if-no-files-found: warn
 
   packages:
-    if: needs.changes.outputs.package == 'true'
+    if: contains(fromJSON(needs.changes.outputs.plan), 'packages')
     needs: [changes, overlays]
     runs-on: ubuntu-22.04
     steps:
@@ -233,7 +240,8 @@ jobs:
           if-no-files-found: error
 
   install:
-    needs: packages
+    needs: [changes, packages]
+    if: contains(fromJSON(needs.changes.outputs.plan), 'install')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -253,7 +261,8 @@ jobs:
           docker run --rm -i -v "$PWD/packages:/packages:ro" "${{ matrix.image }}" bash -s < tests/linux/install.sh
 
   wayland:
-    needs: native
+    needs: [changes, native]
+    if: contains(fromJSON(needs.changes.outputs.plan), 'wayland')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -274,13 +283,14 @@ jobs:
           bash experiments/wayland/smoke.sh
 
   local-packages:
-    needs: packages
+    needs: [changes, packages]
+    if: needs.changes.outputs.formats != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        format: [flatpak, snap, arch]
+        format: ${{ fromJSON(needs.changes.outputs.formats) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -291,3 +301,51 @@ jobs:
           path: packages
       - name: Build and check the installed package
         run: bash experiments/stores/verify.sh "${{ matrix.format }}"
+
+  gnome:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.plan), 'gnome')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fedora: 44
+            shell: 50
+          - fedora: 45
+            shell: 51
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test isolated extension lifecycle
+        run: |
+          docker run --rm -v "$PWD/integrations:/src/integrations:ro" \
+            -v "$PWD/tests/gnome:/src/tests/gnome:ro" -w /src \
+            fedora:${{ matrix.fedora }} bash tests/gnome/run.sh ${{ matrix.shell }}
+
+  linux-result:
+    if: always()
+    needs:
+      - changes
+      - display
+      - frontend
+      - native
+      - overlays
+      - packages
+      - install
+      - wayland
+      - local-packages
+      - gnome
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify selected checks
+        env:
+          PLAN: ${{ needs.changes.outputs.plan }}
+          RESULTS: ${{ toJSON(needs) }}
+          PLATFORM: linux
+        run: python3 .github/ci/gate.py

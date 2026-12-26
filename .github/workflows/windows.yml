@@ -7,7 +7,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  merge_group:
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
     secrets:
       SENTRY_DSN:
         required: false
@@ -17,15 +22,19 @@ permissions:
 
 concurrency:
   group: windows-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
     uses: ./.github/workflows/changes.yml
+    with:
+      full: ${{ inputs.full || false }}
 
   build:
     needs: changes
-    if: needs.changes.outputs.windows == 'true'
+    if: contains(fromJSON(needs.changes.outputs.plan), 'windows')
+    outputs:
+      uploaded: ${{ steps.upload.outcome }}
     runs-on: windows-latest
     defaults:
       run:
@@ -76,16 +85,32 @@ jobs:
         run: pnpm --filter @digipen/desktop build
 
       - name: Build installer
-        if: needs.changes.outputs.package == 'true'
+        if: contains(fromJSON(needs.changes.outputs.plan), 'installer')
         run: pnpm build
         env:
           # Crash reports and usage stats are only sent when this secret is set.
           SENTRY_DSN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_DSN || '' }}
 
       - name: Upload installer
-        if: needs.changes.outputs.package == 'true'
+        id: upload
+        if: contains(fromJSON(needs.changes.outputs.plan), 'installer')
         uses: actions/upload-artifact@v4
         with:
           name: DigiPen-windows-installer
           path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+
+  windows-result:
+    if: always()
+    needs: [changes, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify selected checks
+        env:
+          PLAN: ${{ needs.changes.outputs.plan }}
+          RESULTS: ${{ toJSON(needs) }}
+          PLATFORM: windows
+        run: python3 .github/ci/gate.py
