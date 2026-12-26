@@ -18,7 +18,9 @@ const diamond: ShapeElement = {
 function record(element: ShapeElement) {
   const commands: unknown[][] = [];
   const ctx = new Proxy({} as CanvasRenderingContext2D, {
-    get: (_, key) => (...args: unknown[]) => commands.push([key, ...args]),
+    get(_, key) {
+      return (...args: unknown[]) => commands.push([key, ...args]);
+    },
     set: (_, key, value) => {
       commands.push([key, value]);
       return true;
