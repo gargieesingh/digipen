@@ -2,19 +2,25 @@
 
 # DigiPen
 
-**Draw directly on your Windows desktop without leaving the app you're using.**
+**Draw over your desktop without leaving the app you’re using.**
 
 DigiPen is an on-screen annotation tool for teaching, studying, presenting, reviewing designs and explaining ideas. It places a transparent drawing layer above your applications, so you can annotate a document, browser, slide, video or desktop without changing its contents or switching to a separate whiteboard.
 
-Designed for digital pens, DigiPen automatically switches between drawing and normal desktop interaction. Bring a supported pen near its tablet or display to start drawing; use a mouse or touchpad to return to the underlying application while your annotations remain visible.
+On Windows, DigiPen automatically switches between drawing and normal desktop interaction. Bring a supported pen near its tablet or display to start drawing; use a mouse or touchpad to return to the underlying application while your annotations remain visible.
 
-**[Download DigiPen for Windows (.exe installer ZIP)](https://github.com/gargieesingh/digipen/actions/runs/51905987099/artifacts/17896250590)**
+## Downloads
 
-**[Download Linux X11 preview (.deb, .rpm and AppImage ZIP)](https://github.com/gargieesingh/digipen/actions/runs/51905987047/artifacts/17896228273)**
+**[DigiPen 1.0.0 installers and checksums](https://github.com/gargieesingh/digipen/releases/tag/v1.0.0)** · [All releases](https://github.com/gargieesingh/digipen/releases)
 
-Linux requires a composited X11 desktop on x86-64. Read the [installation and safety guide](LINUX_SUPPORT.md) first. Native Wayland and XWayland are unsupported.
+Select an asset under **Assets**. Access to this private repository is required.
 
-These builds are from `df3ec71`. Actions downloads require repository access and expire. For fresh installers run [Windows build](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml) or [Linux native checks](https://github.com/gargieesingh/digipen/actions/workflows/linux.yml) manually. See the [release checklist](docs/releases.md).
+| Desktop | Download | What to expect |
+| --- | --- | --- |
+| Windows | Setup .exe | Full toolbar and automatic switching on supported pen drivers |
+| Linux X11 (preview) | .deb, .rpm or .AppImage | Full toolbar on composited x86-64 desktops. Physical tablet validation is pending |
+| Linux Wayland (preview) | Same Linux build with [extra dependencies](LINUX_SUPPORT.md#manual-wayland-drawing) | Manual pen, colours, widths, undo and clear on layer-shell desktops. No automatic switching or GNOME Wayland support |
+
+See [Linux installation and troubleshooting](LINUX_SUPPORT.md). Flatpak, Snap and Arch builds are for testing only. There are no store listings.
 
 ## DigiPen in action
 
@@ -60,12 +66,12 @@ The compact shape panel places Outline/Fill and Sketch beside the shape icons. U
 
 ## Getting started
 
-1. Use the download link above to get the Windows installer ZIP. For newer builds, open the [Windows build workflow](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml) and select a successful manual installer run.
-2. Extract the ZIP and run the setup executable.
+1. Open the release above and download the Windows .exe asset.
+2. Run the installer.
 3. Launch DigiPen; it remains available in the notification area (system tray).
 4. Bring your supported pen into range, hold Alt to draw with a mouse, or press Ctrl+Shift+D.
 
-No development toolchain is needed to use the built installer. To update, download and run a newer build. Artifacts have limited retention and may require repository access.
+No development toolchain is needed to use the built installer. To update, download and run a newer build. Use the SHA256SUMS file from the same release to check the download.
 
 ## Controls
 
@@ -96,7 +102,7 @@ The toolbar and shape panel are protected from drawing gestures so a pen can sel
 
 ## System architecture
 
-DigiPen has three main layers: a native Windows host, a WebView-based interface, and a reusable TypeScript ink engine. The native host manages system-level behavior; the frontend handles gestures and controls; the engine turns gestures into shapes, ink and other scene elements.
+DigiPen has three main layers: a native Windows or X11 host, a WebView-based interface, and a reusable TypeScript ink engine. The native host manages system-level behavior; the frontend handles gestures and controls; the engine turns gestures into shapes, ink and other scene elements.
 
 ```mermaid
 ---
@@ -184,11 +190,11 @@ DigiPen/
 │   │   └── shared/         # Shared frontend state and IPC
 │   └── src-tauri/src/      # Native Rust application
 │       ├── input/          # Global input monitoring
-│       ├── platform/       # Windows-specific integration
+│       ├── platform/       # Platform integration
 │       ├── mode.rs         # Mode state machine
 │       └── windows_mgr.rs  # Overlay and toolbar lifecycle
 ├── packages/ink-engine/    # Geometry, ink, editor and rendering
-├── .github/workflows/      # CI and Windows packaging
+├── .github/workflows/      # CI and desktop packaging
 ├── PLAN.md                 # Original implementation plan
 └── REQUIREMENTS.md         # Original project requirements
 ```

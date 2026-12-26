@@ -1,5 +1,9 @@
 # DigiPen Linux port | Engineering handoff
 
+## v1.0.0 release work, 26 December 2026
+
+Supersedes earlier checkpoints. PR #20 reached main at 5d6b7ae. Native Wayland now invokes the isolated manual layer-shell renderer via system Python. It has separate temporary ink and no full canvas parity. Check the Linux workflow for the Wayland smoke test and local Flatpak, Snap and Arch diagnostics. User deferred store submissions and physical tablet testing. Do not infer either from a green run. The one-time publish-v1 workflow requires the new release request on main and successful installer builds. Check the actual GitHub release and assets before reporting publication. Future tags still use the draft workflow.
+
 ## Current work after #18, 26 December 2026
 
 This section supersedes older build instructions below. The merged baseline is df3ec71. [Linux](https://github.com/gargieesingh/digipen/actions/runs/51905987047) and [Windows](https://github.com/gargieesingh/digipen/actions/runs/51905987099) passed on main. Do not infer results for later commits from these runs.

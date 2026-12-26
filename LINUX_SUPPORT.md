@@ -1,10 +1,10 @@
 # DigiPen Linux preview
 
-**Experimental X11 support only.** Windows remains the stable release. A successful software build does not prove physical pen compatibility.
+**Linux x86-64 preview.** Windows remains the stable release. A successful software build does not prove physical pen compatibility.
 
 ## Start here
 
-Use a current Linux Mint Cinnamon X11 desktop on x86-64, with desktop compositing enabled. Debian 12 Xfce/X11 and Ubuntu Xorg are additional targets to validate, not currently certified configurations. Packages are built against Ubuntu 22.04 (WebKitGTK 4.1). Fedora X11/RPM and other X11 desktops need testing. Native Wayland, XWayland, ARM and non-compositing X11 sessions are not supported by this preview.
+Use a current Linux Mint Cinnamon X11 desktop on x86-64, with desktop compositing enabled. Debian 12 Xfce/X11 and Ubuntu Xorg are additional targets to validate, not currently certified configurations. Packages are built against Ubuntu 22.04 (WebKitGTK 4.1). Fedora X11/RPM and other X11 desktops need testing. For manual Wayland drawing see below. XWayland as a substitute for native X11, ARM and non-compositing X11 sessions are not supported by this preview.
 
 Check your session before running:
 
@@ -12,9 +12,24 @@ Check your session before running:
 echo "$XDG_SESSION_TYPE"
 ```
 
-It must report `x11`. Do not run as root, change input-device permissions, or disable Wayland security features.
+For the full toolbar it must report `x11`. Do not run as root, change input-device permissions, or disable Wayland security features.
+
+## Manual Wayland drawing
+
+For a native Wayland session on a compositor advertising GTK layer-shell, launch DigiPen normally. The launcher uses /usr/bin/python3 and GTK 3. On Ubuntu 24.04 install the runtime first.
+
+```sh
+sudo apt install python3-gi python3-gi-cairo python3-dbus gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1
+digipen
+```
+
+Select Draw in the upper left, then drag. Click the colour or width to cycle presets. Stop restores desktop input and leaves the ink visible. Input also releases after 30 seconds. Undo removes the latest stroke, Clear removes all ink and Exit ends the session. A stalled UI process exits after ten seconds. Ink is temporary.
+
+Use `digipen --shortcut` to request a toggle through the desktop portal. The compositor decides whether to grant a shortcut. The toolbar works without it. Native GNOME Wayland lacks layer-shell support. Use X11 for the full toolset, tray, automatic switching and multiple monitor support. The checks below for global input apply to X11 only.
 
 ## Preview packages
+
+Download installers from [GitHub Releases](https://github.com/gargieesingh/digipen/releases).
 
 After the packages job and all its prerequisites pass in the Linux native checks workflow, download the CI artifact named `DigiPen-linux-x11-preview-amd64` from the corresponding GitHub Actions run. The archive contains the .deb, .rpm and .AppImage files. These are test builds, not a stable release. For the private repository, access is required to download.
 
@@ -49,7 +64,7 @@ If DigiPen cannot start safely, launch it from a terminal for an explanation. An
 | Debian Xfce X11 | Validate packaging, transparency, pen and input switching |
 | Ubuntu Xorg | Validate packaging and window manager |
 | Fedora X11 | Validate RPM and runtime compatibility |
-| GNOME/KDE Wayland | Separate feasibility investigation, not supported by this preview |
+| Wayland | Manual layer-shell preview. GNOME Wayland unsupported |
 
 Record pass/fail and the diagnostic JSON. Do not mark the preview stable until a real tablet and built-in digitizer have been tested.
 
@@ -64,8 +79,6 @@ Record pass/fail and the diagnostic JSON. Do not mark the preview stable until a
 
 A virtual X11 desktop in CI can automate overlay shape, stacking, click-through, manual shortcuts and fail-safe behaviour. It cannot validate physical stylus proximity, pressure, vendor drivers, fractional DPI, or true multi-monitor setups. A Mint VM with supported USB passthrough is useful; a native Mint/X11 tester is the strongest evidence.
 
-## Wayland and software stores
+## Software stores
 
-Wayland restricts observation of other applications' input. Layer-shell overlays may be viable on certain compositors, but do not themselves provide global pen detection; GNOME and KDE are separate investigations. XWayland is not a workaround. See [Wayland and store feasibility](docs/linux/wayland-and-stores.md) for the investigation and rollout gates. Investigate permissioned compositor APIs and a safe manual mode, without relaxing security. Do not ship a fake Wayland implementation.
-
-GitHub beta artifacts are the first delivery step. Flathub, Snap Store and AUR publishing require separate packaging, license/repository visibility and publisher review, and supported security permissions. Do not publish until native testing passes. AppImage, deb and rpm are not proof of store approval. Preserve Windows v1 rollback; version v2 beta only when the Linux beta is approved.
+Local Flatpak, Snap and Arch packaging targets X11 only. See [validation steps](experiments/README.md). No submissions have been made.
