@@ -2,9 +2,21 @@
 from time import monotonic
 
 
+class Stroke(list):
+    def __init__(self, color, width):
+        super().__init__()
+        self.color = color
+        self.width = width
+
+
 class Ink:
+    colors = ((0.95, 0.23, 0.14), (0.15, 0.52, 1), (1, 0.83, 0.1), (1, 1, 1), (0, 0, 0))
+    widths = (2, 4, 7, 10, 14)
+
     def __init__(self):
         self.strokes = []
+        self.color = 0
+        self.width = 1
         self.deadline = None
         self.current = None
 
@@ -27,7 +39,7 @@ class Ink:
         if self.deadline is None:
             return
         if start:
-            self.current = []
+            self.current = Stroke(self.colors[self.color], self.widths[self.width])
             self.strokes.append(self.current)
         if self.current is not None:
             self.current.append((x, y))
