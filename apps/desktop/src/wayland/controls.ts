@@ -10,7 +10,7 @@ const tools: ToolName[] = ["pen", "highlighter", "eraser", "select", "laser"];
 const shapes: ShapeKind[] = ["diamond", "square", "cloud", "circle", "triangle", "line", "arrow"];
 const colors = ["#ef4444", "#3b82f6", "#facc15", "#ffffff", "#171717", "#22c55e"];
 
-export function controls(editor: Editor, refresh: () => void) {
+export function controls(editor: Editor, refresh: () => void, keyboard: (on: boolean) => void) {
   const panel = document.createElement("div");
   panel.style.cssText =
     "position:fixed;top:48px;left:0;width:420px;display:flex;background:#243859;height:44px";
@@ -39,6 +39,7 @@ export function controls(editor: Editor, refresh: () => void) {
     const current = editor.toolState;
     const tool = tools[(tools.indexOf(current.tool) + 1) % tools.length]!;
     editor.setToolState({ ...current, tool });
+    keyboard(tool === "text");
     toolButton.textContent = tool;
     updateWidth();
   });
@@ -48,6 +49,7 @@ export function controls(editor: Editor, refresh: () => void) {
     const shape = shapes[(index + 1) % shapes.length]!;
     editor.setToolState({ ...current, tool: "shape", shape });
     shapeButton.textContent = shape;
+    keyboard(false);
     toolButton.textContent = "shape";
     updateWidth();
   });
@@ -77,5 +79,8 @@ export function controls(editor: Editor, refresh: () => void) {
     width.textContent = next + " px";
   });
   updateWidth();
-  return panel;
+  function enableText() {
+    if (!tools.includes("text")) tools.push("text");
+  }
+  return { panel, enableText };
 }

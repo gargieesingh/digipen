@@ -7,13 +7,16 @@ import {
   drawLiveStroke,
   drawScene,
   drawSelection,
+  textFont,
 } from "@digipen/ink-engine";
 import { crossesToolbar } from "../overlay/toolbarProtection";
 import { controls } from "./controls";
+import { textField } from "./textField";
 import { LocalHistory } from "./history";
 
 type Host = Window & {
   webkit: { messageHandlers: { mode: { postMessage(message: string): void } } };
+  enableText(): void;
   setDrawing(active: boolean): void;
 };
 const host = window as unknown as Host;
@@ -26,7 +29,19 @@ canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;touch-acti
 document.body.style.cssText = "margin:0;overflow:hidden;user-select:none";
 document.body.append(canvas, bar);
 const history = new LocalHistory();
-const editor = new Editor({ onCommit: ({ id }) => history.record(id) });
+const editor: Editor = new Editor(
+  {
+    onCommit: ({ id }) => history.record(id),
+    onTextEdit: (edit) => showText(edit),
+  },
+  {
+    measureLine(line, size) {
+      ctx.font = textFont(size);
+      return ctx.measureText(line).width;
+    },
+  },
+);
+const showText = textField(editor, invalidate);
 let active = false;
 let pointer: number | undefined;
 let previous = { x: 0, y: 0 };
@@ -35,7 +50,8 @@ let frame = 0;
 function paint() {
   frame = 0;
   clearCanvas(ctx);
-  drawScene(ctx, editor.scene);
+  const hidden = editor.editingText?.id;
+  drawScene(ctx, editor.scene, hidden ? new Set([hidden]) : undefined);
   const stroke = editor.liveStroke;
   if (stroke) drawLiveStroke(ctx, stroke);
   const shape = editor.liveShape;
@@ -65,6 +81,7 @@ function cancel() {
   const id = pointer;
   pointer = undefined;
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  if (editor.editingText) editor.commitText(editor.editingText.text);
   editor.cancel();
   invalidate();
 }
@@ -93,13 +110,16 @@ button("Clear", () => {
 });
 button("Exit", () => send("exit"));
 
-const panel = controls(editor, cancel);
+const keyboard = (on: boolean) => send(on ? "text" : "pointer");
+const { panel, enableText } = controls(editor, cancel, keyboard);
+host.enableText = enableText;
 panel.style.display = "none";
 document.body.append(panel);
 
 host.setDrawing = (enabled) => {
   cancel();
   active = enabled;
+  if (enabled) keyboard(editor.toolState.tool === "text");
   panel.style.display = enabled ? "flex" : "none";
   toggle.textContent = enabled ? "Stop" : "Draw";
   toggle.style.background = enabled ? "#b42318" : "transparent";
