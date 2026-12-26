@@ -8,12 +8,14 @@ if [[ "${1:-}" != --private ]]; then
   runtime=$(mktemp -d)
   trap 'rm -rf -- "$runtime"' EXIT
   unset SWAYSOCK DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
-  export XDG_RUNTIME_DIR="$runtime" WLR_BACKENDS=headless WLR_RENDERER=pixman
+  export XDG_RUNTIME_DIR="$runtime" WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 WLR_RENDERER=pixman
   export WLR_LIBINPUT_NO_DEVICES=1 XDG_SESSION_TYPE=wayland
-  timeout 60s dbus-run-session -- bash ./smoke.sh --private
+  # Give Sway an actual pointer seat on a private X display. The app still
+  # speaks native Wayland and Xwayland stays disabled.
+  timeout 60s xvfb-run -a -s "-screen 0 1024x768x24" dbus-run-session -- bash ./smoke.sh --private
   exit
 fi
-[[ "$WLR_BACKENDS" == headless && -z "${SWAYSOCK:-}" && -z "${WAYLAND_DISPLAY:-}" ]]
+[[ "$WLR_BACKENDS" == x11 && -z "${SWAYSOCK:-}" && -z "${WAYLAND_DISPLAY:-}" ]]
 printf 'output * resolution 800x600\nxwayland disable\n' > "$XDG_RUNTIME_DIR/config"
 sway -c "$XDG_RUNTIME_DIR/config" &
 server=$!
@@ -28,6 +30,9 @@ test -S "$socket"
 test -S "$display"
 export SWAYSOCK="$socket" WAYLAND_DISPLAY="${display##*/}"
 sleep 1
+swaymsg -t get_seats
+swaymsg -t get_outputs
+unset DISPLAY
 grim "$XDG_RUNTIME_DIR/before.png"
 "${DIGIPEN_BINARY:?Set DIGIPEN_BINARY to the absolute path of the built app}" &
 app=$!
@@ -68,10 +73,12 @@ click() {
 }
 capture shared
 click 35 24
+capture active
 cursor set 160 180
 cursor press button1
 cursor set 205 200
 cursor set 250 220
+capture live
 cursor release button1
 capture pen
 click 245 24
@@ -86,6 +93,11 @@ root = Path(os.environ["XDG_RUNTIME_DIR"])
 def image(name):
     return Image.open(root / (name + ".png")).convert("RGB")
 before = image("before")
+for name in ("shared", "active", "live", "pen", "undone", "idle"):
+    frame = image(name)
+    print(name, ImageChops.difference(before, frame).getbbox(), frame.getpixel((5, 5)))
+if not ImageChops.difference(image("shared"), image("active")).crop((0, 0, 70, 48)).getbbox():
+    raise SystemExit("Draw button did not activate")
 for name in ("shared", "undone", "idle"):
     box = ImageChops.difference(before, image(name)).getbbox()
     if not box or box[2] > 420 or box[3] > 48:
