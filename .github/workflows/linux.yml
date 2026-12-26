@@ -276,7 +276,7 @@ jobs:
       - name: Verify the packaged launcher under isolated Sway
         run: |
           sudo apt-get update
-          sudo apt-get install -y sway grim dbus-x11 python3-pil python3-gi python3-gi-cairo python3-dbus gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 libxdo3
+          sudo apt-get install -y sway grim gir1.2-webkit2-4.1 dbus-x11 python3-pil python3-gi python3-gi-cairo python3-dbus gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 libxdo3
           chmod +x /tmp/wayland-test/digipen
           export DIGIPEN_BINARY=/tmp/wayland-test/digipen
           export PATH=/usr/bin:/bin

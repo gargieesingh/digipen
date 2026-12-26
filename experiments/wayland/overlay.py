@@ -53,13 +53,22 @@ def main():
         )
         win.queue_draw()
 
+    sync = None
+    ready = None
+
     def toggle():
+        if ready and not ready():
+            return
         ink.toggle()
         region()
+        if sync:
+            sync(ink.deadline is not None)
 
     def release():
         ink.release()
         region()
+        if sync:
+            sync(False)
 
     def draw(widget, ctx):
         ctx.set_operator(cairo.OPERATOR_SOURCE)
@@ -127,15 +136,19 @@ def main():
     def tick():
         signal.alarm(10)
         if ink.expire():
-            region()
+            release()
         return True
 
-    win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
-                   Gdk.EventMask.POINTER_MOTION_MASK)
-    win.connect("draw", draw)
-    win.connect("button-press-event", press)
-    win.connect("motion-notify-event", move)
-    win.connect("button-release-event", lambda *_: setattr(ink, "current", None))
+    if "shared_host" in sys.modules:
+        import shared_host
+        sync, ready = shared_host.attach(win, Gdk, GLib, shared_host.source, toggle, release)
+    else:
+        win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
+                       Gdk.EventMask.POINTER_MOTION_MASK)
+        win.connect("draw", draw)
+        win.connect("button-press-event", press)
+        win.connect("motion-notify-event", move)
+        win.connect("button-release-event", lambda *_: setattr(ink, "current", None))
     win.connect("realize", lambda *_: region())
     win.connect("size-allocate", lambda *_: region())
     win.connect("destroy", lambda *_: Gtk.main_quit())
