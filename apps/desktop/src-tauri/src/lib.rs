@@ -14,6 +14,8 @@ mod telemetry;
 mod text_input;
 mod tool_state;
 mod tray;
+#[cfg(target_os = "linux")]
+mod wayland;
 mod windows_mgr;
 
 use tauri::{Manager, RunEvent};
@@ -23,6 +25,13 @@ pub fn run() {
     if std::env::args_os().any(|arg| arg == "--diagnostics") {
         println!("{}", diagnostics::report());
         return;
+    }
+
+    #[cfg(target_os = "linux")]
+    if platform::linux_session_name() == "wayland"
+        && std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland")
+    {
+        wayland::run();
     }
 
     #[cfg(target_os = "linux")]
