@@ -15,6 +15,8 @@ from pathlib import Path
 from Xlib import X, display, error
 from Xlib.ext import shape
 
+from x11_evidence import COLOURS, MAGENTA, DisplayProbe
+
 
 def wait_for(description, condition, timeout=20):
     deadline = time.monotonic() + timeout
@@ -30,8 +32,16 @@ def wait_for(description, condition, timeout=20):
 
 
 def main():
-    binary = Path(sys.argv[1]).resolve()
-    assert binary.is_file(), binary
+    if not __debug__ or os.environ.get("DIGIPEN_XVFB") != "1":
+        raise RuntimeError("Use tests/linux/run_x11.sh with assertions enabled")
+    control = sys.argv[1] == "--control"
+    binary = None if control else Path(sys.argv[1]).resolve()
+    if not control:
+        assert binary.is_file(), binary
+    mode = sys.argv[2] if control else "-n"
+    assert mode in ("-a", "-n")
+    label = "gtk" + mode if control else "digipen"
+    print(f"Testing {label}, compositor: xcompmgr {mode}")
     with tempfile.TemporaryDirectory(prefix="digipen-x11-") as tmp:
         env = dict(os.environ)
         env.update(
@@ -107,23 +117,25 @@ def main():
             return False
 
         processes = []
-        app_log = Path(tmp) / "app.log"
+        report = DisplayProbe(d, label)
+        app_log = report.directory / "app.log"
         try:
             wm = subprocess.Popen(["openbox"], env=env)
             processes.append(wm)
             wait_for("window manager", lambda: root.get_full_property(wm_atom, X.AnyPropertyType))
-            unsupported = subprocess.run(
-                [str(binary)],
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            assert unsupported.returncode != 0, "App must reject a non-compositing X11 session"
-            assert "compositing is unavailable" in unsupported.stderr, unsupported.stderr
-            print("PASS: non-compositing session refused")
+            if not control:
+                unsupported = subprocess.run(
+                    [str(binary)],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                assert unsupported.returncode != 0, "App must reject a non-compositing X11 session"
+                assert "compositing is unavailable" in unsupported.stderr, unsupported.stderr
+                print("PASS: non-compositing session refused")
 
-            compositor = subprocess.Popen(["xcompmgr", "-a"], env=env)
+            compositor = subprocess.Popen(["xcompmgr", mode], env=env)
             processes.append(compositor)
             wait_for("compositor", lambda: d.get_selection_owner(compositor_atom))
             probe = root.create_window(
@@ -139,7 +151,21 @@ def main():
             time.sleep(0.3)  # Let the compositor paint the underlying test window.
             click(640, 400)
             assert probe_clicked(), "Baseline probe did not receive the click before DigiPen launched"
-            pixel_before = root.get_image(640, 400, 1, 1, X.ZPixmap, 0xFFFFFFFF).data
+            report.paint(probe, COLOURS)
+            report.verify("test pattern before overlay", COLOURS)
+            report.capture("before", [probe])
+            if control:
+                with app_log.open("w") as out:
+                    gtk = subprocess.Popen(
+                        [sys.executable, str(Path(__file__).with_name("x11_evidence.py"))],
+                        env=env, stdout=out, stderr=out,
+                    )
+                    processes.append(gtk)
+                    report.verify("GTK transparent edges and opaque marker", [COLOURS[0], MAGENTA, COLOURS[2]])
+                    assert gtk.poll() is None, "GTK control quit unexpectedly"
+                    assert report.pixels() != COLOURS, "Opaque marker was not detected"
+                    report.capture("gtk-control", windows())
+                return
 
             with app_log.open("w") as out:
                 app = subprocess.Popen([str(binary)], env=env, stdout=out, stderr=out)
@@ -154,10 +180,12 @@ def main():
                 assert not visible("DigiPen Toolbar"), "Toolbar must start hidden"
                 click(640, 400)
                 assert probe_clicked(), click_details(overlay, probe)
-                wait_for(
-                    "transparent overlay renders the same underlying pixel",
-                    lambda: root.get_image(640, 400, 1, 1, X.ZPixmap, 0xFFFFFFFF).data == pixel_before,
-                )
+                report.capture("after-launch", input_targets(overlay))
+                report.verify("DigiPen transparent overlay", COLOURS, timeout=20)
+                changed = [COLOURS[0], 0x32775A, COLOURS[2]]
+                report.paint(probe, changed)
+                report.verify("live desktop update through DigiPen", changed)
+                report.capture("verified", input_targets(overlay))
                 print("PASS: initial overlay is transparent and click-through")
 
                 for cycle in range(3):
@@ -169,6 +197,8 @@ def main():
                         lambda: [w.id for w in windows()].index(toolbar.id)
                         > [w.id for w in windows()].index(overlay.id),
                     )
+                    if cycle == 0:
+                        report.capture("drawing", [overlay, toolbar])
                     click(640, 400)
                     assert not probe_clicked(0.5), "Draw mode allowed a click through"
                     key("Escape")
@@ -216,6 +246,12 @@ def main():
                 click(640, 400)
                 assert probe_clicked(), "Desktop remained blocked after compositor loss"
                 print("PASS: compositor loss releases desktop")
+        except Exception:
+            try:
+                report.capture("failure", windows())
+            except Exception as exc:
+                print("Could not save failure screenshot:", exc)
+            raise
         finally:
             if app_log.exists():
                 print("DigiPen output:\n" + app_log.read_text(errors="replace"))
