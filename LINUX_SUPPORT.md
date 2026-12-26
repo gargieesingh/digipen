@@ -16,7 +16,7 @@ It must report `x11`. Do not run as root, change input-device permissions, or di
 
 ## Preview packages
 
-After both jobs in the Linux native checks workflow pass, download the CI artifact named `DigiPen-linux-x11-preview-amd64` from the corresponding GitHub Actions run. The archive contains the .deb, .rpm and .AppImage files. These are test builds, not a stable release. For the private repository, access is required to download.
+After the packages job and all its prerequisites pass in the Linux native checks workflow, download the CI artifact named `DigiPen-linux-x11-preview-amd64` from the corresponding GitHub Actions run. The archive contains the .deb, .rpm and .AppImage files. These are test builds, not a stable release. For the private repository, access is required to download.
 
 - Debian/Ubuntu/Mint: from a terminal in the extracted package folder, use `sudo apt install ./<filename>.deb`.
 - RPM-based systems: from the extracted package folder use `sudo dnf install ./<filename>.rpm` after confirming that the WebKitGTK 4.1 runtime is available.
@@ -32,7 +32,7 @@ Replace `<filename>` with the actual downloaded filename. The installer may requ
 - XInput2 2.1 physical pen and mouse events are intended to switch modes automatically. Pen contact/hover reporting depends on the hardware and driver. Direct touch and synthetic XTEST motion are not treated as pen input.
 - The tray menu can show/hide the toolbar, clear ink, configure pressure and Smoothing, copy compatibility diagnostics or quit. Desktop environments that do not display a tray can still use the draw and emergency shortcuts.
 
-Windows-specific Alt-hold drawing, native shortcut forwarding, and exact native toolbar hit testing are not claimed to be at parity yet. Existing shared drawing, shapes, selection, text and laser logic is reused, but Linux input and rendering must be validated.
+Windows-specific Alt-hold drawing, native shortcut forwarding and exact toolbar hit testing still need parity checks on real hardware. Existing shared drawing, shapes, selection, text and laser logic is reused, but Linux input and rendering must be validated.
 
 ## Compatibility diagnostics
 
