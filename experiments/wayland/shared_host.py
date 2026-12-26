@@ -4,7 +4,7 @@
 def attach(win, Gdk, GLib, source, toggle, release):
     import gi
     gi.require_version("WebKit2", "4.1")
-    from gi.repository import WebKit2
+    from gi.repository import WebKit2, GtkLayerShell as Layer
 
     manager = WebKit2.UserContentManager()
     view = WebKit2.WebView.new_with_user_content_manager(manager)
@@ -16,12 +16,27 @@ def attach(win, Gdk, GLib, source, toggle, release):
     settings.set_enable_html5_local_storage(False)
     settings.set_enable_page_cache(False)
     ready = False
+    drawing = False
+    supports_text = (hasattr(Layer.KeyboardMode, "ON_DEMAND") and
+                     getattr(Layer, "get_protocol_version", lambda: 0)() >= 4)
+
+    def keyboard(enabled):
+        enabled = enabled and supports_text and drawing
+        mode = Layer.KeyboardMode.ON_DEMAND if enabled else Layer.KeyboardMode.NONE
+        Layer.set_keyboard_mode(win, mode)
+        view.set_can_focus(enabled)
+        if enabled:
+            view.grab_focus()
 
     def message(_, result):
         nonlocal ready
         command = result.get_js_value().to_string()
         if command == "ready":
             ready = True
+            if supports_text:
+                view.run_javascript("window.enableText()", None, None, None)
+        elif command in ("text", "pointer"):
+            keyboard(command == "text")
         elif command == "exit":
             win.destroy()
         elif command == "toggle" and ready:
@@ -30,6 +45,10 @@ def attach(win, Gdk, GLib, source, toggle, release):
             release()
 
     def sync(active):
+        nonlocal drawing
+        drawing = active
+        if not active:
+            keyboard(False)
         if ready:
             state = "true" if active else "false"
             view.run_javascript(f"window.setDrawing({state})", None, None, None)

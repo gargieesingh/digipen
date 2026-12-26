@@ -1,7 +1,22 @@
-import { Editor, clearCanvas, drawLiveShape, drawLiveStroke, drawScene } from "@digipen/ink-engine";
+import {
+  Editor,
+  clearCanvas,
+  drawEraserCircle,
+  drawLaser,
+  drawLiveShape,
+  drawLiveStroke,
+  drawScene,
+  drawSelection,
+  textFont,
+} from "@digipen/ink-engine";
+import { crossesToolbar } from "../overlay/toolbarProtection";
+import { controls } from "./controls";
+import { textField } from "./textField";
+import { LocalHistory } from "./history";
 
 type Host = Window & {
   webkit: { messageHandlers: { mode: { postMessage(message: string): void } } };
+  enableText(): void;
   setDrawing(active: boolean): void;
 };
 const host = window as unknown as Host;
@@ -13,23 +28,42 @@ bar.style.cssText = "position:fixed;top:0;left:0;display:flex;background:#172238
 canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;touch-action:none";
 document.body.style.cssText = "margin:0;overflow:hidden;user-select:none";
 document.body.append(canvas, bar);
-const history: string[] = [];
-const editor = new Editor({
-  onCommit(change) {
-    history.push(change.id);
-    if (history.length > 6) history.shift();
+const history = new LocalHistory();
+const editor: Editor = new Editor(
+  {
+    onCommit: ({ id }) => history.record(id),
+    onTextEdit: (edit) => showText(edit),
   },
-});
+  {
+    measureLine(line, size) {
+      ctx.font = textFont(size);
+      return ctx.measureText(line).width;
+    },
+  },
+);
+const showText = textField(editor, invalidate);
 let active = false;
 let pointer: number | undefined;
+let previous = { x: 0, y: 0 };
 let frame = 0;
 
 function paint() {
   frame = 0;
   clearCanvas(ctx);
-  drawScene(ctx, editor.scene);
-  if (editor.liveStroke) drawLiveStroke(ctx, editor.liveStroke);
-  if (editor.liveShape) drawLiveShape(ctx, editor.liveShape);
+  const hidden = editor.editingText?.id;
+  drawScene(ctx, editor.scene, hidden ? new Set([hidden]) : undefined);
+  const stroke = editor.liveStroke;
+  if (stroke) drawLiveStroke(ctx, stroke);
+  const shape = editor.liveShape;
+  if (shape) drawLiveShape(ctx, shape);
+  if (editor.selectionBBox) drawSelection(ctx, editor.selectionBBox);
+  const eraser = editor.liveEraser;
+  if (eraser) drawEraserCircle(ctx, eraser.x, eraser.y, eraser.radius);
+  const now = performance.now();
+  if (editor.laser.prune(now)) {
+    drawLaser(ctx, editor.laser, now);
+    invalidate();
+  }
 }
 
 function invalidate() {
@@ -47,6 +81,7 @@ function cancel() {
   const id = pointer;
   pointer = undefined;
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  if (editor.editingText) editor.commitText(editor.editingText.text);
   editor.cancel();
   invalidate();
 }
@@ -66,20 +101,26 @@ function button(label: string, action: () => void) {
 }
 
 const toggle = button("Draw", () => send("toggle"));
-button("Pen", () => editor.setToolState({ ...editor.toolState, tool: "pen" }));
-button("Diamond", () => {
-  editor.setToolState({ ...editor.toolState, tool: "shape", shape: "diamond" });
+button("Redo", () => history.redo(editor));
+button("Delete", () => editor.deleteSelection());
+button("Undo", () => history.undo(editor));
+button("Clear", () => {
+  editor.laser.clear();
+  editor.clearAll();
 });
-button("Undo", () => {
-  const id = history.pop();
-  if (id) editor.undo(id);
-});
-button("Clear", () => editor.clearAll());
 button("Exit", () => send("exit"));
+
+const keyboard = (on: boolean) => send(on ? "text" : "pointer");
+const { panel, enableText } = controls(editor, cancel, keyboard);
+host.enableText = enableText;
+panel.style.display = "none";
+document.body.append(panel);
 
 host.setDrawing = (enabled) => {
   cancel();
   active = enabled;
+  if (enabled) keyboard(editor.toolState.tool === "text");
+  panel.style.display = enabled ? "flex" : "none";
   toggle.textContent = enabled ? "Stop" : "Draw";
   toggle.style.background = enabled ? "#b42318" : "transparent";
 };
@@ -97,6 +138,7 @@ canvas.onpointerdown = (event) => {
   if (!active || pointer !== undefined || event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   pointer = event.pointerId;
+  previous = sample(event);
   editor.pointerDown(sample(event), {
     pointerType: event.pointerType === "pen" ? "pen" : "mouse",
     shift: event.shiftKey,
@@ -107,7 +149,11 @@ canvas.onpointermove = (event) => {
   if (pointer !== event.pointerId) return;
   const batch = event.getCoalescedEvents?.() ?? [];
   const points = (batch.length ? batch : [event]).map(sample);
-  if (points.some((p) => p.x < bar.offsetWidth && p.y < 48)) return cancel();
+  const bounds = panel.getBoundingClientRect();
+  for (const point of points) {
+    if (crossesToolbar(previous, point, [[0, 0, bounds.right, bounds.bottom]], 1)) return cancel();
+    previous = point;
+  }
   editor.pointerMove(points);
   invalidate();
 };

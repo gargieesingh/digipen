@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 test "$(id -u)" != 0
-for tool in sway grim dbus-run-session python3; do command -v "$tool" >/dev/null; done
+for tool in sway grim xdotool xvfb-run dbus-run-session python3; do command -v "$tool" >/dev/null; done
 if [[ "${1:-}" != --private ]]; then
   runtime=$(mktemp -d)
   trap 'rm -rf -- "$runtime"' EXIT
@@ -12,7 +12,8 @@ if [[ "${1:-}" != --private ]]; then
   export WLR_LIBINPUT_NO_DEVICES=1 XDG_SESSION_TYPE=wayland
   # Give Sway an actual pointer seat on a private X display. The app still
   # speaks native Wayland and Xwayland stays disabled.
-  timeout 60s xvfb-run -a -s "-screen 0 1024x768x24" dbus-run-session -- bash ./smoke.sh --private
+  touch "$runtime/Xauthority"
+  timeout 60s xvfb-run -f "$runtime/Xauthority" -a -s "-screen 0 1024x768x24" dbus-run-session -- bash ./smoke.sh --private
   exit
 fi
 [[ "$WLR_BACKENDS" == x11 && -z "${SWAYSOCK:-}" && -z "${WAYLAND_DISPLAY:-}" ]]
@@ -32,6 +33,10 @@ export SWAYSOCK="$socket" WAYLAND_DISPLAY="${display##*/}"
 sleep 1
 swaymsg -t get_seats
 swaymsg -t get_outputs
+# Deliver real motion events during a button grab. Sway IPC "cursor set"
+# warps the pointer but need not dispatch a drag to the focused client.
+private_display=$DISPLAY
+[[ "$XAUTHORITY" == "$XDG_RUNTIME_DIR/Xauthority" && -f "$XAUTHORITY" ]]
 unset DISPLAY
 grim "$XDG_RUNTIME_DIR/before.png"
 "${DIGIPEN_BINARY:?Set DIGIPEN_BINARY to the absolute path of the built app}" &
@@ -63,7 +68,12 @@ capture() {
   grim "$XDG_RUNTIME_DIR/$1.png"
 }
 cursor() {
-  swaymsg -q seat seat0 cursor "$@"
+  case "$1" in
+    set) DISPLAY="$private_display" xdotool mousemove "$2" "$3" ;;
+    press) DISPLAY="$private_display" xdotool mousedown 1 ;;
+    release) DISPLAY="$private_display" xdotool mouseup 1 ;;
+    *) exit 2 ;;
+  esac
   sleep .08
 }
 click() {
@@ -83,6 +93,19 @@ cursor release button1
 capture pen
 click 245 24
 capture undone
+click 105 24
+capture redone
+click 315 24
+click 125 70
+click 210 70
+cursor set 420 220
+cursor press button1
+cursor set 520 320
+cursor set 620 420
+cursor release button1
+capture diamond
+click 245 24
+capture empty
 click 35 24
 capture idle
 python3 - <<'PY'
@@ -98,13 +121,21 @@ for name in ("shared", "active", "live", "pen", "undone", "idle"):
     print(name, ImageChops.difference(before, frame).getbbox(), frame.getpixel((5, 5)))
 if not ImageChops.difference(image("shared"), image("active")).crop((0, 0, 70, 48)).getbbox():
     raise SystemExit("Draw button did not activate")
-for name in ("shared", "undone", "idle"):
+for name in ("shared", "undone", "empty", "idle"):
     box = ImageChops.difference(before, image(name)).getbbox()
-    if not box or box[2] > 420 or box[3] > 48:
+    height = 92 if name in ("empty", "undone") else 48
+    if not box or box[2] > 420 or box[3] > height:
         raise SystemExit(f"{name}: expected only toolbar, got {box}")
-diff = ImageChops.difference(before, image("pen")).crop((145, 165, 270, 240))
-if not diff.getbbox():
-    raise SystemExit("Shared pen left no visible stroke")
+for name in ("live", "pen"):
+    diff = ImageChops.difference(before, image(name))
+    for x, y in ((165, 182), (205, 200), (238, 215)):
+        if not diff.crop((x - 10, y - 10, x + 10, y + 10)).getbbox():
+            raise SystemExit(f"{name}: missing continuous stroke near {x},{y}")
+if ImageChops.difference(image("pen"), image("redone")).crop((0, 92, 800, 600)).getbbox():
+    raise SystemExit("Redo changed the stroke")
+shape = ImageChops.difference(image("diamond"), before)
+if not shape.crop((500, 300, 540, 340)).getbbox() or shape.crop((421, 221, 441, 241)).getbbox():
+    raise SystemExit("Expected a filled diamond with transparent corners")
 PY
 click 385 24
 for _ in {1..30}; do
