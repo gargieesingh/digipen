@@ -163,7 +163,7 @@ def changes(event):
 
 def main():
     event = os.environ["GITHUB_EVENT_NAME"]
-    mode = os.getenv("CI_MODE") or "shadow"
+    mode = os.getenv("CI_MODE") or "selective"
     if mode not in {"shadow", "selective", "full"} or os.getenv("FORCE_FULL") == "true":
         mode = "full"
     paths = changes(event) if mode != "full" else None
