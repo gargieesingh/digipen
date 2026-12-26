@@ -4,6 +4,11 @@ set -euo pipefail
 test -f /.dockerenv
 if [[ $(id -u) == 0 ]]; then
   dnf -y install gnome-shell dbus-daemon mesa-dri-drivers glib2 gsettings-desktop-schemas
+  # Shell's time limits manager needs a system bus even in a headless session.
+  # Keep it inside the disposable container. Never mount the host's bus.
+  mkdir -p /run/dbus
+  dbus-uuidgen --ensure=/etc/machine-id
+  dbus-daemon --system --fork --nopidfile
   useradd -m tester
   exec runuser -u tester -- dbus-run-session -- bash "$0" "$1"
 fi
