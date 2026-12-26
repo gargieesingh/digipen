@@ -76,7 +76,10 @@ value. Validate keyboard layout, composition, focus return and timeout with
 real users before enabling this path by default.
 
 The Sway test initially found no pen stroke using a headless output alone.
-Running Sway inside a private Xvfb display with a pointer seat fixed the test.
+Running Sway inside a private Xvfb display with a pointer seat made button
+presses work. The first pixel check still accepted a single dot. The adapter
+test now uses xdotool on that private Xvfb display to deliver motion while
+pressed and checks three regions during contact and after release.
 Xwayland is off, DISPLAY is unset before DigiPen starts, and the client uses
 Wayland. Check active, live, pen, undone and idle frame bounds in CI if this
 regresses. No user desktop screenshots are collected.
