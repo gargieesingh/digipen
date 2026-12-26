@@ -1,0 +1,66 @@
+name: Draft desktop release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check tag against desktop versions
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, tomllib
+          root = pathlib.Path("apps/desktop/src-tauri")
+          version = json.loads((root / "tauri.conf.json").read_text())["version"]
+          cargo = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
+          if cargo != version or os.environ["GITHUB_REF_NAME"] != "v" + version:
+              raise SystemExit("Tag, Cargo and Tauri versions must match")
+          PY
+
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows.yml
+    secrets:
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+
+  linux:
+    needs: version
+    uses: ./.github/workflows/linux.yml
+
+  draft:
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DigiPen-linux-x11-preview-amd64
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: DigiPen-windows-installer
+          path: assets
+      - name: Create private draft for review
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=(*.exe deb/*.deb rpm/*.rpm appimage/*.AppImage)
+          for file in "${files[@]}"; do
+            test -s "$file"
+            (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")
+          done > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --prerelease --generate-notes \
+            --notes "Linux is an experimental x86-64 X11 preview. Review LINUX_SUPPORT.md before installation. Wayland is unsupported." \
+            SHA256SUMS "${files[@]}"
