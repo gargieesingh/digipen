@@ -8,7 +8,10 @@ mod devices;
 use std::{
     collections::HashMap,
     error::Error,
-    sync::mpsc::Sender,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::Sender,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -30,6 +33,20 @@ use crate::mode::Intent;
 use devices::{classify, Capabilities, DeviceKind, DeviceTracker};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+static SHORTCUTS_REGISTERED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn shortcuts_registered() -> bool {
+    SHORTCUTS_REGISTERED.load(Ordering::Relaxed)
+}
+
+pub(crate) fn device_availability(conn: &RustConnection) -> Result<(bool, bool)> {
+    let devices = enumerate(conn)?;
+    Ok((
+        devices.values().any(|kind| *kind == DeviceKind::Pen),
+        devices.values().any(|kind| *kind == DeviceKind::Mouse),
+    ))
+}
 
 pub(super) fn start(intents: Sender<Intent>) {
     thread::spawn(move || {
@@ -152,6 +169,7 @@ fn run(intents: &Sender<Intent>) -> Result<()> {
         ModMask::CONTROL | ModMask::SHIFT | ModMask::M1,
         true,
     )?;
+    SHORTCUTS_REGISTERED.store(true, Ordering::Relaxed);
     let mut escape_grabbed = false;
     let mut last_compositor_check = Instant::now();
     loop {

@@ -24,6 +24,8 @@ const SMOOTHING_PREFIX: &str = "smoothing-";
 const AUTOSTART: &str = "autostart";
 const TELEMETRY: &str = "telemetry";
 const QUIT: &str = "quit";
+#[cfg(target_os = "linux")]
+const COPY_DIAGNOSTICS: &str = "copy-diagnostics";
 
 /// Menu items whose check marks follow DigiPen's state.
 struct TrayItems {
@@ -72,7 +74,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let start_with_windows = CheckMenuItem::with_id(
         app,
         AUTOSTART,
-        "Start with Windows",
+        if cfg!(target_os = "linux") {
+            "Start at login"
+        } else {
+            "Start with Windows"
+        },
         true,
         settings.autostart,
         None::<&str>,
@@ -83,6 +89,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         "Send usage & crash reports",
         true,
         settings.telemetry,
+        None::<&str>,
+    )?;
+    #[cfg(target_os = "linux")]
+    let diagnostics = MenuItem::with_id(
+        app,
+        COPY_DIAGNOSTICS,
+        "Copy compatibility diagnostics",
+        true,
         None::<&str>,
     )?;
     let quit = MenuItem::with_id(app, QUIT, "Quit DigiPen", true, None::<&str>)?;
@@ -100,6 +114,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &smoothing_menu,
             &start_with_windows,
             &send_reports,
+            #[cfg(target_os = "linux")]
+            &diagnostics,
             &PredefinedMenuItem::separator(app)?,
             &quit,
         ],
@@ -161,6 +177,12 @@ fn on_menu(app: &AppHandle, id: &str) {
                 .is_checked()
                 .unwrap_or(false);
             telemetry::set_enabled(app, on);
+        }
+        #[cfg(target_os = "linux")]
+        COPY_DIAGNOSTICS => {
+            if let Err(err) = crate::diagnostics::copy() {
+                eprintln!("DigiPen: failed to copy diagnostics: {err}");
+            }
         }
         QUIT => app.exit(0),
         _ => {

@@ -15,6 +15,12 @@ mod raw_input;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(target_os = "linux")]
+pub(crate) use linux::{
+    device_availability as linux_device_availability,
+    shortcuts_registered as linux_shortcuts_registered,
+};
+
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc::Sender,

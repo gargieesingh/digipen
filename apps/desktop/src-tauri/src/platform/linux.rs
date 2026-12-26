@@ -31,13 +31,25 @@ fn classify(
     }
 }
 
-pub(super) fn check_session() -> Result<(), &'static str> {
-    match classify(
+fn environment_session() -> Session {
+    classify(
         std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
         std::env::var("WAYLAND_DISPLAY").ok().as_deref(),
         std::env::var("WAYLAND_SOCKET").ok().as_deref(),
         std::env::var("DISPLAY").ok().as_deref(),
-    ) {
+    )
+}
+
+pub(crate) fn session_name() -> &'static str {
+    match environment_session() {
+        Session::X11 => "x11",
+        Session::Wayland => "wayland",
+        Session::Unsupported => "unsupported",
+    }
+}
+
+pub(super) fn check_session() -> Result<(), &'static str> {
+    match environment_session() {
         Session::X11 => Ok(()),
         Session::Wayland => Err("Wayland is not supported by this X11 preview."),
         Session::Unsupported => Err("A native X11 graphical session is required."),
