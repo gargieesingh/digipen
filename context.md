@@ -1,5 +1,25 @@
 # DigiPen Linux port | Engineering handoff
 
+## GNOME experiment and next architectural milestone | 26 December 2026
+
+This section supersedes older plans below. Released v1.0.0 points to a670ef4. Its Linux launcher embeds Python source and executes /usr/bin/python3 in isolated mode for native Wayland. The GTK layer-shell preview uses its own temporary ink and needs system dependencies. Windows and X11 already share the TypeScript ink engine. The GNOME probe is separate and must not be advertised as part of v1.0.0.
+
+### Current scope
+
+Read [the GNOME test guide](integrations/gnome/README.md). The probe owns two different actors for output and input. Only the small button remains interactive at rest. Draw enables a temporary input surface and a bounded trace. Stop, Escape, Overview, monitor changes, disable and the 15-second timer release it. The key handler is scoped to active mode. The tablet label only indicates whether a tool was reported on that press. No global device monitoring, auto-switch guarantee, permanent storage or full tool implementation. A blocked Shell can stall timers. Treat real cross-app input, transparency, physical devices and crash recovery as unverified until demonstrated. Check Actions for GNOME version and test results on the exact PR head.
+
+### Next milestone, deliberately deferred
+
+The maintainer wants a drawing feature changed in one place to reach every platform. Do not grow a third engine in GNOME or keep adding independent shape logic to Python. No store submissions, hardware claims or automatic deployment of the extension. Preserve Windows and X11 behaviour and keep the current manual fallback available until replacements pass.
+
+1. Inventory the TypeScript engine, Rust history and settings, toolbar, Python state and Shell probe. Write down who owns stroke sampling, tool rules, geometry, scene state, undo, text, pressure and persistence. Record baseline behaviour before moving code.
+2. Define a small versioned contract for pointer samples, logical coordinates, scale, tool selection, capability flags, draw commands and release. Add common fixtures for freehand, erase, shapes, undo, empty strokes and interrupted input. Test Windows and X11 unchanged first.
+3. Extract reusable platform-independent drawing decisions from the existing engine. Prove one pen stroke end to end before selecting an implementation. Evaluate an environment-neutral JS module versus an external shared engine with a narrow interface. No DOM, Node or Tauri imports inside portable logic. Do not assume GJS, GTK and WebView can execute identical UI code.
+4. Keep rendering, keyboard focus, input, compositor APIs and emergency release in adapters. Prototype versioned session D-Bus messages only if needed. Avoid synchronous calls or per-sample round trips inside GNOME Shell. Keep immediate feedback local and commit completed strokes to a single authoritative model. Reject incompatible versions and release on disconnect.
+5. Run the same fixture suite across adapters, compare geometry and history, measure latency and test lock, scale, disconnect, disable and timeout. Gate migration by platform with rollback. Retire duplicate Python rules only when the replacement passes. Add one new tool once and verify its behaviour across adapters. Revisit automatic pen switching separately with consent and actual device evidence.
+
+Keep changes in small conventional commits. The next agent should inspect main and open PRs first. Do not merge or release the experiment without approval.
+
 ## v1.0.0 release work, 26 December 2026
 
 Supersedes earlier checkpoints. PR #20 reached main at 5d6b7ae. Native Wayland now invokes the isolated manual layer-shell renderer via system Python. It has separate temporary ink and no full canvas parity. Check the Linux workflow for the Wayland smoke test and local Flatpak, Snap and Arch diagnostics. User deferred store submissions and physical tablet testing. Do not infer either from a green run. The one-time publish-v1 workflow requires the new release request on main and successful installer builds. Check the actual GitHub release and assets before reporting publication. Future tags still use the draft workflow.
