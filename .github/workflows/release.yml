@@ -62,5 +62,5 @@ jobs:
           done > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --prerelease --generate-notes \
-            --notes "Linux is an experimental x86-64 X11 preview. Review LINUX_SUPPORT.md before installation. Wayland is unsupported." \
+            --notes "Linux is an experimental x86-64 X11 preview. Review LINUX_SUPPORT.md before installation. Wayland manual drawing requires layer-shell." \
             SHA256SUMS "${files[@]}"
