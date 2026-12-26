@@ -99,27 +99,90 @@ fn window_id(gtk_window: &gtk::ApplicationWindow) -> Result<Window> {
     Ok(u32::try_from(xid)?)
 }
 
-fn change_input_shape(window: &WebviewWindow, click_through: bool) -> Result<()> {
-    let gtk_window = window.gtk_window()?;
-    let xid = window_id(&gtk_window)?;
-    // Store the shape with GTK so mapping or resizing the window cannot undo
-    // it, then verify and enforce the actual server-side input region.
+/// A reparenting X11 window manager may intercept clicks on its frame even
+/// when the application window itself has an empty input region.
+fn top_level_frame(conn: &RustConnection, window: Window) -> Result<Window> {
+    let mut current = window;
+    for _ in 0..16 {
+        let tree = conn.query_tree(current)?.reply()?;
+        if tree.parent == tree.root {
+            return Ok(current);
+        }
+        if tree.parent == NONE || tree.parent == current {
+            break;
+        }
+        current = tree.parent;
+    }
+    Err("Unable to identify the X11 window frame".into())
+}
+
+/// Modify only a frame exclusively associated with this DigiPen client.
+/// Refuse shared containers instead of affecting another application's input.
+fn own_frame(conn: &RustConnection, xid: Window) -> Result<Option<Window>> {
+    let frame = top_level_frame(conn, xid)?;
+    if frame == xid {
+        return Ok(None);
+    }
+    let root = conn.query_tree(xid)?.reply()?.root;
+    let clients = conn.intern_atom(false, b"_NET_CLIENT_LIST")?.reply()?.atom;
+    let property = conn
+        .get_property(false, root, clients, AtomEnum::WINDOW, 0, u32::MAX)?
+        .reply()?;
+    let windows = property.value32().ok_or("Missing X11 client list")?;
+    for client in windows {
+        if client != xid && top_level_frame(conn, client)? == frame {
+            return Err("DigiPen cannot safely shape a shared X11 frame".into());
+        }
+    }
+    Ok(Some(frame))
+}
+
+fn apply_overlay_shape(gtk_window: &gtk::ApplicationWindow, click_through: bool) -> Result<()> {
+    let xid = window_id(gtk_window)?;
+    // Store the region with GTK before it maps or resizes the window.
     let empty = gtk::cairo::Region::create();
     gtk_window.input_shape_combine_region(click_through.then_some(&empty));
     gtk_window.display().sync();
     let (conn, _) = x11rb::connect(None)?;
-    if click_through {
-        conn.shape_rectangles(SO::SET, SK::INPUT, ClipOrdering::UNSORTED, xid, 0, 0, &[])?
+    let frame = own_frame(&conn, xid)?;
+    for target in std::iter::once(xid).chain(frame) {
+        if click_through {
+            conn.shape_rectangles(
+                SO::SET,
+                SK::INPUT,
+                ClipOrdering::UNSORTED,
+                target,
+                0,
+                0,
+                &[],
+            )?
             .check()?;
-    } else {
-        conn.shape_mask(SO::SET, SK::INPUT, xid, 0, 0, NONE)?
-            .check()?;
-    }
-    let region = conn.shape_get_rectangles(xid, SK::INPUT)?.reply()?;
-    if region.rectangles.is_empty() != click_through {
-        return Err("X11 overlay input region did not match requested mode".into());
+        } else {
+            conn.shape_mask(SO::SET, SK::INPUT, target, 0, 0, NONE)?
+                .check()?;
+        }
+        let region = conn.shape_get_rectangles(target, SK::INPUT)?.reply()?;
+        if region.rectangles.is_empty() != click_through {
+            return Err("X11 overlay input region did not match requested mode".into());
+        }
     }
     Ok(())
+}
+
+fn change_input_shape(window: &WebviewWindow, click_through: bool) -> Result<()> {
+    let gtk_window = window.gtk_window()?;
+    if !gtk_window.is_visible() {
+        // At initial realization there is no WM frame yet. Reapply the
+        // pass-through region when the native window is actually mapped.
+        gtk_window.connect_map_event(|gtk_window, _| {
+            if let Err(err) = apply_overlay_shape(gtk_window, true) {
+                eprintln!("DigiPen: X11 overlay map safety check failed: {err}");
+                std::process::exit(1);
+            }
+            gtk::glib::Propagation::Proceed
+        });
+    }
+    apply_overlay_shape(&gtk_window, click_through)
 }
 
 pub(crate) fn overlay_click_through(
@@ -218,8 +281,11 @@ mod tests {
         };
         let regions = toolbar_rectangles(800.0, 1200, &[rect]);
         assert_eq!(regions.len(), 1);
-        let rect = regions[0];
-        assert_eq!((rect.x, rect.y, rect.width, rect.height), (0, 12, 1200, 66));
+        let actual = regions[0];
+        assert_eq!(actual.x, 0);
+        assert_eq!(actual.y, 12);
+        assert_eq!(actual.width, 1200);
+        assert_eq!(actual.height, 66);
         assert!(toolbar_rectangles(0.0, 1200, &[rect]).is_empty());
     }
 }
