@@ -83,6 +83,18 @@ cursor release button1
 capture pen
 click 245 24
 capture undone
+click 105 24
+capture redone
+click 315 24
+click 125 70
+click 210 70
+cursor set 420 220
+cursor press button1
+cursor set 620 420
+cursor release button1
+capture diamond
+click 245 24
+capture empty
 click 35 24
 capture idle
 python3 - <<'PY'
@@ -98,13 +110,19 @@ for name in ("shared", "active", "live", "pen", "undone", "idle"):
     print(name, ImageChops.difference(before, frame).getbbox(), frame.getpixel((5, 5)))
 if not ImageChops.difference(image("shared"), image("active")).crop((0, 0, 70, 48)).getbbox():
     raise SystemExit("Draw button did not activate")
-for name in ("shared", "undone", "idle"):
+for name in ("shared", "undone", "empty", "idle"):
     box = ImageChops.difference(before, image(name)).getbbox()
-    if not box or box[2] > 420 or box[3] > 48:
+    height = 92 if name in ("empty", "undone") else 48
+    if not box or box[2] > 420 or box[3] > height:
         raise SystemExit(f"{name}: expected only toolbar, got {box}")
 diff = ImageChops.difference(before, image("pen")).crop((145, 165, 270, 240))
 if not diff.getbbox():
     raise SystemExit("Shared pen left no visible stroke")
+if ImageChops.difference(image("pen"), image("redone")).crop((0, 92, 800, 600)).getbbox():
+    raise SystemExit("Redo changed the stroke")
+shape = ImageChops.difference(image("diamond"), before)
+if not shape.crop((500, 300, 540, 340)).getbbox() or shape.crop((421, 221, 441, 241)).getbbox():
+    raise SystemExit("Expected a filled diamond with transparent corners")
 PY
 click 385 24
 for _ in {1..30}; do
