@@ -8,9 +8,13 @@ DigiPen is an on-screen annotation tool for teaching, studying, presenting, revi
 
 Designed for digital pens, DigiPen automatically switches between drawing and normal desktop interaction. Bring a supported pen near its tablet or display to start drawing; use a mouse or touchpad to return to the underlying application while your annotations remain visible.
 
-**[Download DigiPen for Windows (.exe installer ZIP)](https://github.com/gargieesingh/digipen/actions/runs/51526323587/artifacts/17743193171)**
+**[Download DigiPen for Windows (.exe installer ZIP)](https://github.com/gargieesingh/digipen/actions/runs/51905987099/artifacts/17896250590)**
 
-Windows build #58 · [View build artifacts](https://github.com/gargieesingh/digipen/actions/runs/51526323587#artifacts) · [Latest Windows builds](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml)
+**[Download Linux X11 preview (.deb, .rpm and AppImage ZIP)](https://github.com/gargieesingh/digipen/actions/runs/51905987047/artifacts/17896228273)**
+
+Linux requires a composited X11 desktop on x86-64. Read the [installation and safety guide](LINUX_SUPPORT.md) first. Native Wayland and XWayland are unsupported.
+
+These builds are from `df3ec71`. Actions downloads require repository access and expire. For fresh installers run [Windows build](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml) or [Linux native checks](https://github.com/gargieesingh/digipen/actions/workflows/linux.yml) manually. See the [release checklist](docs/releases.md).
 
 ## DigiPen in action
 
@@ -56,7 +60,7 @@ The compact shape panel places Outline/Fill and Sketch beside the shape icons. U
 
 ## Getting started
 
-1. Use the download link above to get the Windows installer ZIP. For newer builds, open the [Windows build workflow](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml) and select the latest successful run.
+1. Use the download link above to get the Windows installer ZIP. For newer builds, open the [Windows build workflow](https://github.com/gargieesingh/digipen/actions/workflows/windows.yml) and select a successful manual installer run.
 2. Extract the ZIP and run the setup executable.
 3. Launch DigiPen; it remains available in the notification area (system tray).
 4. Bring your supported pen into range, hold Alt to draw with a mouse, or press Ctrl+Shift+D.

@@ -5,9 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: linux-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -17,11 +18,17 @@ env:
   DIGIPEN_X11_REPORT: /tmp/digipen-x11
 
 jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+
   display:
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: python3 tests/linux/check_wayland_probe.py
       - name: Prepare isolated desktop
         run: |
           sudo apt-get update
@@ -44,6 +51,8 @@ jobs:
           if-no-files-found: warn
 
   frontend:
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +65,8 @@ jobs:
       - run: pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
 
   native:
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -140,7 +151,8 @@ jobs:
           if-no-files-found: warn
 
   packages:
-    needs: overlays
+    if: needs.changes.outputs.package == 'true'
+    needs: [changes, overlays]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -217,3 +229,23 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm
             apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
+
+  install:
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "debian:12", "fedora:44"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: DigiPen-linux-x11-preview-amd64
+          path: packages
+      - name: Install and run diagnostics in a clean container
+        run: |
+          docker run --rm -i -v "$PWD/packages:/packages:ro" "${{ matrix.image }}" bash -s < tests/linux/install.sh

@@ -1,0 +1,32 @@
+name: Select platform checks
+
+on:
+  workflow_call:
+    outputs:
+      package:
+        value: ${{ jobs.scope.outputs.package }}
+      linux:
+        value: ${{ jobs.scope.outputs.linux }}
+      windows:
+        value: ${{ jobs.scope.outputs.windows }}
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      package: ${{ steps.select.outputs.package }}
+      linux: ${{ steps.select.outputs.linux }}
+      windows: ${{ steps.select.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 .github/ci/scope.py --test
+      - id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 .github/ci/scope.py
