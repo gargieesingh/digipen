@@ -1,4 +1,4 @@
-"""Opt-in layer-shell prototype. Run as a desktop user, never via sudo."""
+"""DigiPen manual Wayland backend. Run as a desktop user, never via sudo."""
 import os
 import sys
 
@@ -18,6 +18,16 @@ def main():
     if not Layer.is_supported():
         raise SystemExit("No layer-shell support. No overlay opened.")
     ink = Ink()
+    bar_width = 420
+    # Do not allow a second full-screen input surface on this desktop.
+    import fcntl
+    lock = os.open(os.path.join(os.environ["XDG_RUNTIME_DIR"], "digipen-wayland.lock"),
+                   os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit("DigiPen is already running.")
+
     win = Gtk.Window()
     win.set_app_paintable(True)
     visual = win.get_screen().get_rgba_visual()
@@ -37,7 +47,7 @@ def main():
         width = win.get_allocated_width()
         height = win.get_allocated_height()
         if ink.deadline is None:
-            width, height = min(width, 270), min(height, 48)
+            width, height = min(width, bar_width), min(height, 48)
         win.get_window().input_shape_combine_region(
             cairo.Region(cairo.RectangleInt(0, 0, width, height)), 0, 0
         )
@@ -61,46 +71,61 @@ def main():
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
         ctx.set_line_join(cairo.LINE_JOIN_ROUND)
         for stroke in ink.strokes:
+            ctx.set_source_rgb(*stroke.color)
+            ctx.set_line_width(stroke.width)
             ctx.move_to(*stroke[0])
             for point in stroke:
                 ctx.line_to(*point)
             ctx.stroke()
         ctx.set_source_rgb(0.07, 0.12, 0.2)
-        ctx.rectangle(0, 0, 270, 48)
+        ctx.rectangle(0, 0, bar_width, 48)
         ctx.fill()
         ctx.set_source_rgb(1, 1, 1)
         ctx.set_font_size(15)
-        for x, label in [(16, "Draw" if ink.deadline is None else "Stop"),
-                         (111, "Clear"), (204, "Exit")]:
-            ctx.move_to(x, 30)
+        labels = ["Draw" if ink.deadline is None else "Stop", "",
+                  f"{ink.widths[ink.width]} px", "Undo", "Clear", "Exit"]
+        for index, label in enumerate(labels):
+            ctx.move_to(index * 70 + 14, 30)
             ctx.show_text(label)
+        ctx.set_source_rgb(*ink.colors[ink.color])
+        ctx.arc(105, 24, 10, 0, 6.284)
+        ctx.fill()
         return True
 
     def press(widget, event):
         if event.button != 1 or event.type != Gdk.EventType.BUTTON_PRESS:
             return
-        if event.y < 48 and event.x < 270:
-            if event.x < 90:
+        if event.y < 48 and event.x < bar_width:
+            ink.current = None
+            button = int(event.x // 70)
+            if button == 0:
                 toggle()
-            elif event.x < 180:
+            elif button == 1:
+                ink.color = (ink.color + 1) % len(ink.colors)
+            elif button == 2:
+                ink.width = (ink.width + 1) % len(ink.widths)
+            elif button == 3 and ink.strokes:
+                ink.strokes.pop()
+            elif button == 4:
                 ink.strokes.clear()
-                ink.current = None
-                win.queue_draw()
-            else:
+            elif button == 5:
                 win.destroy()
+                return
+            win.queue_draw()
             return
         ink.point(event.x, event.y, True)
         win.queue_draw()
 
     def move(widget, event):
         if ink.current is not None:
-            if event.x < 270 and event.y < 48:
+            if event.x < bar_width and event.y < 48:
                 ink.current = None
                 return
             ink.point(event.x, event.y)
             win.queue_draw()
 
     def tick():
+        signal.alarm(10)
         if ink.expire():
             region()
         return True
@@ -115,6 +140,10 @@ def main():
     win.connect("size-allocate", lambda *_: region())
     win.connect("destroy", lambda *_: Gtk.main_quit())
     GLib.timeout_add(200, tick)
+    # Close the whole process if the UI thread stops servicing events.
+    import signal
+    signal.signal(signal.SIGALRM, signal.SIG_DFL)
+    signal.alarm(10)
     win.show_all()
     if "--shortcut" in sys.argv:
         from shortcut import bind

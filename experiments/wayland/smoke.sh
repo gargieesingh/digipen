@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 test "$(id -u)" != 0
-for tool in sway swaymsg grim dbus-run-session python3; do command -v "$tool" >/dev/null; done
+for tool in sway grim dbus-run-session python3; do command -v "$tool" >/dev/null; done
 if [[ "${1:-}" != --private ]]; then
   runtime=$(mktemp -d)
   trap 'rm -rf -- "$runtime"' EXIT
@@ -29,9 +29,9 @@ test -S "$display"
 export SWAYSOCK="$socket" WAYLAND_DISPLAY="${display##*/}"
 sleep 1
 grim "$XDG_RUNTIME_DIR/before.png"
-python3 -B overlay.py &
+"${DIGIPEN_BINARY:?Set DIGIPEN_BINARY to the absolute path of the built app}" &
 app=$!
-sleep 2
+sleep 3
 kill -0 "$app"
 grim "$XDG_RUNTIME_DIR/after.png"
 python3 - <<'PY'
@@ -41,9 +41,11 @@ from pathlib import Path
 root = Path(os.environ["XDG_RUNTIME_DIR"])
 before, after = (Image.open(root / name).convert("RGB") for name in ("before.png", "after.png"))
 box = ImageChops.difference(before, after).getbbox()
-if not box or box[2] > 270 or box[3] > 48:
+if not box or box[2] > 420 or box[3] > 48:
     raise SystemExit(f"Expected visible toolbar and transparent desktop, got {box}")
 PY
 kill "$app"
 wait "$app" || true
-swaymsg exit
+# The EXIT trap stops only the Sway process started by this test.
+# An IPC exit request can close its own socket before returning a reply.
+echo "Verified DigiPen toolbar and transparent Wayland background."

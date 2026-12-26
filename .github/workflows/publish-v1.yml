@@ -1,0 +1,77 @@
+name: Publish DigiPen v1.0.0
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/releases/v1.0.0.md"]
+
+concurrency: digipen-release-v1
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a new release request and matching desktop versions
+        env:
+          PREVIOUS: ${{ github.event.before }}
+        run: |
+          git diff --diff-filter=A --name-only "$PREVIOUS" HEAD -- .github/releases/v1.0.0.md | grep -Fx .github/releases/v1.0.0.md
+          python3 - <<'PY'
+          import json, os, pathlib, tomllib
+          root = pathlib.Path("apps/desktop/src-tauri")
+          version = json.loads((root / "tauri.conf.json").read_text())["version"]
+          cargo = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
+          if cargo != version or version != "1.0.0":
+              raise SystemExit("Tag, Cargo and Tauri versions must match")
+          PY
+
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows.yml
+    secrets:
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+
+  linux:
+    needs: version
+    uses: ./.github/workflows/linux.yml
+
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DigiPen-linux-x11-preview-amd64
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: DigiPen-windows-installer
+          path: assets
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - name: Publish the tested Windows installer and Linux previews
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=(*.exe deb/*.deb rpm/*.rpm appimage/*.AppImage)
+          for file in "${files[@]}"; do
+            test -s "$file"
+            (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")
+          done > SHA256SUMS
+          gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "DigiPen 1.0.0" --notes-file ../source/.github/releases/v1.0.0.md \
+            --draft SHA256SUMS "${files[@]}"
+          gh release edit v1.0.0 --repo "$GITHUB_REPOSITORY" --draft=false --latest

@@ -5,6 +5,15 @@ from ink import Ink
 
 
 class TestInk(unittest.TestCase):
+    def test_style_is_fixed_at_pen_down(self):
+        ink = Ink()
+        ink.toggle()
+        ink.point(2, 4, True)
+        ink.color = ink.width = 2
+        ink.point(5, 8, True)
+        self.assertNotEqual(ink.strokes[0].color, ink.strokes[1].color)
+        self.assertNotEqual(ink.strokes[0].width, ink.strokes[1].width)
+
     def test_idle_ignores_input(self):
         ink = Ink()
         ink.point(1, 1, True)
