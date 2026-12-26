@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: python3 tests/linux/check_wayland_probe.py
       - name: Prepare isolated desktop
         run: |
           sudo apt-get update
