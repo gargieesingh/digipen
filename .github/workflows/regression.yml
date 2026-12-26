@@ -1,0 +1,19 @@
+name: Full desktop regression
+
+on:
+  schedule:
+    - cron: "23 2 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+    with:
+      full: true
+  linux:
+    uses: ./.github/workflows/linux.yml
+    with:
+      full: true
