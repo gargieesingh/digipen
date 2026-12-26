@@ -32,3 +32,7 @@ First provide unsigned experimental GitHub Actions preview artifacts for native 
 - Distribution-native repositories have separate maintainer, signing, policy and release processes. An RPM, deb or AppImage alone does not make DigiPen available in their graphical software stores.
 
 Do not publish or claim support before the relevant preview hardware tests and publisher requirements are met. The current repository is private; the maintainer must choose when source/release assets can be made public and authorize store submission.
+
+## Collect session evidence
+
+On the target Wayland session run `python3 tests/linux/wayland_probe.py` with wayland-info and gdbus installed. Save the four flags alongside the compositor and version. Null means the tool or service could not be queried. True means an interface was advertised. It does not demonstrate permission, overlay safety or global pen detection. No device access, shortcuts or capture session are requested. Compare GNOME and KDE before choosing an implementation.

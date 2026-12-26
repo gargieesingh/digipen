@@ -1,5 +1,17 @@
 # DigiPen Linux port | Engineering handoff
 
+## Current work after #18, 26 December 2026
+
+This section supersedes older build instructions below. The merged baseline is df3ec71. [Linux](https://github.com/gargieesingh/digipen/actions/runs/51905987047) and [Windows](https://github.com/gargieesingh/digipen/actions/runs/51905987099) passed on main. Do not infer results for later commits from these runs.
+
+- Branch ci/targeted-checks-and-releases targets main. Check its actual merge state and latest Actions runs first. Preserve the Windows runtime and the Linux fail-safe. No product runtime files changed in this round.
+- P0 covers selective platform CI. Read .github/ci/scope.py and changes.yml. Run python3 .github/ci/scope.py --test. Windows also tests input/linux/devices.rs. Keep that exception. Check both workflow results, including overlays. Check required branch rules before changing job names. A skipped installer on regular changes is intentional.
+- P1 covers the README downloads, disposable distro installation checks and tag-driven drafts. See [release instructions](docs/releases.md). If an install job fails inspect the first dependency or loader error and correct bundle metadata before retrying. Never mask missing dependencies by preinstalling them in tests. Verify AppImage startup and uninstall paths on real desktops. Manual Mint and Windows hardware results remain outstanding.
+- P2 includes tests/linux/wayland_probe.py and its fixture checks. Read [the Wayland and store plan](docs/linux/wayland-and-stores.md). Next gather live compositor reports, then test a permissioned manual overlay in isolation. Keep the startup guard until safety and recovery are proven. Store builds, publication, signing and stable promotion are pending. No release tag or publisher approval is implied.
+- Update this checkpoint with links to actual hardware results and review the draft before publication. Continue with small conventional commits on GitHub. Never merge, tag or publish automatically.
+
+## Historical checkpoint through #18
+
 **Checkpoint: 26 December 2026, India time (UTC+05:30).** GitHub log timestamps ending in Z use UTC. Check current GitHub results before deciding what to change. The handoff covers the original failure, its verified resolution on #16 and propagation to #17 and #18.
 
 Repository: [gargieesingh/digipen](https://github.com/gargieesingh/digipen) (private at this checkpoint). The maintainer wants work done through GitHub, separate conventional commits, small PRs and a working Windows build throughout. This handoff lives in the root of the diagnostics branch, PR #18. If you only have this document, request access to the private repository through the maintainer's approved GitHub connection. Never ask for a password, login code or token in chat.
