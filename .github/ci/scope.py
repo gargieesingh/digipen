@@ -19,7 +19,7 @@ def classify(paths):
         elif path == SRC + "input/linux/devices.rs":
             # Included in non-Linux unit tests by input/mod.rs.
             targets.update(("windows", "linux"))
-        elif path.startswith(("tests/linux/", SRC + "platform/linux/", SRC + "input/linux/")) or path in (
+        elif path.startswith(("experiments/wayland/", "experiments/stores/", "tests/linux/", SRC + "platform/linux/", SRC + "input/linux/")) or path in (
             SRC + "platform/linux.rs", ROOT + "tauri.linux.conf.json"
         ):
             targets.add("linux")
@@ -29,7 +29,7 @@ def classify(paths):
 
 
 def packaging(paths):
-    return any(path.startswith(".github/workflows/") or path in {
+    return any(path.startswith((".github/workflows/", "experiments/stores/")) or path in {
         ".github/ci/scope.py", "tests/linux/install.sh",
         ROOT + "tauri.conf.json", ROOT + "tauri.linux.conf.json",
         ROOT + "tauri.windows.conf.json",
@@ -38,7 +38,7 @@ def packaging(paths):
 
 def select():
     event = os.environ["GITHUB_EVENT_NAME"]
-    if event == "workflow_dispatch" or os.environ["GITHUB_REF"].startswith("refs/tags/"):
+    if os.getenv("GITHUB_WORKFLOW") == "Publish DigiPen v1.0.0" or event == "workflow_dispatch" or os.environ["GITHUB_REF"].startswith("refs/tags/"):
         return {"windows", "linux", "package"}
     # The default PR checkout is a merge commit. Compare its tree with the base.
     base = "HEAD^1" if event == "pull_request" else os.environ["BEFORE"]

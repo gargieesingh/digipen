@@ -29,6 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tests/linux/check_wayland_probe.py
+      - run: python3 -B -m unittest discover -s experiments/wayland
+      - run: python3 -B -m unittest discover -s experiments/stores
       - name: Prepare isolated desktop
         run: |
           sudo apt-get update
@@ -249,3 +251,43 @@ jobs:
       - name: Install and run diagnostics in a clean container
         run: |
           docker run --rm -i -v "$PWD/packages:/packages:ro" "${{ matrix.image }}" bash -s < tests/linux/install.sh
+
+  wayland:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: x11-test-executable
+          path: /tmp/wayland-test
+      - name: Verify the packaged launcher under isolated Sway
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sway grim dbus-x11 python3-pil python3-gi python3-gi-cairo python3-dbus gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 libwebkit2gtk-4.1-0 libayatana-appindicator3-1 libxdo3
+          chmod +x /tmp/wayland-test/digipen
+          export DIGIPEN_BINARY=/tmp/wayland-test/digipen
+          export PATH=/usr/bin:/bin
+          bash experiments/wayland/smoke.sh
+
+  local-packages:
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [flatpak, snap, arch]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: DigiPen-linux-x11-preview-amd64
+          path: packages
+      - name: Build and check the installed package
+        run: bash experiments/stores/verify.sh "${{ matrix.format }}"
