@@ -17,9 +17,11 @@ export function useMode(): Mode {
       if (active) setMode(event.payload);
     });
     // A window opened in draw mode (e.g. from the tray) missed the event, so ask once.
-    void invoke<Mode>("get_mode").then((current) => {
-      if (active && !changed && current) setMode(current);
-    });
+    void unlisten
+      .then(() => invoke<Mode>("get_mode"))
+      .then((current) => {
+        if (active && !changed && current) setMode(current);
+      });
     return () => {
       active = false;
       void unlisten.then((stop) => stop());
