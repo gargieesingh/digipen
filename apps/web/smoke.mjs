@@ -14,8 +14,11 @@ try {
     await page.goto(pathToFileURL(process.argv[2]).href);
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.locator(".dark").click();
-    await page.locator("#practice").click();
+    await page.locator("#linux").click();
+    assert.equal(await page.locator('[href*="/releases/download/v1.0.0/"]').count(), 4);
+    await page.keyboard.press("Escape");
+    await page.locator(".try").click();
+    await page.locator("canvas").scrollIntoViewIfNeeded();
     const canvas = page.locator("canvas");
     const box = await canvas.boundingBox();
     const ink = () =>
@@ -23,9 +26,9 @@ try {
         c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(Boolean),
       );
     const paint = async () => {
-      await page.mouse.move(box.x + 50, box.y + 180);
+      await page.mouse.move(box.x + 50, box.y + box.height * 0.67);
       await page.mouse.down();
-      await page.mouse.move(box.x + 200, box.y + 220, { steps: 12 });
+      await page.mouse.move(box.x + 200, box.y + box.height * 0.82, { steps: 12 });
       await page.mouse.up();
       await page.evaluate(
         () =>

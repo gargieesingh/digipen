@@ -31,9 +31,12 @@
         >DigiPen</a
       >
       <nav>
-        <a href="#play">Playground</a><a href="#guide">How it works</a><a href="#faq">FAQ</a>
+        <a href="#play">Playground</a><a href="#features">Features</a
+        ><a href="#guide">How it works</a><a href="#faq">FAQ</a>
       </nav>
-      <button class="dark" data-get>Download <span data-icon="download"></span></button>
+      <a class="dark" href="https://github.com/gargieesingh/digipen"
+        ><span data-icon="Github"></span> GitHub ↗</a
+      >
     </header>
     <main>
       <section class="hero">
@@ -78,59 +81,107 @@
           Write, highlight and sketch over any app on your screen.<br />Pick up your pen to draw.
           Move your mouse to get back to work.
         </p>
-        <div class="actions">
-          <button class="yellow" data-get><span data-icon="download"></span> Get DigiPen</button
-          ><a class="button" href="#play"><span data-icon="pen"></span> Try it here</a>
+
+        <div class="actions" id="download">
+          <a class="button yellow" data-file="exe"
+            ><svg width="18" height="18" viewBox="0 0 18 18">
+              <path d="M0 0h8v8H0zm10 0h8v8h-8zM0 10h8v8H0zm10 0h8v8h-8z" /></svg
+            >Download for Windows</a
+          ><button id="linux"><span data-icon="Download"></span>Download for Linux</button>
         </div>
-        <small>Windows <i></i> Linux preview</small>
+        <small>v1.0.0 · Linux preview · GitHub access required</small>
+        <a class="try" href="#play">Try it on the PDF ↓</a>
       </section>
       <section id="play" aria-label="Drawing playground">
         <div class="board">
-          <svg
-            id="land"
-            viewBox="0 0 1100 530"
-            preserveAspectRatio="xMidYMid slice"
-            aria-hidden="true"
-          ></svg>
-          <svg
-            id="example"
-            viewBox="0 0 1100 530"
-            preserveAspectRatio="xMidYMid slice"
-            aria-hidden="true"
-          >
-            <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
-              <path
-                class="trace"
-                d="M622 173C590 126 701 93 748 133S694 224 632 190S638 105 707 119"
-                stroke="#ffdb35"
-              />
-              <path
-                class="trace arrow"
-                d="M878 201Q812 159 756 172M775 156l-22 16 27 10"
-                stroke="#fff"
-              />
-              <path class="trace" stroke="#fff" d="M200 311q80 -21 166 7m-134 2q60-10 104 3" />
-            </g>
-            <text x="802" y="225" transform="rotate(7 802 225)">the summit!</text>
-            <text x="196" y="299" transform="rotate(3 196 299)">hello world</text>
-          </svg>
-          <canvas aria-label="Draw here with a mouse, stylus or touch"></canvas>
-          <div class="palette" role="group" aria-label="Drawing controls">
-            <button data-tool="pen" title="Pen" data-icon="pen"></button>
-            <button data-tool="highlighter" title="Highlighter" data-icon="marker"></button>
-            <button data-tool="shape" title="Arrow" data-icon="arrow"></button>
-            <button data-tool="laser" title="Laser pointer" data-icon="laser"></button>
-            <b></b>
-            <div id="colors"></div>
-            <b></b>
-            <button data-tool="eraser" title="Eraser" data-icon="eraser"></button>
-            <button title="Undo" id="undo" data-icon="undo"></button>
-            <button title="Clear" id="clear" data-icon="clear"></button>
+          <div class="screen">
+            <div class="reader">
+              <div class="bar">
+                <span>▤　 Astronomy.pdf</span><span>1 / 1　 −　 100%　 +</span
+                ><span>─　 □　 ×</span>
+              </div>
+              <article>
+                <small>ASTRONOMY　 /　 01</small>
+                <h3>How orbits work</h3>
+                <p>
+                  Gravity pulls a planet towards the Sun. Its forward motion keeps it moving around
+                  the Sun instead of falling straight in.
+                </p>
+                <svg viewBox="0 0 700 210" aria-label="Earth orbit diagram">
+                  <defs>
+                    <radialGradient id="sun">
+                      <stop stop-color="#ffdf58" />
+                      <stop offset="1" stop-color="#ff9928" />
+                    </radialGradient>
+                  </defs>
+                  <ellipse
+                    cx="350"
+                    cy="105"
+                    rx="260"
+                    ry="85"
+                    fill="#f5f7fe"
+                    stroke="#8997bf"
+                    stroke-width="2"
+                    stroke-dasharray="6 5"
+                  />
+                  <circle cx="284" cy="105" r="54" fill="#ffebbc" />
+                  <circle cx="284" cy="105" r="44" fill="url(#sun)" />
+                  <circle cx="610" cy="105" r="27" fill="#4689e9" />
+                  <path
+                    fill="#65deb3"
+                    d="M584 100q6-21 25-21l7 10-12 2 2 13-12 3zm39 27-12-11 8-13 17 3q-1 15-13 21"
+                  />
+                  <path
+                    stroke="#3859af"
+                    stroke-width="4"
+                    fill="none"
+                    d="M565 105H373l13-10m-13 10 13 10"
+                  />
+                  <g fill="#182950" font-size="21" text-anchor="middle">
+                    <text x="284" y="180">Sun</text>
+                    <text x="610" y="155">Earth</text>
+                    <text x="471" y="92">Gravity</text>
+                  </g>
+                </svg>
+              </article>
+            </div>
+            <div class="task">🪟　⌕　 📁　🌐　 📄</div>
           </div>
+          <canvas aria-label="Draw on the sample PDF"></canvas>
+          <div class="tools">
+            <div class="palette" role="group" aria-label="DigiPen toolbar"></div>
+            <div id="shapes" hidden></div>
+          </div>
+          <button id="show" hidden>Show DigiPen</button>
         </div>
         <div class="caption">
-          <span><strong>Try it out.</strong> Draw right on the landscape.</span
+          <span>Try circling Earth or highlighting a sentence.</span
           ><button id="reset">Reset demo ↻</button>
+        </div>
+      </section>
+      <section id="features">
+        <h2>See it in <em>action.</em></h2>
+        <div class="cards">
+          <article>
+            <div data-clip="highlight">
+              <span>Keep the <mark>key idea</mark><br />in sight.</span>
+            </div>
+            <h3>Write over any app</h3>
+            Underline a phrase in a PDF or mark up a slide without changing the file.
+          </article>
+          <article>
+            <div data-clip="shapes">
+              <span data-icon="Cloud"></span> ⟶ <span data-icon="Diamond"></span>
+            </div>
+            <h3>Sketch a connection</h3>
+            Join shapes with arrows. Move a shape and the arrow follows it.
+          </article>
+          <article>
+            <div data-clip="laser">Look here! <span>↗</span></div>
+            <h3>Point, then move on</h3>
+            Trace a detail with the laser. The trail fades away so your audience can focus on what
+            comes next.
+          </article>
         </div>
       </section>
       <section id="guide">
@@ -181,19 +232,32 @@
         </details>
       </section>
     </main>
-    <footer><a href="#top">DigiPen ↑</a><button data-get>Get the desktop app ↗</button></footer>
+
+    <footer>
+      <div>
+        <a class="brand" href="#top">DigiPen ↑</a>
+        <p>Draw on anything.</p>
+      </div>
+      <div>
+        <strong>Product</strong><a href="#play">Playground</a><a href="#features">Features</a
+        ><a href="#download">Downloads</a>
+      </div>
+      <div>
+        <strong>Learn</strong><a href="#guide">How it works</a><a href="#faq">FAQ</a
+        ><a href="https://github.com/gargieesingh/digipen/releases">Release notes ↗</a>
+      </div>
+      <div>
+        <strong>Community</strong><a href="https://github.com/gargieesingh/digipen">GitHub ↗</a
+        ><a href="https://github.com/gargieesingh/digipen/issues">Report a bug ↗</a>
+      </div>
+    </footer>
     <dialog aria-labelledby="get-title">
       <form method="dialog"><button aria-label="Close">×</button></form>
-      <h2 id="get-title">Get <em>DigiPen.</em></h2>
-      <p>
-        Version 1.0.0 is available to testers with access to the private GitHub repository. Choose
-        your installer under Assets.
-      </p>
-      <strong>Windows</strong> · Setup .exe<br /><strong>Linux preview</strong> · .deb, .rpm or
-      .AppImage
-      <a class="button yellow" href="https://github.com/gargieesingh/digipen/releases/tag/v1.0.0"
-        >Open GitHub release ↗</a
-      ><button id="practice">No access? Try the playground</button>
+      <h2 id="get-title">Linux <em>preview</em></h2>
+      <p>Choose an x86-64 installer. Sign in with repository access first.</p>
+      <a class="button" data-file="deb">Ubuntu / Debian · .deb ↓</a
+      ><a class="button" data-file="rpm">Fedora · .rpm ↓</a
+      ><a class="button" data-file="AppImage">Portable · AppImage ↓</a>
     </dialog>
     <script type="module" src="./main.js"></script>
   </body>
