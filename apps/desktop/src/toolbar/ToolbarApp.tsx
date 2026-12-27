@@ -1,4 +1,4 @@
-import { widthToolFor, type ToolName, type WidthTool } from "@digipen/ink-engine";
+import { widthToolFor, type ToolName, WIDTHS, TOOLBAR_COLORS } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ChevronLeft,
@@ -20,20 +20,8 @@ import { useMode } from "../shared/mode";
 import { deleteSelection, useSelectionActive } from "../shared/selection";
 import { useToolState } from "../shared/toolState";
 import { ShapesPanel } from "./ShapesPanel";
-import { PAINT_COLORS, QUICK_COLORS, sameColor } from "./colors";
+import { sameColor } from "./colors";
 import { ColorSwatch, Divider, ToolButton } from "./controls";
-
-const WIDTHS: Record<WidthTool, readonly number[]> = {
-  pen: [1, 2, 4, 8, 12],
-  highlighter: [6, 12, 20, 32, 48],
-  eraser: [4, 10, 24, 48, 72],
-  shape: [1, 2, 4, 8, 12],
-  text: [10, 16, 24, 36, 48],
-};
-
-const TOOLBAR_COLORS = [...QUICK_COLORS, ...PAINT_COLORS].filter(
-  (color, index, colors) => colors.findIndex((c) => sameColor(c.value, color.value)) === index,
-);
 
 /** Closes the overlays and toolbar; DigiPen keeps running in the tray. */
 function closeDigiPen() {

@@ -15,3 +15,4 @@ export * from "./text";
 export * from "./shapePlan";
 export * from "./localHistory";
 export * from "./compactTools";
+export * from "./toolbarPresets";

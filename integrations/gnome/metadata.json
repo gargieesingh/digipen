@@ -1,8 +1,8 @@
 {
   "uuid": "digipen-probe@gargieesingh.github.io",
   "name": "DigiPen Overlay Probe",
-  "description": "Temporary primary-monitor input and transparency test. Press Escape to stop.",
+  "description": "Opt-in multi-monitor annotation trial. Press Escape to stop.",
   "shell-version": ["50", "51"],
   "session-modes": ["user"],
-  "version": 1
+  "version": 2
 }
