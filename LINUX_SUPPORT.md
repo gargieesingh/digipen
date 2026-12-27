@@ -45,7 +45,7 @@ This trial does not provide automatic switching or cross-monitor history.
 
 If the trial fails, exit and start `digipen` without the flag. Switching
 sessions discards temporary ink. Older release downloads may lack this option.
-GNOME uses a [separate experiment](integrations/gnome/README.md).
+GNOME Shell 50 and 51 have a [separate opt-in extension](integrations/gnome/README.md) with manual capture, multi-monitor ink, shapes, selection, labels and laser. The extension is outside the Linux packages. Automatic pen activation remains disabled.
 See [migration notes](docs/shared-ink.md) before changing any defaults.
 
 ## Preview packages
@@ -85,7 +85,7 @@ If DigiPen cannot start safely, launch it from a terminal for an explanation. An
 | Debian Xfce X11 | Validate packaging, transparency, pen and input switching |
 | Ubuntu Xorg | Validate packaging and window manager |
 | Fedora X11 | Validate RPM and runtime compatibility |
-| Wayland | Manual layer-shell preview. GNOME Wayland unsupported |
+| Wayland | Manual layer-shell preview. GNOME uses a separate experimental extension |
 
 Record pass/fail and the diagnostic JSON. Do not mark the preview stable until a real tablet and built-in digitizer have been tested.
 

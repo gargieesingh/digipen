@@ -45,7 +45,39 @@ export default class Test extends Probe {
       "pen coordinates or pressure",
     );
     check(pressureOf({ get_axes: () => [] }, {}) === 0.5, "pressure fallback");
+    check(
+      pressureOf(
+        {
+          get_axes: () => {
+            throw Error("no axes");
+          },
+        },
+        {},
+      ) === 0.5,
+      "unavailable pressure",
+    );
+    const axes = [];
+    axes[Clutter.InputAxis.PRESSURE] = 0.27;
+    check(pressureOf({ get_axes: () => [axes, axes.length] }, {}) === 0.27, "tuple axes");
     send(BUTTON_RELEASE, second.x + 40, second.y + 120, true);
+    click("Pressure");
+    send(BUTTON_PRESS, 75, 480, true);
+    check(editor.liveStroke.points[0].p === 0.5, "disabled pressure");
+    send(BUTTON_RELEASE, 75, 480, true);
+    click("Pressure");
+    click("Highlighter");
+    drag(50, 540, 110, 540);
+    check(last().tool === "highlighter", "highlighter");
+    const highlight = last();
+    click("Eraser");
+    send(MOTION, 80, 540);
+    check(this._cursor?.x === 80, "eraser hover");
+    drag(80, 530, 80, 550);
+    check(!editor.scene.has(highlight.id), "erase");
+    click("Undo");
+    check(editor.scene.has(highlight.id), "restore highlight");
+    click("Redo");
+    check(!editor.scene.has(highlight.id), "redo erase");
     click("Shape");
     click("Square");
     click("Fill");
@@ -76,6 +108,9 @@ export default class Test extends Probe {
     const field = this._entry.clutter_text;
     check(global.stage.get_key_focus() === field, "text focus");
     field.set_text("GNOME");
+    this._onKey(Clutter.KEY_Return, Clutter.ModifierType.SHIFT_MASK);
+    check(editor.editingText.text.includes("\n"), "multiline draft");
+    field.set_text("GNOME");
     this._onKey(Clutter.KEY_Return, 0);
     check(!this._entry && last().text === "GNOME", "text commit");
     send(BUTTON_PRESS, 215, 465);
@@ -83,7 +118,15 @@ export default class Test extends Probe {
     this._entry.clutter_text.set_text("discard");
     this._onKey(Clutter.KEY_Escape, 0);
     check(!this._entry && last().text === "GNOME" && this._input.reactive, "cancel edit");
+    send(BUTTON_PRESS, 215, 465);
+    this._entry.clutter_text.set_text("updated");
+    this._onKey(Clutter.KEY_Return, 0);
+    check(last().text === "updated", "edit label");
+    click("Undo");
+    check(last().text === "GNOME", "undo text edit");
     click("Laser");
+    send(MOTION, 300, 500);
+    check(this._cursor?.y === 500, "laser hover");
     const before = editor.scene.size;
     drag(300, 500, 400, 550);
     check(
@@ -118,8 +161,8 @@ export default class Test extends Probe {
     super.enable();
     const renderer = this._renderer;
     const paint = renderer.paint.bind(renderer);
-    renderer.paint = (ctx, editor, time) => {
-      paint(ctx, editor, time);
+    renderer.paint = (ctx, editor, time, cursor, screen) => {
+      paint(ctx, editor, time, cursor, screen);
       if (editor.scene.size) this._painted = true;
       if (editor.selectionBBox && editor.laser.visible.length) this._mixed = true;
     };

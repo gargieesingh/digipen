@@ -19,7 +19,7 @@ Select an asset under **Assets**. Access to this private repository is required.
 | Windows | Setup .exe | Full toolbar and automatic switching on supported pen drivers |
 | Linux X11 (preview) | .deb, .rpm or .AppImage | Full toolbar on composited x86-64 desktops. Physical tablet validation is pending |
 | Linux Wayland (preview) | Same Linux build with [extra dependencies](LINUX_SUPPORT.md#manual-wayland-drawing) | Manual drawing on layer-shell desktops. Current source builds also offer [shared ink](LINUX_SUPPORT.md#shared-ink-trial). No automatic switching |
-| GNOME Wayland | [Separate Shell trial](integrations/gnome/README.md) | Primary monitor only. Pen, highlighter, eraser and history. Requires a separate build and test account |
+| GNOME Wayland | [Separate Shell trial](integrations/gnome/README.md) | Manual multi-monitor drawing, shapes, selection, text and laser. Separate build and test account required. Tablet support needs hardware validation |
 
 See [Linux installation and troubleshooting](LINUX_SUPPORT.md). Flatpak, Snap and Arch builds are for testing only. There are no store listings.
 

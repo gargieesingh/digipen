@@ -3,6 +3,8 @@ import PangoCairo from "gi://PangoCairo";
 import Cairo from "cairo";
 import {
   drawLaser,
+  drawLaserDot,
+  drawEraserCircle,
   drawSelection,
   drawShape,
   elementOutline,
@@ -27,6 +29,11 @@ export function measureLine(line, size) {
 }
 
 function source(ctx, color, alpha) {
+  if (color.startsWith("rgba(")) {
+    const [r, g, b, a] = color.slice(5, -1).split(",").map(Number);
+    ctx.setSourceRGBA(r / 255, g / 255, b / 255, a * alpha);
+    return;
+  }
   const rgb = color
     .slice(1)
     .match(/../g)
@@ -101,6 +108,10 @@ class CairoPaths {
     this.y = y;
   }
 
+  arc(x, y, radius, start, end) {
+    this.ctx.arc(x, y, radius, start, end);
+  }
+
   closePath() {
     this.ctx.closePath();
   }
@@ -170,9 +181,19 @@ export class InkRenderer {
     ctx.newPath();
   }
 
-  paint(ctx, editor, time) {
+  paint(ctx, editor, time, cursor, screen) {
     const paths = new CairoPaths(ctx);
     for (const item of editor.scene) {
+      // Skip geometry on other outputs, leaving room for rough edges and arrowheads.
+      const { minX, minY, maxX, maxY } = item.bbox;
+      const pad = 32 + item.style.width * 4;
+      if (
+        maxX + pad < screen.x ||
+        minX - pad > screen.x + screen.width ||
+        maxY + pad < screen.y ||
+        minY - pad > screen.y + screen.height
+      )
+        continue;
       if (item.kind === "stroke") {
         let outline = this._paths.get(item);
         if (!outline) {
@@ -197,5 +218,9 @@ export class InkRenderer {
     if (editor.laser.visible.length) drawLaser(paths, editor.laser, time);
     const box = editor.selectionBBox;
     if (box) drawSelection(paths, box);
+    const state = editor.toolState;
+    if (cursor && state.tool === "laser") drawLaserDot(paths, cursor.x, cursor.y);
+    const ring = editor.liveEraser ?? (state.tool === "eraser" ? cursor : null);
+    if (ring) drawEraserCircle(paths, ring.x, ring.y, state.widths.eraser / 2);
   }
 }

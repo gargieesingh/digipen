@@ -4,7 +4,7 @@ import St from "gi://St";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
-import { Editor, LocalHistory, TEXT_LINE_HEIGHT } from "./ink.js";
+import { Editor, LocalHistory, DEFAULT_PRESSURE, TEXT_LINE_HEIGHT } from "./ink.js";
 import { createToolbar } from "./toolbar.js";
 
 import { InkRenderer, measureLine } from "./renderer.js";
@@ -14,10 +14,18 @@ const now = () => GLib.get_monotonic_time() / 1000;
 // Inspect only events delivered to the explicitly enabled overlay. A mouse
 // must never claim a tablet's pressure axis or take over a pen drag.
 export function pressureOf(event, tool) {
-  const flag = Clutter.InputAxisFlags?.PRESSURE;
-  if (flag && tool.get_axes && !(tool.get_axes() & flag)) return 0.5;
-  const pressure = event.get_axes?.()?.[Clutter.InputAxis.PRESSURE];
-  return Number.isFinite(pressure) && pressure >= 0 && pressure <= 1 ? pressure : 0.5;
+  try {
+    const flag = Clutter.InputAxisFlags?.PRESSURE;
+    if (flag && tool.get_axes && !(tool.get_axes() & flag)) return DEFAULT_PRESSURE;
+    // Introspection can expose the return array alone or alongside its length.
+    const raw = event.get_axes?.();
+    const axes = typeof raw?.[0]?.length === "number" ? raw[0] : raw;
+    const pressure = axes?.[Clutter.InputAxis.PRESSURE];
+    if (Number.isFinite(pressure) && pressure >= 0 && pressure <= 1) return pressure;
+  } catch {
+    // A binding or driver that cannot return axes must not abort the gesture.
+  }
+  return DEFAULT_PRESSURE;
 }
 
 export default class DigiPenProbe extends Extension {
@@ -43,6 +51,7 @@ export default class DigiPenProbe extends Extension {
         run: (action) => {
           this._finish();
           this._commitLabel();
+          this._cursor = null;
           action();
           this._redraw();
         },
@@ -159,10 +168,13 @@ export default class DigiPenProbe extends Extension {
 
   _onKey(key, state) {
     if (this._entry) {
+      if (global.stage.get_key_focus() !== this._entry.clutter_text) return Clutter.EVENT_PROPAGATE;
       if (key === Clutter.KEY_Escape) this._commitLabel(true);
       else if (key === Clutter.KEY_Return || key === Clutter.KEY_KP_Enter) {
         if (state & Clutter.ModifierType.SHIFT_MASK) {
-          this._entry.clutter_text.insert_text("\n", -1);
+          const field = this._entry.clutter_text;
+          field.delete_selection();
+          field.insert_text("\n", field.get_cursor_position());
         } else this._commitLabel();
       } else return Clutter.EVENT_PROPAGATE;
     } else if (key === Clutter.KEY_Escape) {
@@ -266,6 +278,7 @@ export default class DigiPenProbe extends Extension {
     if (this._timer) GLib.Source.remove(this._timer);
     this._key = this._timer = 0;
     if (this._button) this._button.label = "DigiPen · Draw";
+    this._cursor = null;
     this._finish();
     this._commitLabel();
     this._clearLaser();
@@ -279,6 +292,19 @@ export default class DigiPenProbe extends Extension {
       const editor = this._editor;
       if (this._drawing && this._device !== event.get_source_device?.())
         return Clutter.EVENT_PROPAGATE;
+      if (!this._drawing && [Clutter.EventType.MOTION, Clutter.EventType.LEAVE].includes(type)) {
+        const hadCursor = this._cursor;
+        this._cursor = null;
+        if (
+          type === Clutter.EventType.MOTION &&
+          ["laser", "eraser"].includes(editor.toolState.tool)
+        ) {
+          const [x, y] = event.get_coords();
+          this._cursor = { x, y };
+        }
+        if (hadCursor || this._cursor) this._redraw();
+        return Clutter.EVENT_PROPAGATE;
+      }
       if (type === Clutter.EventType.BUTTON_RELEASE && event.get_button() === 1) {
         this._finish();
       } else {
@@ -288,13 +314,16 @@ export default class DigiPenProbe extends Extension {
         }
         const [x, y] = event.get_coords();
         const pen = event.get_device_tool?.();
-        const point = { x, y, pressure: pen ? pressureOf(event, pen) : 0.5, time: now() };
+        const pressure =
+          pen && editor.toolState.pressureEnabled ? pressureOf(event, pen) : DEFAULT_PRESSURE;
+        const point = { x, y, pressure, time: now() };
         const shift = Boolean(event.get_state?.() & Clutter.ModifierType.SHIFT_MASK);
         if (editor.toolState.tool === "laser" && ++this._laserSamples > 2048) {
           this._stop();
           return Clutter.EVENT_STOP;
         }
         if (down) {
+          this._cursor = null;
           // Bound work on the Shell thread without silently dropping older strokes.
           if (
             editor.scene.size >= 64 &&
@@ -333,7 +362,7 @@ export default class DigiPenProbe extends Extension {
     const ctx = canvas.get_context();
     try {
       ctx.translate(-screen.x, -screen.y);
-      this._renderer.paint(ctx, this._editor, now());
+      this._renderer.paint(ctx, this._editor, now(), this._cursor, screen);
     } catch (error) {
       if (this._input?.reactive) this._stop();
       console.error(error);
