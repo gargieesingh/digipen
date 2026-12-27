@@ -8,7 +8,13 @@ function check(value, message) {
 }
 
 export default class Test extends Probe {
+  _fill(ctx, outline, color, tool) {
+    super._fill(ctx, outline, color, tool);
+    if (outline.length > 2) this._painted = true;
+  }
+
   enable() {
+    this._painted = false;
     super.enable();
     this._test = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
       this._test = 0;
@@ -45,6 +51,7 @@ export default class Test extends Probe {
       this._test = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 17000, () => {
         this._test = 0;
         check(!input.visible && !input.reactive && !this._key, "timeout failed");
+        check(this._painted, "no shared outline reached Cairo");
         this._toggle();
         this.disable();
         check(!this._input && !this._timer && !this._key && !this._canvas, "cleanup failed");
