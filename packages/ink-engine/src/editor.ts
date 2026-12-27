@@ -232,8 +232,12 @@ export class Editor {
   }
 
   /** Updates the text being typed (kept so it can be committed at any time). */
-  setEditingText(text: string): void {
-    if (this.textEdit) this.textEdit = { ...this.textEdit, text };
+  setEditingText(text: string, draftOrigin?: Vec2): void {
+    const edit = this.textEdit;
+    if (!edit) return;
+    // Reposition only a new draft. Moving an existing label is a separate edit.
+    const at = edit.id === null && draftOrigin ? draftOrigin : edit.at;
+    this.textEdit = { ...edit, text, at };
   }
 
   /** True while a pointer gesture (stroke, drag…) is in progress. */
