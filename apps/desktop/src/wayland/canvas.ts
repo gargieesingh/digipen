@@ -8,14 +8,18 @@ import {
   drawScene,
   drawSelection,
   textFont,
+  type ToolState,
 } from "@digipen/ink-engine";
-import { crossesToolbar } from "../overlay/toolbarProtection";
+import { StrokeRelay, type Screen, type Segment } from "../overlay/strokeRelay";
+import { crossesToolbar, type PixelRect } from "../overlay/toolbarProtection";
 import { controls } from "./controls";
 import { textField } from "./textField";
 import { LocalHistory } from "./history";
 
 type Host = Window & {
   webkit: { messageHandlers: { mode: { postMessage(message: string): void } } };
+  configureDisplays(index: number, screens: Screen[]): void;
+  receivePeer(message: string): void;
   enableText(): void;
   setDrawing(active: boolean, generation: number): void;
 };
@@ -45,7 +49,55 @@ const editor: Editor = new Editor(
 const showText = textField(editor, invalidate);
 let active = false;
 let pointer: number | undefined;
-let previous = { x: 0, y: 0 };
+let previous = { x: 0, y: 0, time: 0, pressure: 0 };
+let relay: StrokeRelay | undefined;
+let remote: string | undefined;
+let displayLabel = "";
+let otherBars: PixelRect[] = [];
+host.configureDisplays = (index, screens) => {
+  const origin = screens[index]!.position;
+  displayLabel = "overlay-" + index;
+  otherBars = screens
+    .filter((_, i) => i !== index)
+    .map(({ position }) => {
+      const x = position.x - origin.x,
+        y = position.y - origin.y;
+      return [x, y, x + 420, y + 92] as const;
+    });
+  // GDK's monitor geometry is already in logical pixels.
+  relay = new StrokeRelay(
+    async (target, segment) => {
+      send("peer:" + JSON.stringify({ target, segment }));
+    },
+    screens,
+    index,
+  );
+};
+host.receivePeer = (message) => {
+  if (!active || pointer !== undefined) return;
+  const { target, segment, state } = JSON.parse(message) as {
+    target?: string;
+    segment?: Segment;
+    state?: ToolState;
+  };
+  if (state) {
+    finishContact();
+    editor.setToolState(state);
+    refreshControls();
+    keyboard(state.tool === "text");
+    return;
+  }
+  if (!segment || target !== displayLabel) return;
+  if (segment.start && segment.points.length && editor.toolState.tool === segment.tool) {
+    if (remote) finishContact();
+    remote = segment.group;
+    editor.pointerDown(segment.points.shift()!, segment.info);
+  }
+  if (remote !== segment.group) return;
+  if (segment.points.length) editor.pointerMove(segment.points);
+  if (segment.end) finishContact();
+  invalidate();
+};
 let frame = 0;
 
 function paint() {
@@ -77,6 +129,8 @@ function resize() {
 function finishContact() {
   const id = pointer;
   pointer = undefined;
+  if (id !== undefined) void relay?.finish();
+  remote = undefined;
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   editor.pointerUp();
   invalidate();
@@ -112,7 +166,10 @@ button("Clear", () => {
 button("Exit", () => send("exit"));
 
 const keyboard = (on: boolean) => send(on ? "text" : "pointer");
-const { panel, enableText } = controls(editor, finishEdit, keyboard);
+const { panel, enableText, refreshControls } = controls(editor, finishEdit, keyboard);
+panel.addEventListener("click", () => {
+  if (relay) send("peer:" + JSON.stringify({ state: editor.toolState }));
+});
 host.enableText = enableText;
 panel.style.display = "none";
 document.body.append(panel);
@@ -140,13 +197,16 @@ function sample(event: PointerEvent) {
 
 canvas.onpointerdown = (event) => {
   if (!active || pointer !== undefined || event.button !== 0) return;
+  if (remote) finishContact();
   canvas.setPointerCapture(event.pointerId);
   pointer = event.pointerId;
   previous = sample(event);
-  editor.pointerDown(sample(event), {
+  const info = {
     pointerType: event.pointerType === "pen" ? "pen" : "mouse",
     shift: event.shiftKey,
-  });
+  } as const;
+  relay?.begin(editor.toolState.tool, info);
+  editor.pointerDown(previous, info);
   invalidate();
 };
 canvas.onpointermove = (event) => {
@@ -155,12 +215,17 @@ canvas.onpointermove = (event) => {
   const points = (batch.length ? batch : [event]).map(sample);
   const bounds = panel.getBoundingClientRect();
   const safe = [];
+  const from = previous;
+  const bars: PixelRect[] = [[0, 0, bounds.right, bounds.bottom], ...otherBars];
   for (const point of points) {
-    if (crossesToolbar(previous, point, [[0, 0, bounds.right, bounds.bottom]], 1)) break;
+    if (crossesToolbar(previous, point, bars, 1)) break;
     previous = point;
     safe.push(point);
   }
-  if (safe.length) editor.pointerMove(safe);
+  if (safe.length) {
+    relay?.move(from, safe, 1);
+    editor.pointerMove(safe);
+  }
   if (safe.length < points.length) return finishContact();
   invalidate();
 };

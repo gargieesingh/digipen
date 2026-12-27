@@ -34,6 +34,8 @@ export default class Test extends Probe {
     check(this._canvases.length === 2, "two outputs required");
     const second = Main.layoutManager.monitors.find((m) => m !== Main.layoutManager.primaryMonitor);
     click("DigiPen · Draw");
+    this._placeToolbar([second.x + 40, second.y + 120]);
+    check(this._display === second, "toolbar did not open on pointer output");
     click("Size 5");
     check(editor.toolState.widths.pen === 12, "width preset");
     click("Color 2");
