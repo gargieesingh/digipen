@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import {
   Editor,
   textFont,
@@ -17,6 +17,8 @@ import {
   type PointerSample,
   type ToolState,
 } from "@digipen/ink-engine";
+import { availableMonitors, getCurrentWindow } from "@tauri-apps/api/window";
+import { StrokeRelay, localSamples, type Segment } from "./strokeRelay";
 import { crossesToolbar, type PixelRect } from "./toolbarProtection";
 
 function toSample(e: PointerEvent): PointerSample {
@@ -91,6 +93,9 @@ export class InkController {
   private live: HTMLCanvasElement | null = null;
   private frame: number | null = null;
   private readonly laserLayer = new LaserLayer();
+  private relay?: StrokeRelay;
+  private receiving?: string;
+  private layoutVersion = 0;
   private drawing = false;
   private historyBusy = false;
   private lastOperation = 0;
@@ -146,6 +151,7 @@ export class InkController {
     };
     onResize();
     window.addEventListener("resize", onResize);
+    const stopRelay = listen<Segment>("ink-segment", ({ payload }) => this.receive(payload));
     const unlisten = listen<PixelRect[]>("toolbar-protection", (event) => {
       this.protectedRects = event.payload;
       if (this.lastPoint && this.blocked(this.lastPoint, this.lastPoint)) this.pointerUp();
@@ -153,6 +159,9 @@ export class InkController {
       this.scheduleLive();
     });
     return () => {
+      void stopRelay.then((stop) => stop());
+      this.layoutVersion++;
+      void this.relay?.finish();
       void unlisten.then((stop) => stop());
       this.releaseCapture();
       window.removeEventListener("resize", onResize);
@@ -234,7 +243,24 @@ export class InkController {
   /** Enables or disables input. Leaving draw mode mid-stroke keeps what was drawn so far. */
   setDrawing(drawing: boolean): void {
     this.drawing = drawing;
-    if (!drawing) this.pointerUp();
+    const version = ++this.layoutVersion;
+    if (drawing) {
+      const index = Number(getCurrentWindow().label.slice("overlay-".length));
+      void availableMonitors()
+        .then((screens) => {
+          if (this.layoutVersion === version)
+            this.relay = new StrokeRelay(
+              (target, segment) => emitTo(target, "ink-segment", segment),
+              screens,
+              index,
+            );
+        })
+        .catch((error) => console.error("Could not query display layout", error));
+    }
+    if (!drawing) {
+      this.pointerUp();
+      this.relay = undefined;
+    }
     if (!drawing) {
       this.lastPointerType = null;
       this.hover = null;
@@ -248,6 +274,7 @@ export class InkController {
 
   pointerDown(e: PointerEvent, target: Element): void {
     if (!this.drawing || this.historyBusy) return;
+    if (this.receiving) this.pointerUp();
     this.notePointerType(e);
     const point = toSample(e);
     if (this.blocked(point, point)) {
@@ -269,12 +296,31 @@ export class InkController {
     const info = toInfo(e);
     info.shift ||= this.externalShift;
     this.editor.setShift(info.shift);
+    this.relay?.begin(state.tool, info);
     this.editor.pointerDown(point, info);
     this.syncStrokeActive();
     this.scheduleLive();
   }
 
+  // Only the capture owner reports stroke activity to the global mode worker.
+  private receive(segment: Segment) {
+    if (!this.drawing || this.historyBusy || this.capture || this.editor.editingText) return;
+    const points = localSamples(segment, window.devicePixelRatio || 1);
+    if (segment.start) {
+      if (this.receiving) this.pointerUp();
+      if (this.editor.toolState.tool !== segment.tool || !points[0]) return;
+      this.receiving = this.group = segment.group;
+      this.hover = null;
+      this.editor.pointerDown(points.shift()!, segment.info);
+    }
+    if (this.receiving !== segment.group) return;
+    if (points.length) this.editor.pointerMove(points);
+    if (segment.end) this.pointerUp();
+    else this.scheduleLive();
+  }
+
   pointerMove(e: PointerEvent): void {
+    if (this.receiving) return;
     this.notePointerType(e);
     const point = toSample(e);
     if (!this.editor.isActive) {
@@ -291,6 +337,7 @@ export class InkController {
     const samples = (coalesced.length > 0 ? coalesced : [e]).map(toSample);
     const safe = this.safeSamples(samples, this.lastPoint ?? point);
     if (safe.length > 0) {
+      this.group = this.relay?.move(this.lastPoint ?? point, safe, window.devicePixelRatio || 1);
       this.editor.pointerMove(safe);
       this.lastPoint = safe[safe.length - 1]!;
     }
@@ -307,7 +354,9 @@ export class InkController {
 
   pointerUp(pointerId?: number): void {
     if (pointerId !== undefined && this.capture?.id !== pointerId) return;
+    if (!this.receiving) void this.relay?.finish();
     if (this.editor.isActive) this.editor.pointerUp();
+    this.group = this.receiving = undefined;
     this.releaseCapture();
     this.syncStrokeActive();
     this.scheduleLive();
