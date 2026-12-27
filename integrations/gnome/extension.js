@@ -38,7 +38,7 @@ export default class DigiPenProbe extends Extension {
       const action = (label, run) => {
         const button = new St.Button({ label, style: this._button.style });
         button.connect("clicked", () => {
-          this._editor.cancel();
+          this._editor.pointerUp(now());
           this._drawing = false;
           run(button);
           this._canvas.queue_repaint();
@@ -140,13 +140,16 @@ export default class DigiPenProbe extends Extension {
       this._input.reactive = false;
       this._input.hide();
     }
-    this._editor?.cancel();
-    if (this._drawing) this._canvas?.queue_repaint();
+    const finish = this._drawing;
     this._drawing = false;
     if (this._key) global.stage.disconnect(this._key);
     if (this._timer) GLib.Source.remove(this._timer);
     this._key = this._timer = 0;
     if (this._button) this._button.label = "DigiPen · Draw";
+    if (finish) {
+      this._editor?.pointerUp(now());
+      this._canvas?.queue_repaint();
+    }
   }
 
   _event(event) {

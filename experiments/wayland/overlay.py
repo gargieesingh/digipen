@@ -41,12 +41,14 @@ def main():
     for edge in (Layer.Edge.TOP, Layer.Edge.BOTTOM, Layer.Edge.LEFT, Layer.Edge.RIGHT):
         Layer.set_anchor(win, edge, True)
 
+    confirmed = None
+
     def region():
         if not win.get_realized():
             return
         width = win.get_allocated_width()
         height = win.get_allocated_height()
-        if ink.deadline is None:
+        if ink.deadline is None or (confirmed and not confirmed()):
             width, height = min(width, bar_width), min(height, 48)
         win.get_window().input_shape_combine_region(
             cairo.Region(cairo.RectangleInt(0, 0, width, height)), 0, 0
@@ -141,7 +143,8 @@ def main():
 
     if "shared_host" in sys.modules:
         import shared_host
-        sync, ready = shared_host.attach(win, Gdk, GLib, shared_host.source, toggle, release)
+        sync, ready, confirmed = shared_host.attach(
+            win, Gdk, GLib, shared_host.source, toggle, release, region)
     else:
         win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
                        Gdk.EventMask.POINTER_MOTION_MASK)

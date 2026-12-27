@@ -96,6 +96,15 @@ capture undone
 click 105 24
 capture redone
 click 315 24
+# Preserve the ink preceding a drag into the protected toolbar, exactly once.
+cursor set 140 270
+cursor press button1
+cursor set 140 160
+cursor set 140 60
+cursor release button1
+capture interrupted
+click 245 24
+capture recovered
 click 125 70
 click 210 70
 cursor set 420 220
@@ -121,9 +130,9 @@ for name in ("shared", "active", "live", "pen", "undone", "idle"):
     print(name, ImageChops.difference(before, frame).getbbox(), frame.getpixel((5, 5)))
 if not ImageChops.difference(image("shared"), image("active")).crop((0, 0, 70, 48)).getbbox():
     raise SystemExit("Draw button did not activate")
-for name in ("shared", "undone", "empty", "idle"):
+for name in ("shared", "undone", "empty", "recovered", "idle"):
     box = ImageChops.difference(before, image(name)).getbbox()
-    height = 92 if name in ("empty", "undone") else 48
+    height = 92 if name in ("empty", "undone", "recovered") else 48
     if not box or box[2] > 420 or box[3] > height:
         raise SystemExit(f"{name}: expected only toolbar, got {box}")
 for name in ("live", "pen"):
@@ -133,6 +142,9 @@ for name in ("live", "pen"):
             raise SystemExit(f"{name}: missing continuous stroke near {x},{y}")
 if ImageChops.difference(image("pen"), image("redone")).crop((0, 92, 800, 600)).getbbox():
     raise SystemExit("Redo changed the stroke")
+prefix = ImageChops.difference(image("interrupted"), before)
+if not prefix.crop((130, 180, 150, 245)).getbbox():
+    raise SystemExit("Crossing the toolbar discarded the safe part of a stroke")
 shape = ImageChops.difference(image("diamond"), before)
 if not shape.crop((500, 300, 540, 340)).getbbox() or shape.crop((421, 221, 441, 241)).getbbox():
     raise SystemExit("Expected a filled diamond with transparent corners")

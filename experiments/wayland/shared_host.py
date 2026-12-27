@@ -1,7 +1,7 @@
 """Optional WebKit host. Only the native window controls input capture."""
 
 
-def attach(win, Gdk, GLib, source, toggle, release):
+def attach(win, Gdk, GLib, source, toggle, release, region):
     import gi
     gi.require_version("WebKit2", "4.1")
     from gi.repository import WebKit2, GtkLayerShell as Layer
@@ -17,6 +17,8 @@ def attach(win, Gdk, GLib, source, toggle, release):
     settings.set_enable_page_cache(False)
     ready = False
     drawing = False
+    generation = 0
+    pending = None
     supports_text = (hasattr(Layer.KeyboardMode, "ON_DEMAND") and
                      getattr(Layer, "get_protocol_version", lambda: 0)() >= 4)
 
@@ -29,12 +31,16 @@ def attach(win, Gdk, GLib, source, toggle, release):
             view.grab_focus()
 
     def message(_, result):
-        nonlocal ready
+        nonlocal ready, drawing, pending
         command = result.get_js_value().to_string()
         if command == "ready":
             ready = True
             if supports_text:
                 view.run_javascript("window.enableText()", None, None, None)
+        elif pending is not None and command == f"active:{pending}":
+            pending = None
+            drawing = True
+            region()
         elif command in ("text", "pointer"):
             keyboard(command == "text")
         elif command == "exit":
@@ -44,14 +50,24 @@ def attach(win, Gdk, GLib, source, toggle, release):
         elif command == "stop":
             release()
 
+    def expire_activation(request):
+        if pending == request:
+            release()
+        return False
+
     def sync(active):
-        nonlocal drawing
-        drawing = active
+        nonlocal drawing, generation, pending
+        generation += 1
+        drawing = False
+        pending = generation if active else None
         if not active:
             keyboard(False)
         if ready:
+            # Keep the native input region toolbar-only until the renderer replies.
+            if active:
+                GLib.timeout_add(1200, expire_activation, generation)
             state = "true" if active else "false"
-            view.run_javascript(f"window.setDrawing({state})", None, None, None)
+            view.run_javascript(f"window.setDrawing({state},{generation})", None, None, None)
 
     def check():
         if not ready:
@@ -68,4 +84,4 @@ def attach(win, Gdk, GLib, source, toggle, release):
     view.load_html("""<!doctype html><meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; style-src 'unsafe-inline'"><body></body>""", None)
     GLib.timeout_add_seconds(8, check)
-    return sync, lambda: ready
+    return sync, lambda: ready, lambda: drawing

@@ -43,14 +43,23 @@ export default class Test extends Probe {
       check(editor.scene.size === 1, "redo failed");
       event.type = () => Clutter.EventType.BUTTON_PRESS;
       this._event(event);
+      event.type = () => Clutter.EventType.MOTION;
+      event.get_coords = () => [390, 360];
+      this._event(event);
+      this._stop();
       this._stop();
       check(!input.visible && !input.reactive && this._canvas.visible, "release failed");
-      check(!editor.liveStroke && editor.scene.size === 1, "stop lost a committed edit");
+      check(!editor.liveStroke && editor.scene.size === 2, "stop lost or duplicated ink");
       check(!this._timer && !this._key, "stale hooks");
       this._toggle();
+      event.type = () => Clutter.EventType.BUTTON_PRESS;
+      this._event(event);
       this._test = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 17000, () => {
         this._test = 0;
         check(!input.visible && !input.reactive && !this._key, "timeout failed");
+        check(!editor.liveStroke && editor.scene.size === 3, "timeout lost the stroke");
+        this._history.undo(editor);
+        check(editor.scene.size === 2, "interrupted stroke must be undoable");
         check(this._painted, "no shared outline reached Cairo");
         this._toggle();
         this.disable();

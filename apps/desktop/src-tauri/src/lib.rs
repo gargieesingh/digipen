@@ -58,6 +58,7 @@ pub fn run() {
             tool_state::update_tool_state,
             windows_mgr::resize_toolbar,
             history::history_push,
+            history::history_ready,
             history::undo,
             history::redo,
             history::get_history_state,
