@@ -12,7 +12,7 @@ node apps/desktop/build-gnome.mjs
 uuid=digipen-probe@gargieesingh.github.io
 dest="$HOME/.local/share/gnome-shell/extensions/$uuid"
 mkdir -p "$(dirname "$dest")"
-mkdir "$dest" && cp integrations/gnome/{metadata.json,extension.js,renderer.js,dist/ink.js} "$dest/"
+mkdir "$dest" && cp integrations/gnome/{metadata.json,extension.js,renderer.js,toolbar.js,dist/ink.js} "$dest/"
 ```
 
 Log out and back into the test account. Run

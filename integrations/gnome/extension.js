@@ -4,7 +4,8 @@ import St from "gi://St";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
-import { Editor, LocalHistory, nextInkColor, nextInkWidth } from "./ink.js";
+import { Editor, LocalHistory, TEXT_LINE_HEIGHT } from "./ink.js";
+import { createToolbar } from "./toolbar.js";
 
 import { InkRenderer, measureLine } from "./renderer.js";
 
@@ -28,59 +29,24 @@ export default class DigiPenProbe extends Extension {
       this._canvas.connect("repaint", () => this._paint());
       this._input = new St.Widget({ reactive: false, visible: false });
       this._input.connect("event", (_, event) => this._event(event));
-      this._button = new St.Button({
-        label: "DigiPen · Draw",
-        style: "background-color: #172137; color: white; border-radius: 12px; padding: 10px;",
-      });
-      this._button.connect("clicked", () => this._toggle());
-      this._bar = new St.BoxLayout();
-      this._bar.add_child(this._button);
-      const action = (label, run) => {
-        const button = new St.Button({ label, style: this._button.style });
-        button.connect("clicked", () => {
+      const editor = this._editor;
+      this._toolbar = createToolbar(editor, {
+        run: (action) => {
           this._finish();
           this._commitLabel();
-          run(button);
+          action();
           this._canvas.queue_repaint();
-        });
-        this._bar.add_child(button);
-      };
-      const editor = this._editor;
-      action("pen", (button) => {
-        const tools = ["pen", "highlighter", "eraser"];
-        const tool = tools[(tools.indexOf(editor.toolState.tool) + 1) % tools.length];
-        editor.setToolState({ ...editor.toolState, tool });
-        button.label = tool;
+        },
+        toggle: () => this._toggle(),
+        undo: () => this._history.undo(editor),
+        redo: () => this._history.redo(editor),
+        clear: () => {
+          editor.clearAll();
+          this._clearLaser();
+        },
       });
-      action("Shape", () => {
-        const kinds = ["cloud", "square", "circle", "triangle", "diamond", "line", "arrow"];
-        const state = editor.toolState;
-        const index = state.tool === "shape" ? (kinds.indexOf(state.shape) + 1) % kinds.length : 0;
-        editor.setToolState({ ...state, tool: "shape", shape: kinds[index] });
-      });
-      action("Style", () => {
-        const state = editor.toolState;
-        editor.setToolState({
-          ...state,
-          filled: !state.filled && !state.sketch,
-          sketch: state.filled,
-        });
-      });
-      action("Color", () => {
-        const state = editor.toolState;
-        editor.setToolState({ ...state, color: nextInkColor(state.color) });
-      });
-      action("Size", () => editor.setToolState(nextInkWidth(editor.toolState)));
-      action("Text", () => editor.setToolState({ ...editor.toolState, tool: "text" }));
-      action("Laser", () => editor.setToolState({ ...editor.toolState, tool: "laser" }));
-      action("Select", () => editor.setToolState({ ...editor.toolState, tool: "select" }));
-      action("Delete", () => editor.deleteSelection());
-      action("Undo", () => this._history.undo(editor));
-      action("Redo", () => this._history.redo(editor));
-      action("Clear", () => {
-        editor.clearAll();
-        this._clearLaser();
-      });
+      this._bar = this._toolbar.bar;
+      this._button = this._toolbar.toggle;
       Main.layoutManager.addTopChrome(this._canvas);
       Main.layoutManager.addTopChrome(this._input);
       Main.layoutManager.addTopChrome(this._bar);
@@ -99,7 +65,7 @@ export default class DigiPenProbe extends Extension {
     if (this._overview) Main.overview.disconnect(this._overview);
     this._monitors = this._overview = 0;
     this._bar?.destroy();
-    this._bar = null;
+    this._bar = this._toolbar = null;
     this._input?.destroy();
     this._input = null;
     this._canvas?.destroy();
@@ -189,7 +155,7 @@ export default class DigiPenProbe extends Extension {
     const monitor = Main.layoutManager.primaryMonitor;
     const entry = new St.Entry({
       can_focus: true,
-      style: `font: ${fontSize}px Sans; color: ${color}; padding: 4px; border: 1px solid #6495ed;`,
+      style: `font-size: ${fontSize}px; font-family: Sans; color: ${color}; padding: 4px; border: 1px solid #6495ed;`,
     });
     this._entry = entry;
     const field = entry.clutter_text;
@@ -201,7 +167,7 @@ export default class DigiPenProbe extends Extension {
       const lines = value.split("\n");
       const widest = Math.max(100, ...lines.map((line) => measureLine(line, fontSize)));
       const width = Math.min(monitor.width, widest + 20);
-      const height = Math.min(monitor.height / 2, lines.length * fontSize * 1.25 + 16);
+      const height = Math.min(monitor.height / 2, lines.length * fontSize * TEXT_LINE_HEIGHT + 16);
       const x = Math.max(monitor.x, Math.min(at.x - 5, monitor.x + monitor.width - width));
       const y = Math.max(monitor.y, Math.min(at.y - 5, monitor.y + monitor.height - height));
       entry.set_position(x, y);

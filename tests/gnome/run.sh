@@ -22,7 +22,7 @@ export LIBGL_ALWAYS_SOFTWARE=1 GSETTINGS_BACKEND=keyfile
 uuid=digipen-probe@gargieesingh.github.io
 dest="$HOME/.local/share/gnome-shell/extensions/$uuid"
 mkdir -p "$dest"
-cp integrations/gnome/{dist/ink.js,renderer.js,metadata.json} "$dest/"
+cp integrations/gnome/{dist/ink.js,renderer.js,toolbar.js,metadata.json} "$dest/"
 cp integrations/gnome/extension.js "$dest/probe.js"
 cp tests/gnome/probe.js "$dest/extension.js"
 gsettings set org.gnome.shell enabled-extensions "['$uuid']"
