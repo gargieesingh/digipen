@@ -91,6 +91,9 @@ export class InkController {
   private live: HTMLCanvasElement | null = null;
   private frame: number | null = null;
   private drawing = false;
+  private historyBusy = false;
+  private lastOperation = 0;
+  private deferred: (() => void)[] = [];
   private lastPointerType: string | null = null;
   private protectedRects: PixelRect[] = [];
   private capture: { target: Element; id: number } | null = null;
@@ -162,6 +165,10 @@ export class InkController {
   }
 
   setToolState(state: ToolState): void {
+    if (this.historyBusy) {
+      this.deferred.push(() => this.setToolState(state));
+      return;
+    }
     // Both the toolbar and the pen's eraser button always remove whole strokes.
     if (state.tool !== this.editor.toolState.tool) this.hover = null;
     this.editor.setToolState({ ...state, eraserMode: "stroke" });
@@ -175,6 +182,10 @@ export class InkController {
 
   /** Clears this overlay's ink as part of a multi-monitor "Clear all" step. */
   clearAll(group: string): void {
+    if (this.historyBusy) {
+      this.deferred.push(() => this.clearAll(group));
+      return;
+    }
     this.group = group;
     try {
       this.editor.clearAll();
@@ -188,6 +199,7 @@ export class InkController {
 
   /** Double-click: edits the text under the pointer. */
   doubleClick(e: MouseEvent): void {
+    if (this.historyBusy) return;
     const point = { x: e.clientX, y: e.clientY };
     if (this.drawing && !this.blocked(point, point) && this.editor.doubleClick(point)) {
       this.scheduleLive();
@@ -207,6 +219,10 @@ export class InkController {
 
   /** Deletes this overlay's selection (Delete key or the toolbar's delete button). */
   deleteSelection(): void {
+    if (this.historyBusy) {
+      this.deferred.push(() => this.deleteSelection());
+      return;
+    }
     this.editor.deleteSelection();
   }
 
@@ -226,7 +242,7 @@ export class InkController {
   }
 
   pointerDown(e: PointerEvent, target: Element): void {
-    if (!this.drawing) return;
+    if (!this.drawing || this.historyBusy) return;
     this.notePointerType(e);
     const point = toSample(e);
     if (this.blocked(point, point)) {
@@ -363,13 +379,32 @@ export class InkController {
     }
   }
 
-  /** Undoes or redoes one of this overlay's changes (sent by the global history). */
-  applyHistory(changeId: string, direction: "undo" | "redo"): void {
-    const done = direction === "undo" ? this.editor.undo(changeId) : this.editor.redo(changeId);
-    if (!done) return;
-    this.syncStrokeActive();
-    this.redrawCommitted();
-    this.scheduleLive();
+  /** Reserve this scene while the other monitors check their part of the same edit. */
+  async applyHistory(operation: number, changeId: string, direction: "undo" | "redo") {
+    if (operation <= this.lastOperation) return;
+    this.lastOperation = operation;
+    const ready =
+      !this.historyBusy &&
+      !this.editor.isActive &&
+      !this.editor.editingText &&
+      this.editor.canApplyHistory(changeId, direction);
+    if (ready) this.historyBusy = true;
+    try {
+      const accepted = await invoke<boolean>("history_ready", { operation, changeId, ready });
+      if (!ready || !accepted) return;
+      if (direction === "undo") this.editor.undo(changeId);
+      else this.editor.redo(changeId);
+      this.syncStrokeActive();
+      this.redrawCommitted();
+      this.scheduleLive();
+    } catch (error) {
+      console.error("Could not confirm history operation", error);
+    } finally {
+      if (ready) {
+        this.historyBusy = false;
+        for (const apply of this.deferred.splice(0)) apply();
+      }
+    }
   }
 
   redrawCommitted(): void {

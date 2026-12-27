@@ -50,7 +50,7 @@ export function InkSurface({ toolState, drawing }: InkSurfaceProps) {
   useEffect(() => {
     // Only this overlay receives history events for its own changes.
     const unlisten = listen<HistoryApply>(HISTORY_APPLY_EVENT, (e) =>
-      controller.applyHistory(e.payload.changeId, e.payload.direction),
+      controller.applyHistory(e.payload.operation, e.payload.changeId, e.payload.direction),
     );
     return () => void unlisten.then((stop) => stop());
   }, [controller]);

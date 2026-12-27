@@ -5,7 +5,11 @@
 //! happened. Edits that touch several monitors at once (Clear all) share a group and count
 //! as one step.
 
-use std::{collections::VecDeque, sync::Mutex};
+use std::{
+    collections::VecDeque,
+    sync::{mpsc, Mutex},
+    time::Duration,
+};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
@@ -34,6 +38,8 @@ struct Entry {
 pub struct History {
     undo: VecDeque<Entry>,
     redo: Vec<Entry>,
+    serial: u64,
+    pending: Option<Pending>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -53,14 +59,83 @@ pub enum Direction {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ApplyPayload<'a> {
+    operation: u64,
     change_id: &'a str,
     direction: Direction,
 }
 
+// A group is reserved until all windows confirm that their local record exists.
+// Dropping an incomplete reservation closes all replies without moving either stack.
+#[derive(Debug)]
+struct Pending {
+    operation: u64,
+    direction: Direction,
+    waiting: Vec<Part>,
+    replies: Vec<mpsc::Sender<()>>,
+}
+
 impl History {
+    fn reserve(&mut self, direction: Direction) -> Option<(u64, Entry)> {
+        if self.pending.is_some() {
+            return None;
+        }
+        let entry = match direction {
+            Direction::Undo => self.undo.back(),
+            Direction::Redo => self.redo.last(),
+        }?
+        .clone();
+        self.serial += 1;
+        self.pending = Some(Pending {
+            operation: self.serial,
+            direction,
+            waiting: entry.parts.clone(),
+            replies: Vec::new(),
+        });
+        Some((self.serial, entry))
+    }
+
+    fn abort(&mut self, operation: u64) -> bool {
+        if self.pending.as_ref().map(|p| p.operation) != Some(operation) {
+            return false;
+        }
+        self.pending = None;
+        true
+    }
+
+    fn confirm(&mut self, operation: u64, part: Part, ready: bool, reply: mpsc::Sender<()>) {
+        let Some(pending) = self.pending.as_mut() else {
+            return;
+        };
+        if pending.operation != operation {
+            return;
+        }
+        let Some(index) = pending.waiting.iter().position(|item| item == &part) else {
+            return;
+        };
+        if !ready {
+            self.pending = None;
+            return;
+        }
+        pending.waiting.swap_remove(index);
+        pending.replies.push(reply);
+        if pending.waiting.is_empty() {
+            let Some(done) = self.pending.take() else {
+                return;
+            };
+            match done.direction {
+                Direction::Undo => self.undo(),
+                Direction::Redo => self.redo(),
+            };
+            for sender in done.replies {
+                let _ = sender.send(());
+            }
+        }
+    }
+
     /// Records a new change. A change with the same group as the latest entry joins it.
     /// Any new change makes the redo stack obsolete.
     pub fn push(&mut self, window: &str, change_id: &str, group: Option<&str>) {
+        self.pending = None;
         self.redo.clear();
         let part = Part {
             window: window.to_owned(),
@@ -94,14 +169,15 @@ impl History {
     }
 
     pub fn clear(&mut self) {
+        self.pending = None;
         self.undo.clear();
         self.redo.clear();
     }
 
     pub fn state(&self) -> HistoryState {
         HistoryState {
-            can_undo: !self.undo.is_empty(),
-            can_redo: !self.redo.is_empty(),
+            can_undo: self.pending.is_none() && !self.undo.is_empty(),
+            can_redo: self.pending.is_none() && !self.redo.is_empty(),
         }
     }
 }
@@ -163,29 +239,63 @@ fn step(app: &AppHandle, direction: Direction) {
     let Some(history) = app.try_state::<SharedHistory>() else {
         return;
     };
-    let result = history.0.lock().ok().map(|mut h| {
-        let entry = match direction {
-            Direction::Undo => h.undo(),
-            Direction::Redo => h.redo(),
-        };
-        (entry, h.state())
-    });
-    let Some((entry, state)) = result else {
+    let reservation = history.0.lock().ok().and_then(|mut h| h.reserve(direction));
+    let Some((operation, entry)) = reservation else {
         return;
     };
-    if let Some(entry) = entry {
-        for part in &entry.parts {
-            let payload = ApplyPayload {
-                change_id: &part.change_id,
-                direction,
-            };
-            let target = EventTarget::webview_window(part.window.clone());
-            if let Err(err) = app.emit_to(target, HISTORY_APPLY_EVENT, payload) {
-                eprintln!("DigiPen: failed to send {direction:?}: {err}");
-            }
+    broadcast_state(app, get_history_state(history));
+    for part in &entry.parts {
+        let payload = ApplyPayload {
+            operation,
+            change_id: &part.change_id,
+            direction,
+        };
+        let target = EventTarget::webview_window(part.window.clone());
+        if app.emit_to(target, HISTORY_APPLY_EVENT, payload).is_err() {
+            expire(app, operation);
+            return;
         }
     }
-    broadcast_state(app, state);
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(2));
+        expire(&handle, operation);
+    });
+}
+
+fn expire(app: &AppHandle, operation: u64) {
+    let Some(history) = app.try_state::<SharedHistory>() else {
+        return;
+    };
+    if history.0.lock().is_ok_and(|mut h| h.abort(operation)) {
+        eprintln!("DigiPen: history request {operation} timed out or failed");
+        broadcast_state(app, get_history_state(history));
+    }
+}
+
+#[tauri::command]
+pub async fn history_ready(
+    app: AppHandle,
+    window: WebviewWindow,
+    operation: u64,
+    change_id: String,
+    ready: bool,
+) -> bool {
+    let (tx, rx) = mpsc::channel();
+    let part = Part {
+        window: window.label().to_owned(),
+        change_id,
+    };
+    let history = app.state::<SharedHistory>();
+    if let Ok(mut h) = history.0.lock() {
+        h.confirm(operation, part, ready, tx);
+    } else {
+        return false;
+    }
+    broadcast_state(&app, get_history_state(history));
+    tauri::async_runtime::spawn_blocking(move || rx.recv().is_ok())
+        .await
+        .unwrap_or(false)
 }
 
 fn broadcast_state(app: &AppHandle, state: HistoryState) {
@@ -287,6 +397,33 @@ mod tests {
         assert!(h.redo().is_none());
         assert_eq!(ids(h.undo()), vec![pair("right", "text")]);
         assert_eq!(ids(h.undo()), vec![pair("left", "pen")]);
+    }
+
+    #[test]
+    fn grouped_history_waits_for_every_target_and_rejects_stale_replies() {
+        let mut h = History::default();
+        h.push("left", "one", Some("clear"));
+        h.push("right", "two", Some("clear"));
+        let (op, entry) = h.reserve(Direction::Undo).unwrap();
+        let (tx, rx) = mpsc::channel();
+        h.confirm(op, entry.parts[0].clone(), true, tx);
+        assert!(!h.state().can_undo);
+        assert!(h.reserve(Direction::Undo).is_none());
+        h.confirm(op, entry.parts[0].clone(), true, mpsc::channel().0);
+        assert!(h.redo.is_empty());
+        h.confirm(op, entry.parts[1].clone(), false, mpsc::channel().0);
+        assert!(rx.recv().is_err());
+        assert!(h.state().can_undo);
+        let (retry, _) = h.reserve(Direction::Undo).unwrap();
+        assert!(!h.abort(op));
+        assert!(h.abort(retry));
+        let (last, _) = h.reserve(Direction::Undo).unwrap();
+        let (tx, rx) = mpsc::channel();
+        h.confirm(last, entry.parts[0].clone(), true, tx);
+        h.confirm(last, entry.parts[1].clone(), true, mpsc::channel().0);
+        assert!(rx.recv().is_ok());
+        assert!(h.state().can_redo);
+        assert!(!h.state().can_undo);
     }
 
     #[test]

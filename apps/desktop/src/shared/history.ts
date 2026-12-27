@@ -12,6 +12,7 @@ export interface HistoryState {
 }
 
 export interface HistoryApply {
+  operation: number;
   changeId: string;
   direction: "undo" | "redo";
 }

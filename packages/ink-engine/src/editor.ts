@@ -126,6 +126,8 @@ export class Editor {
   private state: ToolState = DEFAULT_TOOL_STATE;
   private gesture: Gesture | null = null;
   private readonly changes = new Map<string, Change>();
+  // Redo records become unreachable on the next edit, even when the undo stack is short.
+  private readonly undone = new Set<string>();
   private shift = false;
   private selected = new Set<string>();
   private textEdit: TextEditRequest | null = null;
@@ -443,11 +445,16 @@ export class Editor {
     }
   }
 
+  canApplyHistory(id: string, direction: "undo" | "redo"): boolean {
+    return this.changes.has(id) && this.undone.has(id) === (direction === "redo");
+  }
+
   /** Reverts one of this editor's changes. Returns false if it is unknown. */
   undo(changeId: string): boolean {
     const change = this.changes.get(changeId);
-    if (!change) return false;
+    if (!change || this.undone.has(changeId)) return false;
     this.cancel();
+    this.undone.add(changeId);
     revertChange(this.scene, change);
     this.dropMissingFromSelection();
     return true;
@@ -456,8 +463,9 @@ export class Editor {
   /** Re-applies one of this editor's changes. Returns false if it is unknown. */
   redo(changeId: string): boolean {
     const change = this.changes.get(changeId);
-    if (!change) return false;
+    if (!change || !this.undone.has(changeId)) return false;
     this.cancel();
+    this.undone.delete(changeId);
     applyChange(this.scene, change);
     this.dropMissingFromSelection();
     return true;
@@ -658,6 +666,8 @@ export class Editor {
   }
 
   private remember(change: Change): void {
+    for (const id of this.undone) this.changes.delete(id);
+    this.undone.clear();
     this.changes.set(change.id, change);
     if (this.changes.size > REMEMBERED_CHANGES) {
       const oldest = this.changes.keys().next().value;
