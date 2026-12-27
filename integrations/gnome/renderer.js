@@ -1,5 +1,11 @@
 import Cairo from "cairo";
-import { drawShape, elementOutline, HIGHLIGHTER_OPACITY, strokeOutline } from "./ink.js";
+import {
+  drawSelection,
+  drawShape,
+  elementOutline,
+  HIGHLIGHTER_OPACITY,
+  strokeOutline,
+} from "./ink.js";
 
 function source(ctx, color, alpha) {
   const rgb = color
@@ -90,6 +96,22 @@ class CairoPaths {
     this.ctx.fill();
   }
 
+  setLineDash(pattern) {
+    this.ctx.setDash(pattern, 0);
+  }
+
+  strokeRect(x, y, w, h) {
+    this.beginPath();
+    this.ctx.rectangle(x, y, w, h);
+    this.stroke();
+  }
+
+  fillRect(x, y, w, h) {
+    this.beginPath();
+    this.ctx.rectangle(x, y, w, h);
+    this.fill();
+  }
+
   stroke() {
     source(this.ctx, this.strokeStyle, this.globalAlpha);
     this.ctx.setLineWidth(this.lineWidth);
@@ -123,5 +145,7 @@ export class InkRenderer {
       const outline = strokeOutline(live.points, { ...live, complete: false });
       fillInk(ctx, outline, live.color, live.tool);
     }
+    const box = editor.selectionBBox;
+    if (box) drawSelection(paths, box);
   }
 }

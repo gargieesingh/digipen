@@ -65,6 +65,8 @@ export default class DigiPenProbe extends Extension {
         editor.setToolState({ ...state, color: nextInkColor(state.color) });
       });
       action("Size", () => editor.setToolState(nextInkWidth(editor.toolState)));
+      action("Select", () => editor.setToolState({ ...editor.toolState, tool: "select" }));
+      action("Delete", () => editor.deleteSelection());
       action("Undo", () => this._history.undo(editor));
       action("Redo", () => this._history.redo(editor));
       action("Clear", () => editor.clearAll());
@@ -176,17 +178,22 @@ export default class DigiPenProbe extends Extension {
         const [ok, x, y] = this._canvas.transform_stage_point(...event.get_coords());
         if (!ok) return Clutter.EVENT_STOP;
         const point = { x, y, pressure: 0.5, time: now() };
+        const shift = Boolean(event.get_state?.() & Clutter.ModifierType.SHIFT_MASK);
         if (down) {
           // Bound work on the Shell thread without silently dropping older strokes.
-          if (editor.scene.size >= 64 && editor.toolState.tool !== "eraser") {
+          if (
+            editor.scene.size >= 64 &&
+            ["pen", "highlighter", "shape"].includes(editor.toolState.tool)
+          ) {
             this._button.label = "Clear or undo";
             return Clutter.EVENT_STOP;
           }
           const pointerType = event.get_device_tool() ? "pen" : "mouse";
-          editor.pointerDown(point, { pointerType, shift: false });
-          this._drawing = true;
+          editor.pointerDown(point, { pointerType, shift });
+          this._drawing = editor.isActive;
           this._button.label = "Stop · Esc";
         } else {
+          editor.setShift(shift);
           editor.pointerMove([point]);
           if (editor.liveStroke?.points.length >= 2048) {
             editor.pointerUp(now());
