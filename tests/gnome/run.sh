@@ -28,7 +28,7 @@ cp tests/gnome/probe.js "$dest/extension.js"
 gsettings set org.gnome.shell enabled-extensions "['$uuid']"
 gsettings set org.gnome.shell disable-user-extensions false
 log="$XDG_RUNTIME_DIR/shell.log"
-gnome-shell --wayland --headless --virtual-monitor=1024x768 >"$log" 2>&1 &
+gnome-shell --wayland --headless --virtual-monitor=1024x768 --virtual-monitor=800x600 >"$log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; cat "$log"' EXIT
 for _ in {1..65}; do

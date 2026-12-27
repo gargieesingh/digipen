@@ -33,6 +33,7 @@ export function createToolbar(editor, actions) {
     button.connect("clicked", () => {
       actions.run(run);
       refresh();
+      actions.fit();
     });
     if (selected)
       refreshers.push((state) => {

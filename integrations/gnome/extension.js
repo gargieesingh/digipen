@@ -11,6 +11,15 @@ import { InkRenderer, measureLine } from "./renderer.js";
 
 const now = () => GLib.get_monotonic_time() / 1000;
 
+// Inspect only events delivered to the explicitly enabled overlay. A mouse
+// must never claim a tablet's pressure axis or take over a pen drag.
+export function pressureOf(event, tool) {
+  const flag = Clutter.InputAxisFlags?.PRESSURE;
+  if (flag && tool.get_axes && !(tool.get_axes() & flag)) return 0.5;
+  const pressure = event.get_axes?.()?.[Clutter.InputAxis.PRESSURE];
+  return Number.isFinite(pressure) && pressure >= 0 && pressure <= 1 ? pressure : 0.5;
+}
+
 export default class DigiPenProbe extends Extension {
   enable() {
     this._history = new LocalHistory();
@@ -25,8 +34,8 @@ export default class DigiPenProbe extends Extension {
     this._timer = 0;
     this._drawing = false;
     try {
-      this._canvas = new St.DrawingArea({ reactive: false });
-      this._canvas.connect("repaint", () => this._paint());
+      this._canvases = [];
+      this._surface = new St.Widget({ reactive: false, layout_manager: new Clutter.FixedLayout() });
       this._input = new St.Widget({ reactive: false, visible: false });
       this._input.connect("event", (_, event) => this._event(event));
       const editor = this._editor;
@@ -35,8 +44,9 @@ export default class DigiPenProbe extends Extension {
           this._finish();
           this._commitLabel();
           action();
-          this._canvas.queue_repaint();
+          this._redraw();
         },
+        fit: () => this._fitToolbar(),
         toggle: () => this._toggle(),
         undo: () => this._history.undo(editor),
         redo: () => this._history.redo(editor),
@@ -47,7 +57,7 @@ export default class DigiPenProbe extends Extension {
       });
       this._bar = this._toolbar.bar;
       this._button = this._toolbar.toggle;
-      Main.layoutManager.addTopChrome(this._canvas);
+      Main.layoutManager.addTopChrome(this._surface);
       Main.layoutManager.addTopChrome(this._input);
       Main.layoutManager.addTopChrome(this._bar);
       this._position();
@@ -68,31 +78,62 @@ export default class DigiPenProbe extends Extension {
     this._bar = this._toolbar = null;
     this._input?.destroy();
     this._input = null;
-    this._canvas?.destroy();
-    this._canvas = this._button = null;
+    this._surface?.destroy();
+    this._surface = this._button = null;
+    this._canvases = [];
     this._editor = this._history = this._renderer = null;
   }
 
+  _redraw() {
+    for (const canvas of this._canvases ?? []) canvas.queue_repaint();
+  }
+
   _position() {
+    // Release first, including drafts and any active drag, even on unplug.
     this._stop();
-    const monitor = Main.layoutManager.primaryMonitor;
-    if (!monitor) {
+    this._surface.destroy_all_children();
+    this._canvases = [];
+    const primary = Main.layoutManager.primaryMonitor;
+    const screens = Main.layoutManager.monitors;
+    if (!primary || !screens.length) {
       this._bar.hide();
-      this._canvas.hide();
+      this._surface.hide();
       return;
     }
-    const { x, y, width, height } = monitor;
-    this._canvas.set_position(x, y);
-    this._canvas.set_size(width, height);
-    this._input.set_position(x, y);
-    this._input.set_size(width, height);
-    this._canvas.show();
-    this._canvas.queue_repaint();
-    this._bar.set_position(x + 16, y + Main.panel.height + 12);
+    const left = Math.min(...screens.map((s) => s.x));
+    const top = Math.min(...screens.map((s) => s.y));
+    const right = Math.max(...screens.map((s) => s.x + s.width));
+    const bottom = Math.max(...screens.map((s) => s.y + s.height));
+    for (const actor of [this._surface, this._input]) {
+      actor.set_position(left, top);
+      actor.set_size(right - left, bottom - top);
+    }
+    // One scene in logical stage units. Never allocate a Cairo buffer for the gaps.
+    for (const screen of screens) {
+      const canvas = new St.DrawingArea({ reactive: false });
+      canvas.set_position(screen.x - left, screen.y - top);
+      canvas.set_size(screen.width, screen.height);
+      canvas.connect("repaint", () => this._paint(canvas, screen));
+      this._surface.add_child(canvas);
+      this._canvases.push(canvas);
+    }
+    this._surface.show();
+    this._bar.set_position(primary.x + 8, primary.y + Main.panel.height + 8);
     this._bar.show();
+    this._fitToolbar();
+    this._redraw();
+  }
+
+  _fitToolbar() {
+    const primary = Main.layoutManager.primaryMonitor;
+    if (!primary) return;
+    const [, natural] = this._bar.get_preferred_width(-1);
+    const scale = Math.min(1, (primary.width - 16) / Math.max(1, natural));
+    this._bar.set_scale(scale, scale);
   }
 
   _toggle() {
+    if (!this._canvases.length) return;
     if (this._input.reactive) {
       this._stop();
       return;
@@ -137,7 +178,7 @@ export default class DigiPenProbe extends Extension {
     if (!draft) return;
     const original = this._editor.scene.get(draft.id);
     this._editor.commitText(cancel ? (original?.text ?? "") : draft.text);
-    this._canvas.queue_repaint();
+    this._redraw();
   }
 
   _edit(request) {
@@ -152,7 +193,10 @@ export default class DigiPenProbe extends Extension {
     }
     if (!request) return;
     const { at, fontSize, color, text } = request;
-    const monitor = Main.layoutManager.primaryMonitor;
+    const monitor =
+      Main.layoutManager.monitors.find(
+        (m) => at.x >= m.x && at.x < m.x + m.width && at.y >= m.y && at.y < m.y + m.height,
+      ) ?? Main.layoutManager.primaryMonitor;
     const entry = new St.Entry({
       can_focus: true,
       style: `font-size: ${fontSize}px; font-family: Sans; color: ${color}; padding: 4px; border: 1px solid #6495ed;`,
@@ -198,13 +242,14 @@ export default class DigiPenProbe extends Extension {
   _finish() {
     if (!this._drawing) return;
     this._drawing = false;
+    this._device = null;
     this._editor.pointerUp(now());
     const trail = this._editor.laser;
     if (!trail.visible.length || this._fade) return;
     this._fade = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
       const time = now();
       const alive = trail.prune(time);
-      if (trail.opacity(time) < 1) this._canvas.queue_repaint();
+      if (trail.opacity(time) < 1) this._redraw();
       if (alive) return GLib.SOURCE_CONTINUE;
       this._fade = this._laserSamples = 0;
       return GLib.SOURCE_REMOVE;
@@ -224,7 +269,7 @@ export default class DigiPenProbe extends Extension {
     this._finish();
     this._commitLabel();
     this._clearLaser();
-    this._canvas?.queue_repaint();
+    this._redraw();
   }
 
   _event(event) {
@@ -232,6 +277,8 @@ export default class DigiPenProbe extends Extension {
     try {
       const type = event.type();
       const editor = this._editor;
+      if (this._drawing && this._device !== event.get_source_device?.())
+        return Clutter.EVENT_PROPAGATE;
       if (type === Clutter.EventType.BUTTON_RELEASE && event.get_button() === 1) {
         this._finish();
       } else {
@@ -239,9 +286,9 @@ export default class DigiPenProbe extends Extension {
         if (!down && (type !== Clutter.EventType.MOTION || !this._drawing)) {
           return Clutter.EVENT_PROPAGATE;
         }
-        const [ok, x, y] = this._canvas.transform_stage_point(...event.get_coords());
-        if (!ok) return Clutter.EVENT_STOP;
-        const point = { x, y, pressure: 0.5, time: now() };
+        const [x, y] = event.get_coords();
+        const pen = event.get_device_tool?.();
+        const point = { x, y, pressure: pen ? pressureOf(event, pen) : 0.5, time: now() };
         const shift = Boolean(event.get_state?.() & Clutter.ModifierType.SHIFT_MASK);
         if (editor.toolState.tool === "laser" && ++this._laserSamples > 2048) {
           this._stop();
@@ -256,24 +303,24 @@ export default class DigiPenProbe extends Extension {
             this._button.label = "Clear or undo";
             return Clutter.EVENT_STOP;
           }
-          const pointerType = event.get_device_tool() ? "pen" : "mouse";
+          const pointerType = pen ? "pen" : "mouse";
           if (editor.scene.size >= 64 && editor.toolState.tool === "text" && !editor.editingText) {
             if (!editor.doubleClick(point)) this._button.label = "Clear or undo";
             return Clutter.EVENT_STOP;
           }
           editor.pointerDown(point, { pointerType, shift });
           this._drawing = editor.isActive;
+          this._device = this._drawing ? event.get_source_device?.() : null;
           this._button.label = "Stop · Esc";
         } else {
           editor.setShift(shift);
           editor.pointerMove([point]);
           if (editor.liveStroke?.points.length >= 2048) {
-            editor.pointerUp(now());
             this._stop();
           }
         }
       }
-      this._canvas.queue_repaint();
+      this._redraw();
       return Clutter.EVENT_STOP;
     } catch (error) {
       this._stop();
@@ -282,12 +329,13 @@ export default class DigiPenProbe extends Extension {
     }
   }
 
-  _paint() {
-    const ctx = this._canvas.get_context();
+  _paint(canvas, screen) {
+    const ctx = canvas.get_context();
     try {
+      ctx.translate(-screen.x, -screen.y);
       this._renderer.paint(ctx, this._editor, now());
     } catch (error) {
-      this._stop();
+      if (this._input?.reactive) this._stop();
       console.error(error);
     } finally {
       ctx.$dispose();
