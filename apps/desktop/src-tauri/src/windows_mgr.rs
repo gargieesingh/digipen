@@ -69,7 +69,7 @@ pub fn overlay_label(index: usize) -> String {
 
 /// Creates every DigiPen window: one overlay per monitor plus the hidden toolbar.
 pub fn create_all(app: &AppHandle) -> tauri::Result<()> {
-    create_overlays(app)?;
+    sync_overlays(app)?;
     create_toolbar(app)
 }
 
@@ -89,19 +89,50 @@ pub fn destroy_all(app: &AppHandle) {
     }
 }
 
-/// Creates one transparent, click-through overlay covering each connected monitor.
-fn create_overlays(app: &AppHandle) -> tauri::Result<()> {
-    for (index, monitor) in app.available_monitors()?.iter().enumerate() {
-        create_overlay(app, index, monitor)?;
+/// Re-read Extend mode before input capture. Reuse the WebViews (and their
+/// history) when displays move or disconnect instead of destroying their ink.
+fn sync_overlays(app: &AppHandle) -> tauri::Result<usize> {
+    let monitors = app.available_monitors()?;
+    for (index, monitor) in monitors.iter().enumerate() {
+        let Some(window) = app.get_webview_window(&overlay_label(index)) else {
+            create_overlay(app, index, monitor)?;
+            continue;
+        };
+        let moved = window.outer_position()? != *monitor.position();
+        if moved {
+            window.set_position(*monitor.position())?;
+        }
+        if moved || window.inner_size()? != *monitor.size() {
+            window.set_size(*monitor.size())?;
+        }
+        if !window.is_visible()? {
+            window.show()?;
+        }
     }
-    Ok(())
+    Ok(monitors.len())
+}
+
+fn detached(label: &str, count: usize) -> bool {
+    label
+        .strip_prefix("overlay-")
+        .and_then(|id| id.parse::<usize>().ok())
+        .is_some_and(|index| index >= count)
 }
 
 /// Switches every overlay between pass-through (true) and capturing input (false).
 pub fn set_overlays_click_through(app: &AppHandle, click_through: bool) -> tauri::Result<()> {
+    let count = if click_through {
+        usize::MAX
+    } else {
+        sync_overlays(app)?
+    };
     let overlays = app.webview_windows();
     let targets = overlays.iter().filter(|(id, _)| id.starts_with("overlay-"));
-    try_all(targets.map(|(_, window)| {
+    try_all(targets.map(|(label, window)| {
+        if detached(label, count) {
+            window.hide()?;
+            return platform::set_overlay_click_through(window, true);
+        }
         #[cfg(windows)]
         let result = platform::switch_input(window, click_through);
         #[cfg(not(windows))]
@@ -326,6 +357,15 @@ fn toolbar_position(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extending_and_detaching_displays_keeps_only_live_targets() {
+        assert!(!detached("overlay-0", 1));
+        assert!(detached("overlay-1", 1));
+        assert!(!detached("overlay-1", 2));
+        assert!(detached("overlay-10", 2));
+        assert!(!detached("toolbar", 1));
+    }
 
     #[test]
     fn overlay_labels_match_the_capability_pattern() {

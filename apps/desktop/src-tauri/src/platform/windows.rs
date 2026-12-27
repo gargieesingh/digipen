@@ -261,14 +261,10 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
                 if GetWindowRect(overlay, &mut bounds).is_err() {
                     continue;
                 }
+                // A captured stroke may leave this HWND. Protect the toolbar
+                // on the destination too, in the origin overlay's coordinates.
                 let rects: Vec<_> = screen_rects
                     .iter()
-                    .filter(|r| {
-                        r[0] < bounds.right
-                            && r[2] > bounds.left
-                            && r[1] < bounds.bottom
-                            && r[3] > bounds.top
-                    })
                     .map(|r| {
                         [
                             r[0] - bounds.left,
@@ -278,7 +274,17 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
                         ]
                     })
                     .collect();
-                set_region(overlay, &bounds, &rects, true);
+                let local: Vec<_> = rects
+                    .iter()
+                    .copied()
+                    .filter(|r| {
+                        r[0] < bounds.right - bounds.left
+                            && r[2] > 0
+                            && r[1] < bounds.bottom - bounds.top
+                            && r[3] > 0
+                    })
+                    .collect();
+                set_region(overlay, &bounds, &local, true);
                 // Pointer capture can deliver one last batch after crossing a native hole.
                 // The editor rejects those samples using the same physical rectangles.
                 let _ = app.emit_to(
