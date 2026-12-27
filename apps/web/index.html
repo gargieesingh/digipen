@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DigiPen · Draw on anything</title>
+    <meta
+      name="description"
+      content="Draw on your desktop with DigiPen. Try a pen, highlighter, shapes and laser in your browser, then get the desktop app for Windows or Linux."
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header id="top">
+      <a class="brand" href="#top"
+        ><svg
+          viewBox="0 0 46 46"
+          width="44"
+          height="44"
+          fill="none"
+          stroke="#191a1d"
+          stroke-width="2.5"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 41q10-6 16-2t19-1" stroke="#315de8" stroke-linecap="round" />
+          <path fill="#ffda4c" d="M8 25 30 3q3-3 6 0l5 5q3 3 0 6L19 36 5 39Z" />
+          <path fill="#fff4da" d="m8 25 7 4 4 7-14 3Z" />
+          <path d="m15 29 18-18M26 7l11 11M6 33l5 5" />
+          <path d="m31 3 10 10" /></svg
+        >DigiPen</a
+      >
+      <nav>
+        <a href="#play">Playground</a><a href="#guide">How it works</a><a href="#faq">FAQ</a>
+      </nav>
+      <button class="dark" data-get>Download <span data-icon="download"></span></button>
+    </header>
+    <main>
+      <section class="hero">
+        <svg
+          class="plane"
+          viewBox="0 0 190 178"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 155C105 178 84 85 53 117S105 159 127 78" stroke-dasharray="6 7" />
+          <g class="fly">
+            <path d="M66 50 171 8l-24 85-30-30-21 14 4-22Z" fill="#fff" />
+            <path d="m96 77 4-22 71-47-54 55Z" fill="#97bbff" />
+            <path d="m96 77 21-14-9-6Z" fill="currentColor" />
+          </g>
+        </svg>
+        <svg
+          class="stars"
+          viewBox="0 0 132 130"
+          stroke="currentColor"
+          stroke-linejoin="round"
+          stroke-width="3"
+          fill="#ffda45"
+          aria-hidden="true"
+        >
+          <path d="M86 7Q85 41 119 50Q84 52 75 88Q74 53 42 44Q75 44 86 7Z" />
+          <path d="M30 68Q30 89 52 94Q29 94 25 117Q24 96 5 91Q25 88 30 68Z" fill="#fff" />
+          <path d="M101 88l9 11m-19-4 3 13m14-30 13 5" fill="none" stroke-linecap="round" />
+        </svg>
+        <h1>
+          Draw on
+          <em
+            >anything.<svg viewBox="0 0 428 28" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M4 20Q143 -3 419 10Q201 6 97 24" /></svg
+          ></em>
+        </h1>
+        <p>
+          Write, highlight and sketch over any app on your screen.<br />Pick up your pen to draw.
+          Move your mouse to get back to work.
+        </p>
+        <div class="actions">
+          <button class="yellow" data-get><span data-icon="download"></span> Get DigiPen</button
+          ><a class="button" href="#play"><span data-icon="pen"></span> Try it here</a>
+        </div>
+        <small>Windows <i></i> Linux preview</small>
+      </section>
+      <section id="play" aria-label="Drawing playground">
+        <div class="board">
+          <svg
+            id="land"
+            viewBox="0 0 1100 530"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+          ></svg>
+          <svg
+            id="example"
+            viewBox="0 0 1100 530"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+          >
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+              <path
+                class="trace"
+                d="M622 173C590 126 701 93 748 133S694 224 632 190S638 105 707 119"
+                stroke="#ffdb35"
+              />
+              <path
+                class="trace arrow"
+                d="M878 201Q812 159 756 172M775 156l-22 16 27 10"
+                stroke="#fff"
+              />
+              <path class="trace" stroke="#fff" d="M200 311q80 -21 166 7m-134 2q60-10 104 3" />
+            </g>
+            <text x="802" y="225" transform="rotate(7 802 225)">the summit!</text>
+            <text x="196" y="299" transform="rotate(3 196 299)">hello world</text>
+          </svg>
+          <canvas aria-label="Draw here with a mouse, stylus or touch"></canvas>
+          <div class="palette" role="group" aria-label="Drawing controls">
+            <button data-tool="pen" title="Pen" data-icon="pen"></button>
+            <button data-tool="highlighter" title="Highlighter" data-icon="marker"></button>
+            <button data-tool="shape" title="Arrow" data-icon="arrow"></button>
+            <button data-tool="laser" title="Laser pointer" data-icon="laser"></button>
+            <b></b>
+            <div id="colors"></div>
+            <b></b>
+            <button data-tool="eraser" title="Eraser" data-icon="eraser"></button>
+            <button title="Undo" id="undo" data-icon="undo"></button>
+            <button title="Clear" id="clear" data-icon="clear"></button>
+          </div>
+        </div>
+        <div class="caption">
+          <span><strong>Try it out.</strong> Draw right on the landscape.</span
+          ><button id="reset">Reset demo ↻</button>
+        </div>
+      </section>
+      <section id="guide">
+        <div>
+          <small>HOW IT WORKS</small>
+          <h2>Stay in the <em>flow.</em></h2>
+          <p>
+            On Windows, DigiPen adds a transparent drawing layer over the app you’re using. Your
+            original file stays untouched.
+          </p>
+        </div>
+        <ol>
+          <li>
+            <strong>Open your slide, PDF or editor.</strong>Bring a supported pen close to the
+            tablet, or press <kbd>Ctrl + Shift + D</kbd>.
+          </li>
+          <li>
+            <strong>Show what you mean.</strong>Circle a detail, highlight a line or trace a path
+            with the fading laser.
+          </li>
+          <li>
+            <strong>Carry on where you left off.</strong>After pen drawing, move the mouse to use
+            your app again. Press <kbd>Esc</kbd> to leave manual drawing mode.
+          </li>
+        </ol>
+      </section>
+      <section id="faq">
+        <h2>Good to <em>know.</em></h2>
+        <details>
+          <summary>Can I draw without a pen tablet?</summary>
+          Yes. On Windows, hold Alt to draw with a mouse. Release it to return to the desktop. Pen
+          detection depends on the device and driver.
+        </details>
+        <details>
+          <summary>Can I use DigiPen during a video call?</summary>
+          Share your entire screen so the drawing layer can be included. Sharing a single window may
+          leave the annotations out. Check your meeting preview before presenting.
+        </details>
+        <details>
+          <summary>What works on Linux?</summary>
+          The X11 preview offers the full toolbar. KDE and Sway with layer-shell use manual drawing.
+          GNOME Wayland requires a separate experimental extension. Hardware support varies.
+        </details>
+        <details>
+          <summary>Is the playground the desktop app?</summary>
+          The playground uses DigiPen’s drawing engine on this page. The installed app lets you draw
+          over other windows. Your practice strokes disappear when you reload.
+        </details>
+      </section>
+    </main>
+    <footer><a href="#top">DigiPen ↑</a><button data-get>Get the desktop app ↗</button></footer>
+    <dialog aria-labelledby="get-title">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <h2 id="get-title">Get <em>DigiPen.</em></h2>
+      <p>
+        Version 1.0.0 is available to testers with access to the private GitHub repository. Choose
+        your installer under Assets.
+      </p>
+      <strong>Windows</strong> · Setup .exe<br /><strong>Linux preview</strong> · .deb, .rpm or
+      .AppImage
+      <a class="button yellow" href="https://github.com/gargieesingh/digipen/releases/tag/v1.0.0"
+        >Open GitHub release ↗</a
+      ><button id="practice">No access? Try the playground</button>
+    </dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

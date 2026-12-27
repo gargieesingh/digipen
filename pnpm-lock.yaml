@@ -76,6 +76,16 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@22.20.5)(vite@7.3.7(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.33.0))
 
+  apps/web:
+    dependencies:
+      '@digipen/ink-engine':
+        specifier: workspace:*
+        version: link:../../packages/ink-engine
+    devDependencies:
+      vite:
+        specifier: ^7.3.7
+        version: 7.3.7(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.33.0)
+
   packages/ink-engine:
     dependencies:
       perfect-freehand:

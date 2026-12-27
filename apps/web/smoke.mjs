@@ -1,0 +1,56 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+const browser = await chromium.launch({ executablePath: process.argv[3] });
+try {
+  for (const width of [1440, 390]) {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      reducedMotion: "reduce",
+      offline: true,
+    });
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.goto(pathToFileURL(process.argv[2]).href);
+    assert.deepEqual(errors, []);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.locator(".dark").click();
+    await page.locator("#practice").click();
+    const canvas = page.locator("canvas");
+    const box = await canvas.boundingBox();
+    const ink = () =>
+      canvas.evaluate((c) =>
+        c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(Boolean),
+      );
+    const paint = async () => {
+      await page.mouse.move(box.x + 50, box.y + 180);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 200, box.y + 220, { steps: 12 });
+      await page.mouse.up();
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+    };
+    for (const tool of ["pen", "shape", "highlighter"]) {
+      await page.locator('[data-tool="' + tool + '"]').click();
+      await paint();
+      assert.ok(await ink());
+      await page.locator("#undo").click();
+      await page.waitForFunction(() => {
+        const c = document.querySelector("canvas");
+        return !c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(Boolean);
+      });
+    }
+    await page.locator("#clear").click();
+    await page.locator("#reset").click();
+    await page.locator("summary").first().click();
+    assert.ok(await page.locator("details[open]").count());
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
