@@ -26,7 +26,7 @@ function forest(side) {
   for (let x = 0; x < 1100; x += 4) {
     let weight = side === 1 ? 1 - x / 330 : (x - 840) / 260;
     if (weight < 0) continue;
-    let y = 460 + weight * 70,
+    let y = 464 - weight * 65,
       h = (25 + random() * 120) * weight + 8;
     d += "M" + x + " " + y;
     for (let j = 0; j < 7; j++) {
@@ -119,5 +119,5 @@ document.querySelector("#land").innerHTML = `
 <rect y="357" width="1100" height="173" fill="url(#water)"/>
 <g stroke="#fff8d8" opacity=".55">${Array.from({ length: 190 }, () => `<path d="M${Math.round(random() * 1100)} ${Math.round(359 + random() * 170)}h${Math.round(random() * 65)}"/>`).join("")}</g>
 <path fill="#16465a" d="M0 291Q110 344 370 370L0 404ZM1100 285Q950 343 754 382L1100 409Z"/>
-<path fill="#0e3544" d="M0 390 330 460 478 530H0ZM1100 387 840 460 702 530H1100Z ${forest(1)} ${forest(-1)}"/>
+<path fill="#0e3544" d="M0 390 330 460 478 530H0ZM1100 387 840 460 702 530H1100Z"/><path fill="#0e3544" d="${forest(1)} ${forest(-1)}"/>
 <rect width="100%" height="100%" filter="url(#grain)" opacity=".115"/>`;

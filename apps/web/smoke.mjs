@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const browser = await chromium.launch({ executablePath: process.argv[3] });
 try {
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 768, 390]) {
     const page = await browser.newPage({
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
@@ -34,11 +34,11 @@ try {
           ),
       );
     };
-    for (const tool of ["pen", "shape", "highlighter"]) {
+    for (const tool of ["pen", "shape", "highlighter", "laser"]) {
       await page.locator('[data-tool="' + tool + '"]').click();
       await paint();
       assert.ok(await ink());
-      await page.locator("#undo").click();
+      if (tool !== "laser") await page.locator("#undo").click();
       await page.waitForFunction(() => {
         const c = document.querySelector("canvas");
         return !c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(Boolean);

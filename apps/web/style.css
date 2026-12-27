@@ -124,7 +124,7 @@ footer a:hover,
 .hero {
   text-align: center;
   position: relative;
-  padding: clamp(52px, 5vw, 78px) 0 45px;
+  padding: clamp(42px, 4vw, 68px) 0 39px;
 }
 h1,
 h2 {
@@ -146,7 +146,7 @@ em {
 em svg {
   position: absolute;
   left: 1%;
-  bottom: -6%;
+  bottom: -10%;
   width: 101%;
   height: 21%;
   fill: none;
@@ -191,16 +191,16 @@ i {
 .plane,
 .stars {
   position: absolute;
-  width: 14%;
-  left: 0;
-  top: 33%;
+  width: 12%;
+  left: -2%;
+  top: 39%;
   pointer-events: none;
 }
 .stars {
   width: 10%;
   left: auto;
-  right: 2%;
-  top: 30%;
+  right: 0;
+  top: 35%;
   animation: bob 4s ease-in-out infinite;
 }
 .fly {
@@ -445,7 +445,7 @@ dialog .button {
     display: none;
   }
   .board {
-    aspect-ratio: 1.65;
+    aspect-ratio: 1.94;
   }
 }
 @media (max-width: 640px) {
@@ -471,7 +471,7 @@ dialog .button {
     top: 22%;
   }
   .plane {
-    left: -2%;
+    left: -4%;
   }
   .stars {
     right: -1%;
