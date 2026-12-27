@@ -20,15 +20,16 @@ try {
     await page.locator(".try").click();
     await page.locator("canvas").scrollIntoViewIfNeeded();
     const canvas = page.locator("canvas");
-    const box = await canvas.boundingBox();
+
     const ink = () =>
       canvas.evaluate((c) =>
         c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(Boolean),
       );
     const paint = async () => {
-      await page.mouse.move(box.x + 50, box.y + box.height * 0.67);
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + 50, box.y + box.height * 0.78);
       await page.mouse.down();
-      await page.mouse.move(box.x + 200, box.y + box.height * 0.82, { steps: 12 });
+      await page.mouse.move(box.x + 200, box.y + box.height * 0.89, { steps: 12 });
       await page.mouse.up();
       await page.evaluate(
         () =>
@@ -40,7 +41,7 @@ try {
     for (const tool of ["pen", "shape", "highlighter", "laser"]) {
       await page.locator('[data-tool="' + tool + '"]').click();
       await paint();
-      assert.ok(await ink());
+      assert.ok(await ink(), `${width}px ${tool} produced no ink`);
       if (tool !== "laser") await page.locator("#undo").click();
       await page.waitForFunction(() => {
         const c = document.querySelector("canvas");
