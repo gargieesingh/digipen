@@ -1,4 +1,5 @@
 """Drawing state for the standalone Wayland experiment. No global input hooks."""
+from collections import deque
 from time import monotonic
 
 
@@ -15,6 +16,7 @@ class Ink:
 
     def __init__(self):
         self.strokes = []
+        self.history = deque(maxlen=25)
         self.color = 0
         self.width = 1
         self.deadline = None
@@ -35,11 +37,27 @@ class Ink:
             return True
         return False
 
+    def clear(self):
+        if self.strokes:
+            self.history.append(self.strokes)
+            self.strokes = []
+        self.current = None
+
+    def undo(self):
+        self.current = None
+        if self.history:
+            cleared = self.history.pop()
+            if cleared is None:
+                self.strokes.pop()
+            else:
+                self.strokes = cleared
+
     def point(self, x, y, start=False):
         if self.deadline is None:
             return
         if start:
             self.current = Stroke(self.colors[self.color], self.widths[self.width])
+            self.history.append(None)  # One added stroke, no snapshot needed.
             self.strokes.append(self.current)
         if self.current is not None:
             self.current.append((x, y))

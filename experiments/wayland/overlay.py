@@ -115,10 +115,10 @@ def main():
                 ink.color = (ink.color + 1) % len(ink.colors)
             elif button == 2:
                 ink.width = (ink.width + 1) % len(ink.widths)
-            elif button == 3 and ink.strokes:
-                ink.strokes.pop()
+            elif button == 3:
+                ink.undo()
             elif button == 4:
-                ink.strokes.clear()
+                ink.clear()
             elif button == 5:
                 win.destroy()
                 return

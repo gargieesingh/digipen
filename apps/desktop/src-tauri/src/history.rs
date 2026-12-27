@@ -15,7 +15,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
 
 /// How many steps can be undone.
-pub const HISTORY_LIMIT: usize = 6;
+pub const HISTORY_LIMIT: usize = 25;
 
 /// Sent to one overlay: apply or revert one of its changes.
 pub const HISTORY_APPLY_EVENT: &str = "history-apply";
@@ -345,16 +345,17 @@ mod tests {
     }
 
     #[test]
-    fn keeps_only_the_last_six_steps() {
+    fn keeps_only_the_last_25_steps() {
         let mut h = History::default();
-        for i in 0..10 {
+        for i in 0..30 {
             h.push("overlay-0", &i.to_string(), None);
         }
         let mut undone = Vec::new();
         while let Some(entry) = h.undo() {
             undone.push(entry.parts[0].change_id.clone());
         }
-        assert_eq!(undone, ["9", "8", "7", "6", "5", "4"]);
+        let expected: Vec<_> = (5..30).rev().map(|i| i.to_string()).collect();
+        assert_eq!(undone, expected);
         assert_eq!(undone.len(), HISTORY_LIMIT);
     }
 
