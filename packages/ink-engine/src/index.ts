@@ -13,3 +13,5 @@ export * from "./laser";
 export * from "./transform";
 export * from "./text";
 export * from "./shapePlan";
+export * from "./localHistory";
+export * from "./compactTools";
