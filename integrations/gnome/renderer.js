@@ -1,4 +1,5 @@
-import { elementOutline, HIGHLIGHTER_OPACITY, strokeOutline } from "./ink.js";
+import Cairo from "cairo";
+import { drawShape, elementOutline, HIGHLIGHTER_OPACITY, strokeOutline } from "./ink.js";
 
 function source(ctx, color, alpha) {
   const rgb = color
@@ -17,11 +18,91 @@ function fillInk(ctx, outline, color, tool) {
   ctx.fill();
 }
 
+// Only the path operations used by the shared ink painters. The engine owns
+// contours, hatching, arrowheads and endpoints, including the live preview.
+class CairoPaths {
+  globalAlpha = 1;
+  _stack = [];
+
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  save() {
+    this.ctx.save();
+    this._stack.push(this.globalAlpha);
+  }
+
+  restore() {
+    this.ctx.restore();
+    this.globalAlpha = this._stack.pop();
+  }
+
+  set lineCap(value) {
+    if (value === "round") this.ctx.setLineCap(Cairo.LineCap.ROUND);
+  }
+
+  set lineJoin(value) {
+    if (value === "round") this.ctx.setLineJoin(Cairo.LineJoin.ROUND);
+  }
+
+  beginPath() {
+    this.ctx.newPath();
+  }
+
+  moveTo(x, y) {
+    this.ctx.moveTo(x, y);
+    this.x = x;
+    this.y = y;
+  }
+
+  lineTo(x, y) {
+    this.ctx.lineTo(x, y);
+    this.x = x;
+    this.y = y;
+  }
+
+  quadraticCurveTo(cx, cy, x, y) {
+    // Cairo accepts cubics. Convert the control point without changing the curve.
+    this.ctx.curveTo(
+      (this.x + 2 * cx) / 3,
+      (this.y + 2 * cy) / 3,
+      (x + 2 * cx) / 3,
+      (y + 2 * cy) / 3,
+      x,
+      y,
+    );
+    this.x = x;
+    this.y = y;
+  }
+
+  closePath() {
+    this.ctx.closePath();
+  }
+
+  clip() {
+    this.ctx.clip();
+  }
+
+  fill(rule) {
+    source(this.ctx, this.fillStyle, this.globalAlpha);
+    this.ctx.setFillRule(rule === "evenodd" ? Cairo.FillRule.EVEN_ODD : Cairo.FillRule.WINDING);
+    this.ctx.fill();
+  }
+
+  stroke() {
+    source(this.ctx, this.strokeStyle, this.globalAlpha);
+    this.ctx.setLineWidth(this.lineWidth);
+    this.ctx.stroke();
+  }
+}
+
 // Keep immutable geometry across repaints. A Cairo context belongs to one frame only.
 export class InkRenderer {
   _paths = new WeakMap();
 
   paint(ctx, editor, time) {
+    const paths = new CairoPaths(ctx);
     for (const item of editor.scene) {
       if (item.kind === "stroke") {
         let outline = this._paths.get(item);
@@ -30,9 +111,13 @@ export class InkRenderer {
           this._paths.set(item, outline);
         }
         fillInk(ctx, outline, item.style.color, item.tool);
+      } else if (item.kind === "shape") {
+        drawShape(paths, item);
       }
     }
 
+    const shape = editor.liveShape;
+    if (shape) drawShape(paths, shape);
     const live = editor.liveStroke;
     if (live) {
       const outline = strokeOutline(live.points, { ...live, complete: false });

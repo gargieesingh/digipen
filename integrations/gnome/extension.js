@@ -46,6 +46,20 @@ export default class DigiPenProbe extends Extension {
         editor.setToolState({ ...editor.toolState, tool });
         button.label = tool;
       });
+      action("Shape", () => {
+        const kinds = ["cloud", "square", "circle", "triangle", "diamond", "line", "arrow"];
+        const state = editor.toolState;
+        const index = state.tool === "shape" ? (kinds.indexOf(state.shape) + 1) % kinds.length : 0;
+        editor.setToolState({ ...state, tool: "shape", shape: kinds[index] });
+      });
+      action("Style", () => {
+        const state = editor.toolState;
+        editor.setToolState({
+          ...state,
+          filled: !state.filled && !state.sketch,
+          sketch: state.filled,
+        });
+      });
       action("Color", () => {
         const state = editor.toolState;
         editor.setToolState({ ...state, color: nextInkColor(state.color) });
