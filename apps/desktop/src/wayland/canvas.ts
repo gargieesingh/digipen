@@ -2,7 +2,7 @@ import {
   Editor,
   clearCanvas,
   drawEraserCircle,
-  drawLaser,
+  LaserLayer,
   drawLiveShape,
   drawLiveStroke,
   drawScene,
@@ -29,6 +29,7 @@ canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;touch-acti
 document.body.style.cssText = "margin:0;overflow:hidden;user-select:none";
 document.body.append(canvas, bar);
 const history = new LocalHistory();
+const laserLayer = new LaserLayer();
 const editor: Editor = new Editor(
   {
     onCommit: ({ id }) => history.record(id),
@@ -59,11 +60,7 @@ function paint() {
   if (editor.selectionBBox) drawSelection(ctx, editor.selectionBBox);
   const eraser = editor.liveEraser;
   if (eraser) drawEraserCircle(ctx, eraser.x, eraser.y, eraser.radius);
-  const now = performance.now();
-  if (editor.laser.prune(now)) {
-    drawLaser(ctx, editor.laser, now);
-    invalidate();
-  }
+  laserLayer.paint(ctx, editor.laser, performance.now(), invalidate);
 }
 
 function invalidate() {

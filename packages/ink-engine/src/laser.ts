@@ -39,6 +39,12 @@ export class LaserTrail {
     return fadeOpacity(this.releasedAt, now);
   }
 
+  /** A held trail changes only on input. Sleep through the opaque part after lift. */
+  nextFrameDelay(now: number): number | null {
+    if (this.releasedAt === null || !this.strokes.length) return null;
+    return Math.max(0, this.releasedAt + LASER_FADE_MS - LASER_FADE_DURATION_MS - now);
+  }
+
   /** Drop all the strokes at the same time, never while contact is active. */
   prune(now: number): boolean {
     if (this.opacity(now) === 0) this.clear();

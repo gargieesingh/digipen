@@ -1,5 +1,5 @@
 import { HANDLE_SIZE, cornersOf, type LiveStroke } from "./editor";
-import { LASER_COLOR, type LaserTrail } from "./laser";
+import { LASER_COLOR, type LaserPoint, type LaserTrail } from "./laser";
 import { pencilRetraces, pencilRibbon, pencilTrace } from "./pencil";
 import { shapePlan } from "./shapePlan";
 import type { Scene } from "./scene";
@@ -166,6 +166,21 @@ export function drawLiveStroke(ctx: CanvasRenderingContext2D, stroke: LiveStroke
 
 /** Width of the laser trail in CSS pixels. */
 const LASER_WIDTH = 3;
+function laserPath(ctx: CanvasRenderingContext2D, stroke: readonly LaserPoint[], offset: number) {
+  const first = stroke[offset];
+  const last = stroke[stroke.length - 1];
+  if (!first || !last) return false;
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  for (let i = offset + 1; i < stroke.length - 1; i++) {
+    const p = stroke[i]!;
+    const next = stroke[i + 1]!;
+    ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
+  }
+  ctx.lineTo(last.x + (stroke.length === 1 ? 0.01 : 0), last.y);
+  return true;
+}
+
 /** Continuous white-hot laser strokes with a red edge and glow. */
 export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now: number): void {
   ctx.save();
@@ -174,17 +189,7 @@ export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now:
   ctx.setLineDash([]);
   ctx.globalAlpha = trail.opacity(now);
   for (const stroke of trail.visible) {
-    const first = stroke[0];
-    const last = stroke[stroke.length - 1];
-    if (!first || !last) continue;
-    ctx.beginPath();
-    ctx.moveTo(first.x, first.y);
-    for (let i = 1; i < stroke.length - 1; i++) {
-      const p = stroke[i]!;
-      const next = stroke[i + 1]!;
-      ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
-    }
-    ctx.lineTo(last.x + (stroke.length === 1 ? 0.01 : 0), last.y);
+    if (!laserPath(ctx, stroke, 0)) continue;
     ctx.shadowColor = LASER_COLOR;
     ctx.shadowBlur = 7;
     ctx.strokeStyle = LASER_COLOR;
@@ -196,6 +201,90 @@ export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserTrail, now:
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/**
+ * Canvas hosts cache the full-opacity trail. Only new samples incur a path
+ * build and shadow blur. During fade the entire drawing is one bitmap blit.
+ * Shell uses drawLaser directly and does not need a DOM.
+ */
+export class LaserLayer {
+  private buffer?: CanvasRenderingContext2D;
+  private first?: readonly LaserPoint[];
+  private index = 0;
+  private count = 0;
+  private scale = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  dispose() {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.buffer = undefined;
+    this.first = undefined;
+    this.index = this.count = 0;
+  }
+
+  paint(ctx: CanvasRenderingContext2D, trail: LaserTrail, now: number, invalidate: () => void) {
+    clearTimeout(this.timer);
+    if (!trail.prune(now)) {
+      this.dispose();
+      return;
+    }
+    const delay = trail.nextFrameDelay(now);
+    if (delay === 0) invalidate();
+    else if (delay !== null) this.timer = setTimeout(invalidate, delay);
+    const { width, height } = ctx.canvas;
+    const scale = ctx.getTransform().a;
+    const strokes = trail.visible;
+    if (
+      !this.buffer ||
+      this.first !== strokes[0] ||
+      this.scale !== scale ||
+      this.buffer.canvas.width !== width ||
+      this.buffer.canvas.height !== height
+    ) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      this.buffer = canvas.getContext("2d") ?? undefined;
+      if (!this.buffer) {
+        drawLaser(ctx, trail, now);
+        return;
+      }
+      this.scale = scale;
+      this.buffer.setTransform(scale, 0, 0, scale, 0, 0);
+      this.buffer.lineCap = this.buffer.lineJoin = "round";
+      this.first = strokes[0];
+      this.index = this.count = 0;
+    }
+    const layer = this.buffer;
+    while (this.index < strokes.length) {
+      const stroke = strokes[this.index]!;
+      if (stroke.length > this.count && laserPath(layer, stroke, Math.max(0, this.count - 1))) {
+        // Keep the new white core on top at joins. Composite its red halo
+        // behind existing pixels instead of covering the previous segment.
+        layer.save();
+        layer.strokeStyle = "#FFFFFF";
+        layer.lineWidth = LASER_WIDTH;
+        layer.stroke();
+        layer.globalCompositeOperation = "destination-over";
+        layer.shadowColor = layer.strokeStyle = LASER_COLOR;
+        layer.shadowBlur = 7;
+        layer.lineWidth = LASER_WIDTH + 3;
+        layer.stroke();
+        layer.restore();
+        this.count = stroke.length;
+      }
+      if (this.index === strokes.length - 1) break;
+      this.index++;
+      this.count = 0;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = trail.opacity(now);
+    ctx.drawImage(layer.canvas, 0, 0);
+    ctx.restore();
+  }
 }
 
 /** A white-hot dot with the same red rim as the trail. */

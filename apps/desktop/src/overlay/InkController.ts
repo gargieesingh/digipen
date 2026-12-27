@@ -7,7 +7,7 @@ import {
   type TextEditRequest,
   clearCanvas,
   drawEraserCircle,
-  drawLaser,
+  LaserLayer,
   drawLaserDot,
   drawLiveShape,
   drawLiveStroke,
@@ -90,6 +90,7 @@ export class InkController {
   private committed: HTMLCanvasElement | null = null;
   private live: HTMLCanvasElement | null = null;
   private frame: number | null = null;
+  private readonly laserLayer = new LaserLayer();
   private drawing = false;
   private historyBusy = false;
   private lastOperation = 0;
@@ -159,6 +160,7 @@ export class InkController {
       if (this.committedFrame !== null) cancelAnimationFrame(this.committedFrame);
       this.frame = null;
       this.committedFrame = null;
+      this.laserLayer.dispose();
       this.committed = null;
       this.live = null;
     };
@@ -190,6 +192,7 @@ export class InkController {
     this.pointerUp();
     this.group = group;
     try {
+      this.editor.laser.clear();
       this.editor.clearAll();
       this.releaseCapture();
     } finally {
@@ -450,11 +453,6 @@ export class InkController {
     } else if (this.hover?.kind === "laser") {
       drawLaserDot(ctx, this.hover.x, this.hover.y);
     }
-    // The laser trail keeps animating until it has fully faded.
-    const now = performance.now();
-    if (this.editor.laser.prune(now)) {
-      drawLaser(ctx, this.editor.laser, now);
-      this.scheduleLive();
-    }
+    this.laserLayer.paint(ctx, this.editor.laser, performance.now(), () => this.scheduleLive());
   }
 }

@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { DEFAULT_TOOL_STATE, Editor, LASER_FADE_MS, LaserTrail, laserOpacity } from "../src";
+import { describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_TOOL_STATE,
+  Editor,
+  LaserLayer,
+  LASER_FADE_MS,
+  LaserTrail,
+  laserOpacity,
+} from "../src";
 
 describe("laser trail", () => {
   it("holds a trail briefly and fades to zero within three seconds", () => {
@@ -69,4 +76,56 @@ describe("laser trail", () => {
     expect(editor.laser.visible[0]).toHaveLength(2);
     expect(editor.laser.prune(8000)).toBe(false);
   });
+});
+
+it("does not re-blur a held or fading trail, and only draws the appended segment", () => {
+  const line = vi.fn();
+  const stroke = vi.fn();
+  const noop = vi.fn();
+  const layer = {
+    setTransform: noop,
+    save: noop,
+    restore: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: line,
+    quadraticCurveTo: line,
+    stroke,
+    canvas: { width: 800, height: 600 },
+  };
+  const createElement = vi.fn(() => ({ getContext: () => layer }));
+  vi.stubGlobal("document", { createElement });
+  const ctx = {
+    ...layer,
+    getTransform: () => ({ a: 1 }),
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D;
+  const cache = new LaserLayer();
+  try {
+    const trail = new LaserTrail();
+    const invalidate = vi.fn();
+    trail.start({ x: 0, y: 0, t: 0 });
+    for (let x = 1; x <= 1000; x++) trail.add({ x, y: 5, t: x });
+    cache.paint(ctx, trail, 1000, invalidate);
+    expect(line).toHaveBeenCalledTimes(1000);
+    cache.paint(ctx, trail, 1001, invalidate);
+    expect(stroke).toHaveBeenCalledTimes(2);
+    expect(invalidate).not.toHaveBeenCalled();
+    trail.add({ x: 1001, y: 10, t: 1002 });
+    cache.paint(ctx, trail, 1002, invalidate);
+    expect(line).toHaveBeenCalledTimes(1001);
+    trail.end(1003);
+    expect(trail.nextFrameDelay(1003)).toBe(1800);
+    cache.paint(ctx, trail, 3403, invalidate);
+    expect(stroke).toHaveBeenCalledTimes(4);
+    expect(invalidate).toHaveBeenCalledOnce();
+    cache.paint(ctx, trail, 4003, invalidate);
+    expect(trail.visible).toHaveLength(0);
+    trail.start({ x: 1, y: 1, t: 4200 });
+    cache.paint(ctx, trail, 4201, invalidate);
+    expect(createElement).toHaveBeenCalledTimes(2);
+  } finally {
+    cache.dispose();
+    vi.unstubAllGlobals();
+  }
 });
