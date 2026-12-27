@@ -1,4 +1,5 @@
 import { textFont, type Editor, type TextEditRequest } from "@digipen/ink-engine";
+import { placeField } from "./placement";
 
 /** Only mount a field during an explicit edit. Keep typed data in this view. */
 export function textField(editor: Editor, refresh: () => void) {
@@ -9,6 +10,17 @@ export function textField(editor: Editor, refresh: () => void) {
     "position:fixed;max-width:95vw;max-height:75vh;line-height:1.25;background:#ffffffbf";
   let original = "";
 
+  function position() {
+    if (!editor.editingText) return;
+    const point = placeField(
+      editor.editingText.at,
+      { width: innerWidth, height: innerHeight },
+      field.getBoundingClientRect(),
+    );
+    field.style.left = point.x + "px";
+    field.style.top = point.y + "px";
+  }
+  window.addEventListener("resize", position);
   field.oninput = () => editor.setEditingText(field.value);
   field.onblur = () => {
     if (editor.editingText) editor.commitText(field.value);
@@ -31,9 +43,8 @@ export function textField(editor: Editor, refresh: () => void) {
     original = field.value = edit.text;
     field.style.font = textFont(edit.fontSize);
     field.style.color = edit.color;
-    field.style.left = Math.max(0, Math.min(edit.at.x, innerWidth - 240)) + "px";
-    field.style.top = Math.max(92, Math.min(edit.at.y, innerHeight - 100)) + "px";
     document.body.append(field);
+    position();
     field.focus();
   };
 }

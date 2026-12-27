@@ -1,5 +1,6 @@
 import {
-  WIDTH_PRESETS,
+  nextInkColor,
+  nextInkWidth,
   widthToolFor,
   type Editor,
   type ShapeKind,
@@ -8,7 +9,6 @@ import {
 
 const tools: ToolName[] = ["pen", "highlighter", "eraser", "select", "laser"];
 const shapes: ShapeKind[] = ["diamond", "square", "cloud", "circle", "triangle", "line", "arrow"];
-const colors = ["#ef4444", "#3b82f6", "#facc15", "#ffffff", "#171717", "#22c55e"];
 
 export function controls(editor: Editor, refresh: () => void, keyboard: (on: boolean) => void) {
   const panel = document.createElement("div");
@@ -62,7 +62,7 @@ export function controls(editor: Editor, refresh: () => void, keyboard: (on: boo
   });
   const swatch = add("●", () => {
     const state = editor.toolState;
-    const color = colors[(colors.indexOf(state.color.toLowerCase()) + 1) % colors.length]!;
+    const color = nextInkColor(state.color);
     editor.setToolState({ ...state, color });
     editor.recolorSelection(color);
     swatch.style.color = color;
@@ -70,13 +70,8 @@ export function controls(editor: Editor, refresh: () => void, keyboard: (on: boo
   swatch.style.color = editor.toolState.color;
   swatch.style.fontSize = "24px";
   const width = add("Size", () => {
-    const state = editor.toolState;
-    const key = widthToolFor(state.tool);
-    if (!key) return;
-    const sizes = WIDTH_PRESETS[key];
-    const next = sizes[(sizes.indexOf(state.widths[key]) + 1) % sizes.length]!;
-    editor.setToolState({ ...state, widths: { ...state.widths, [key]: next } });
-    width.textContent = next + " px";
+    editor.setToolState(nextInkWidth(editor.toolState));
+    updateWidth();
   });
   updateWidth();
   function enableText() {

@@ -53,6 +53,8 @@ export interface EditorEvents {
 }
 
 export interface EditorOptions {
+  /** Monotonic milliseconds for hosts without the browser performance API. */
+  now?: () => number;
   /** Measures a line of text; defaults to an approximation. */
   measureLine?: MeasureLine;
 }
@@ -129,12 +131,14 @@ export class Editor {
   private textEdit: TextEditRequest | null = null;
   /** Points the browser predicts the pen will reach next; shown live, never committed. */
   private predicted: Point[] = [];
+  private readonly now: () => number;
   private readonly measureLine: MeasureLine;
 
   constructor(
     private readonly events: EditorEvents = {},
     options: EditorOptions = {},
   ) {
+    this.now = options.now ?? (() => performance.now());
     this.measureLine = options.measureLine ?? approximateMeasure;
   }
 
@@ -419,7 +423,7 @@ export class Editor {
     }
   }
 
-  pointerUp(now = performance.now()): void {
+  pointerUp(now = this.now()): void {
     const gesture = this.gesture;
     this.gesture = null;
     this.predicted = [];
@@ -468,7 +472,7 @@ export class Editor {
   }
 
   /** Abandons the current gesture. An erase, move or resize in progress is kept and recorded. */
-  cancel(now = performance.now()): void {
+  cancel(now = this.now()): void {
     const gesture = this.gesture;
     this.gesture = null;
     this.predicted = [];

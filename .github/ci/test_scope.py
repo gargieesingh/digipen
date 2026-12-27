@@ -34,7 +34,7 @@ class TestSelection(unittest.TestCase):
         self.assertFalse(self.selected("README.md", "docs/image.png"))
         self.assertEqual(self.selected(win, "tests/gnome/run.sh"), {"windows", "gnome"})
         self.assertEqual(self.selected(SRC + "input/linux/devices.rs"), expand(BOTH))
-        self.assertEqual(self.selected("packages/ink-engine/src/shapes.ts"), expand(BOTH))
+        self.assertEqual(self.selected("packages/ink-engine/src/shapes.ts"), expand(BOTH | {"gnome"}))
         self.assertEqual(self.selected("experiments/wayland/ink.py"),
                          {"native", "frontend", "wayland"})
         self.assertEqual(self.selected("tests/gnome/run.sh", "Cargo.lock"), expand(FULL))

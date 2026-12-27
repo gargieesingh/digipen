@@ -82,7 +82,7 @@ def affected(path):
     if path == "tests/linux/install.sh":
         return {"install"}, "clean installs"
     if path in {ROOT + "tauri.linux.conf.json", ".github/workflows/linux.yml"}:
-        return LINUX | STORES | {"install"}, "Linux packaging"
+        return LINUX | STORES | {"install", "gnome"}, "Linux packaging"
     if path in {ROOT + "tauri.windows.conf.json", ".github/workflows/windows.yml"}:
         return {"installer"}, "Windows packaging"
     if path in {SRC + p for p in ("platform/windows.rs", "input/windows.rs", "input/raw_input.rs")}:
@@ -99,7 +99,9 @@ def affected(path):
         return {"overlays"}, "X11"
     if path == SRC + "platform/linux.rs":
         return LINUX, "Linux session detection"
-    if path.startswith(("packages/ink-engine/src/", "packages/ink-engine/tests/",
+    if path.startswith(("packages/ink-engine/src/", "apps/desktop/src/gnome/")):
+        return BOTH | {"gnome"}, "shared ink and Shell consumers"
+    if path.startswith(("packages/ink-engine/tests/",
                         "apps/desktop/src/", "apps/desktop/tests/", SRC)):
         return BOTH, "shared runtime"
     return FULL, "unclassified, build or dependency change"

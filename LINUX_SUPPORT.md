@@ -27,6 +27,27 @@ Select Draw in the upper left, then drag. Click the colour or width to cycle pre
 
 Use `digipen --shortcut` to request a toggle through the desktop portal. The compositor decides whether to grant a shortcut. The toolbar works without it. Native GNOME Wayland lacks layer-shell support. Use X11 for the full toolset, tray, automatic switching and multiple monitor support. The checks below for global input apply to X11 only.
 
+## Shared ink trial
+
+For a build from this branch on a layer-shell desktop, install the normal
+Wayland dependencies above plus WebKitGTK introspection. On Ubuntu 24.04 run
+
+```sh
+sudo apt install gir1.2-webkit2-4.1
+digipen --shared-ink
+```
+
+Click Draw to reveal the second row. Cycle the tool and shape buttons,
+then choose fill, colour and size. Stop or the 30 second timeout returns
+pointer control to the desktop. Text requires on-demand keyboard focus and
+layer-shell protocol 4. Undo and redo track six edits on one surface.
+This trial does not provide automatic switching or cross-monitor history.
+
+If the trial fails, exit and start `digipen` without the flag. Switching
+sessions discards temporary ink. Older release downloads may lack this option.
+GNOME uses a [separate experiment](integrations/gnome/README.md).
+See [migration notes](docs/shared-ink.md) before changing any defaults.
+
 ## Preview packages
 
 Download installers from [GitHub Releases](https://github.com/gargieesingh/digipen/releases).
