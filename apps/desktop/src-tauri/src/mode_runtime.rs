@@ -142,6 +142,14 @@ fn apply(app: &AppHandle, effect: Effect) {
                 eprintln!("DigiPen: failed to update overlay click-through: {err}");
                 #[cfg(target_os = "linux")]
                 std::process::exit(1);
+                #[cfg(windows)]
+                if !click_through {
+                    // Restore all monitors even if only one failed to enter draw mode.
+                    let _ = windows_mgr::set_overlays_click_through(app, true);
+                    send(app, Intent::HideFromTray);
+                    input::set_escape_captured(false);
+                    return;
+                }
             }
             // In draw mode Esc belongs to DigiPen; otherwise it goes to apps.
             input::set_escape_captured(!click_through);
@@ -149,6 +157,8 @@ fn apply(app: &AppHandle, effect: Effect) {
         Effect::ShowToolbar => {
             if let Err(err) = windows_mgr::show_toolbar(app) {
                 eprintln!("DigiPen: failed to show the toolbar: {err}");
+                #[cfg(windows)]
+                send(app, Intent::HideFromTray);
                 #[cfg(target_os = "linux")]
                 std::process::exit(1);
             }

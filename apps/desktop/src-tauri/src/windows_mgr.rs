@@ -99,12 +99,31 @@ fn create_overlays(app: &AppHandle) -> tauri::Result<()> {
 
 /// Switches every overlay between pass-through (true) and capturing input (false).
 pub fn set_overlays_click_through(app: &AppHandle, click_through: bool) -> tauri::Result<()> {
-    for (label, window) in app.webview_windows() {
-        if label.starts_with("overlay-") {
-            platform::set_overlay_click_through(&window, click_through)?;
+    let overlays = app.webview_windows();
+    let targets = overlays.iter().filter(|(id, _)| id.starts_with("overlay-"));
+    try_all(targets.map(|(_, window)| {
+        #[cfg(windows)]
+        let result = platform::switch_input(window, click_through);
+        #[cfg(not(windows))]
+        let result = platform::set_overlay_click_through(window, click_through);
+        if result.is_err() && click_through {
+            // A hidden overlay cannot trap desktop input.
+            if window.set_ignore_cursor_events(true).is_err() {
+                let _ = window.hide();
+            }
+        }
+        result
+    }))
+}
+
+fn try_all<E>(results: impl Iterator<Item = Result<(), E>>) -> Result<(), E> {
+    let mut first = Ok(());
+    for result in results {
+        if first.is_ok() {
+            first = result;
         }
     }
-    Ok(())
+    first
 }
 
 fn create_overlay(app: &AppHandle, index: usize, monitor: &Monitor) -> tauri::Result<()> {
@@ -356,5 +375,14 @@ mod tests {
             toolbar_position(-1280, -1024, 1280, 1.0),
             PhysicalPosition::new(-1280 + 240, -1024 + 8)
         );
+    }
+
+    #[test]
+    fn a_failed_overlay_does_not_skip_other_monitors() {
+        let mut attempted = 0;
+        let responses = [Ok(()), Err(2), Ok(()), Err(4)];
+        let result = try_all(responses.into_iter().inspect(|_| attempted += 1));
+        assert_eq!(attempted, 4);
+        assert_eq!(result, Err(2));
     }
 }

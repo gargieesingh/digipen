@@ -4,6 +4,8 @@
 mod linux;
 #[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+pub(crate) use windows::switch_input;
 
 #[cfg(target_os = "linux")]
 pub fn check_session() -> Result<(), String> {

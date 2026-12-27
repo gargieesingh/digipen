@@ -17,7 +17,7 @@ import { LocalHistory } from "./history";
 type Host = Window & {
   webkit: { messageHandlers: { mode: { postMessage(message: string): void } } };
   enableText(): void;
-  setDrawing(active: boolean): void;
+  setDrawing(active: boolean, generation: number): void;
 };
 const host = window as unknown as Host;
 const send = (message: string) => host.webkit.messageHandlers.mode.postMessage(message);
@@ -77,13 +77,17 @@ function resize() {
   invalidate();
 }
 
-function cancel() {
+function finishContact() {
   const id = pointer;
   pointer = undefined;
   if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-  if (editor.editingText) editor.commitText(editor.editingText.text);
-  editor.cancel();
+  editor.pointerUp();
   invalidate();
+}
+
+function finishEdit() {
+  finishContact();
+  if (editor.editingText) editor.commitText(editor.editingText.text);
 }
 
 function button(label: string, action: () => void) {
@@ -92,7 +96,7 @@ function button(label: string, action: () => void) {
   node.style.cssText =
     "width:70px;border:0;background:transparent;color:white;font:14px sans-serif";
   node.onclick = () => {
-    cancel();
+    finishEdit();
     action();
     invalidate();
   };
@@ -111,18 +115,21 @@ button("Clear", () => {
 button("Exit", () => send("exit"));
 
 const keyboard = (on: boolean) => send(on ? "text" : "pointer");
-const { panel, enableText } = controls(editor, cancel, keyboard);
+const { panel, enableText } = controls(editor, finishEdit, keyboard);
 host.enableText = enableText;
 panel.style.display = "none";
 document.body.append(panel);
 
-host.setDrawing = (enabled) => {
-  cancel();
+host.setDrawing = (enabled, generation) => {
+  finishEdit();
   active = enabled;
-  if (enabled) keyboard(editor.toolState.tool === "text");
   panel.style.display = enabled ? "flex" : "none";
   toggle.textContent = enabled ? "Stop" : "Draw";
   toggle.style.background = enabled ? "#b42318" : "transparent";
+  if (enabled) {
+    send("active:" + generation);
+    keyboard(editor.toolState.tool === "text");
+  }
 };
 
 function sample(event: PointerEvent) {
@@ -150,21 +157,22 @@ canvas.onpointermove = (event) => {
   const batch = event.getCoalescedEvents?.() ?? [];
   const points = (batch.length ? batch : [event]).map(sample);
   const bounds = panel.getBoundingClientRect();
+  const safe = [];
   for (const point of points) {
-    if (crossesToolbar(previous, point, [[0, 0, bounds.right, bounds.bottom]], 1)) return cancel();
+    if (crossesToolbar(previous, point, [[0, 0, bounds.right, bounds.bottom]], 1)) break;
     previous = point;
+    safe.push(point);
   }
-  editor.pointerMove(points);
+  if (safe.length) editor.pointerMove(safe);
+  if (safe.length < points.length) return finishContact();
   invalidate();
 };
 canvas.onpointerup = (event) => {
   if (pointer !== event.pointerId) return;
-  pointer = undefined;
-  editor.pointerUp();
-  invalidate();
+  finishContact();
 };
 canvas.onpointercancel = canvas.onlostpointercapture = (event) => {
-  if (pointer === event.pointerId) cancel();
+  if (pointer === event.pointerId) finishContact();
 };
 window.addEventListener("resize", resize);
 resize();

@@ -66,7 +66,26 @@ unsafe extern "system" fn overlay_proc(
 /// transparent bits are used together only in pass-through, as required for native
 /// click-through. Draw mode restores normal WebView hit testing.
 pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) -> tauri::Result<()> {
+    schedule_input_change(window, click_through, None)
+}
+
+/// Only the mode worker waits. Startup can run on the UI thread itself.
+pub(crate) fn switch_input(window: &WebviewWindow, pass: bool) -> tauri::Result<()> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    schedule_input_change(window, pass, Some(tx))?;
+    match rx.recv_timeout(std::time::Duration::from_secs(2)) {
+        Ok(true) => Ok(()),
+        _ => Err(std::io::Error::other("overlay input change was not confirmed").into()),
+    }
+}
+
+fn schedule_input_change(
+    window: &WebviewWindow,
+    click_through: bool,
+    result: Option<std::sync::mpsc::Sender<bool>>,
+) -> tauri::Result<()> {
     let hwnd = window.hwnd()?.0 as isize;
+    let fallback = window.clone();
     window.run_on_main_thread(move || {
         let hwnd = HWND(hwnd as *mut _);
         // SAFETY: all HWND operations and subclass installation happen on the owner thread.
@@ -92,7 +111,7 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
                 & !((WS_CAPTION.0 | WS_THICKFRAME.0) as isize))
                 | WS_POPUP.0 as isize;
             SetWindowLongPtrW(hwnd, GWL_STYLE, frame);
-            let _ = SetWindowPos(
+            let positioned = SetWindowPos(
                 hwnd,
                 None,
                 0,
@@ -101,6 +120,18 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOZORDER,
             );
+            // Read back the effective bits. A zero previous style alone is ambiguous.
+            let actual = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let verified = positioned.is_ok() && actual & pass == style & pass;
+            if !verified {
+                eprintln!("DigiPen: unconfirmed overlay input style, releasing input");
+                if fallback.set_ignore_cursor_events(true).is_err() {
+                    let _ = fallback.hide();
+                }
+            }
+            if let Some(reply) = result {
+                let _ = reply.send(verified);
+            }
         }
     })
 }
