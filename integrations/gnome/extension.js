@@ -32,8 +32,7 @@ export default class DigiPenProbe extends Extension {
       const action = (label, run) => {
         const button = new St.Button({ label, style: this._button.style });
         button.connect("clicked", () => {
-          this._editor.pointerUp(now());
-          this._drawing = false;
+          this._finish();
           run(button);
           this._canvas.queue_repaint();
         });
@@ -65,11 +64,15 @@ export default class DigiPenProbe extends Extension {
         editor.setToolState({ ...state, color: nextInkColor(state.color) });
       });
       action("Size", () => editor.setToolState(nextInkWidth(editor.toolState)));
+      action("Laser", () => editor.setToolState({ ...editor.toolState, tool: "laser" }));
       action("Select", () => editor.setToolState({ ...editor.toolState, tool: "select" }));
       action("Delete", () => editor.deleteSelection());
       action("Undo", () => this._history.undo(editor));
       action("Redo", () => this._history.redo(editor));
-      action("Clear", () => editor.clearAll());
+      action("Clear", () => {
+        editor.clearAll();
+        this._clearLaser();
+      });
       Main.layoutManager.addTopChrome(this._canvas);
       Main.layoutManager.addTopChrome(this._input);
       Main.layoutManager.addTopChrome(this._bar);
@@ -145,21 +148,42 @@ export default class DigiPenProbe extends Extension {
     }
   }
 
+  _clearLaser() {
+    if (this._fade) GLib.Source.remove(this._fade);
+    this._fade = 0;
+    this._laserSamples = 0;
+    this._editor?.laser.clear();
+  }
+
+  _finish() {
+    if (!this._drawing) return;
+    this._drawing = false;
+    this._editor.pointerUp(now());
+    const trail = this._editor.laser;
+    if (!trail.visible.length || this._fade) return;
+    this._fade = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
+      const time = now();
+      const alive = trail.prune(time);
+      if (trail.opacity(time) < 1) this._canvas.queue_repaint();
+      if (alive) return GLib.SOURCE_CONTINUE;
+      this._fade = this._laserSamples = 0;
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   _stop() {
     if (this._input) {
       this._input.reactive = false;
       this._input.hide();
     }
-    const finish = this._drawing;
-    this._drawing = false;
+
     if (this._key) global.stage.disconnect(this._key);
     if (this._timer) GLib.Source.remove(this._timer);
     this._key = this._timer = 0;
     if (this._button) this._button.label = "DigiPen · Draw";
-    if (finish) {
-      this._editor?.pointerUp(now());
-      this._canvas?.queue_repaint();
-    }
+    this._finish();
+    this._clearLaser();
+    this._canvas?.queue_repaint();
   }
 
   _event(event) {
@@ -168,8 +192,7 @@ export default class DigiPenProbe extends Extension {
       const type = event.type();
       const editor = this._editor;
       if (type === Clutter.EventType.BUTTON_RELEASE && event.get_button() === 1) {
-        if (this._drawing) editor.pointerUp(now());
-        this._drawing = false;
+        this._finish();
       } else {
         const down = type === Clutter.EventType.BUTTON_PRESS && event.get_button() === 1;
         if (!down && (type !== Clutter.EventType.MOTION || !this._drawing)) {
@@ -179,6 +202,10 @@ export default class DigiPenProbe extends Extension {
         if (!ok) return Clutter.EVENT_STOP;
         const point = { x, y, pressure: 0.5, time: now() };
         const shift = Boolean(event.get_state?.() & Clutter.ModifierType.SHIFT_MASK);
+        if (editor.toolState.tool === "laser" && ++this._laserSamples > 2048) {
+          this._stop();
+          return Clutter.EVENT_STOP;
+        }
         if (down) {
           // Bound work on the Shell thread without silently dropping older strokes.
           if (

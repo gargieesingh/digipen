@@ -1,5 +1,6 @@
 import Cairo from "cairo";
 import {
+  drawLaser,
   drawSelection,
   drawShape,
   elementOutline,
@@ -113,9 +114,19 @@ class CairoPaths {
   }
 
   stroke() {
+    // The laser painter strokes one path twice. Approximate its soft glow
+    // with translucent rims so Shell doesn't have to blur a full monitor.
+    if (this.shadowBlur) {
+      for (const scale of [2, 1, 0.5]) {
+        source(this.ctx, this.shadowColor, this.globalAlpha * 0.16);
+        this.ctx.setLineWidth(this.lineWidth + scale * this.shadowBlur);
+        this.ctx.strokePreserve();
+      }
+    }
     source(this.ctx, this.strokeStyle, this.globalAlpha);
     this.ctx.setLineWidth(this.lineWidth);
-    this.ctx.stroke();
+    if (this.shadowBlur) this.ctx.strokePreserve();
+    else this.ctx.stroke();
   }
 }
 
@@ -145,6 +156,7 @@ export class InkRenderer {
       const outline = strokeOutline(live.points, { ...live, complete: false });
       fillInk(ctx, outline, live.color, live.tool);
     }
+    if (editor.laser.visible.length) drawLaser(paths, editor.laser, time);
     const box = editor.selectionBBox;
     if (box) drawSelection(paths, box);
   }
