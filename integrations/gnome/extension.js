@@ -6,14 +6,20 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
 import { Editor, LocalHistory, nextInkColor, nextInkWidth } from "./ink.js";
 
-import { InkRenderer } from "./renderer.js";
+import { InkRenderer, measureLine } from "./renderer.js";
 
 const now = () => GLib.get_monotonic_time() / 1000;
 
 export default class DigiPenProbe extends Extension {
   enable() {
     this._history = new LocalHistory();
-    this._editor = new Editor({ onCommit: ({ id }) => this._history.record(id) }, { now });
+    this._editor = new Editor(
+      {
+        onCommit: ({ id }) => this._history.record(id),
+        onTextEdit: (request) => this._edit(request),
+      },
+      { now, measureLine },
+    );
     this._renderer = new InkRenderer();
     this._timer = 0;
     this._drawing = false;
@@ -33,6 +39,7 @@ export default class DigiPenProbe extends Extension {
         const button = new St.Button({ label, style: this._button.style });
         button.connect("clicked", () => {
           this._finish();
+          this._commitLabel();
           run(button);
           this._canvas.queue_repaint();
         });
@@ -64,6 +71,7 @@ export default class DigiPenProbe extends Extension {
         editor.setToolState({ ...state, color: nextInkColor(state.color) });
       });
       action("Size", () => editor.setToolState(nextInkWidth(editor.toolState)));
+      action("Text", () => editor.setToolState({ ...editor.toolState, tool: "text" }));
       action("Laser", () => editor.setToolState({ ...editor.toolState, tool: "laser" }));
       action("Select", () => editor.setToolState({ ...editor.toolState, tool: "select" }));
       action("Delete", () => editor.deleteSelection());
@@ -130,14 +138,8 @@ export default class DigiPenProbe extends Extension {
         return GLib.SOURCE_REMOVE;
       });
       this._key = global.stage.connect("captured-event", (_, event) => {
-        if (
-          event.type() === Clutter.EventType.KEY_PRESS &&
-          event.get_key_symbol() === Clutter.KEY_Escape
-        ) {
-          this._stop();
-          return Clutter.EVENT_STOP;
-        }
-        return Clutter.EVENT_PROPAGATE;
+        if (event.type() !== Clutter.EventType.KEY_PRESS) return Clutter.EVENT_PROPAGATE;
+        return this._onKey(event.get_key_symbol(), event.get_state());
       });
       this._button.label = "Stop · Esc";
       this._input.show();
@@ -146,6 +148,78 @@ export default class DigiPenProbe extends Extension {
       this._stop();
       console.error(error);
     }
+  }
+
+  _onKey(key, state) {
+    if (this._entry) {
+      if (key === Clutter.KEY_Escape) this._commitLabel(true);
+      else if (key === Clutter.KEY_Return || key === Clutter.KEY_KP_Enter) {
+        if (state & Clutter.ModifierType.SHIFT_MASK) {
+          this._entry.clutter_text.insert_text("\n", -1);
+        } else this._commitLabel();
+      } else return Clutter.EVENT_PROPAGATE;
+    } else if (key === Clutter.KEY_Escape) {
+      this._stop();
+    } else {
+      return Clutter.EVENT_PROPAGATE;
+    }
+    return Clutter.EVENT_STOP;
+  }
+
+  _commitLabel(cancel = false) {
+    const draft = this._editor?.editingText;
+    if (!draft) return;
+    const original = this._editor.scene.get(draft.id);
+    this._editor.commitText(cancel ? (original?.text ?? "") : draft.text);
+    this._canvas.queue_repaint();
+  }
+
+  _edit(request) {
+    if (this._blur) GLib.Source.remove(this._blur);
+    this._blur = 0;
+    const previous = this._entry;
+    this._entry = null;
+    if (previous) {
+      const focus = global.stage.get_key_focus();
+      if (focus && previous.contains(focus)) global.stage.set_key_focus(null);
+      previous.destroy();
+    }
+    if (!request) return;
+    const { at, fontSize, color, text } = request;
+    const monitor = Main.layoutManager.primaryMonitor;
+    const entry = new St.Entry({
+      can_focus: true,
+      style: `font: ${fontSize}px Sans; color: ${color}; padding: 4px; border: 1px solid #6495ed;`,
+    });
+    this._entry = entry;
+    const field = entry.clutter_text;
+    field.set_single_line_mode(false);
+    field.set_max_length(512);
+    field.set_text(text);
+    const update = () => {
+      const value = field.get_text();
+      const lines = value.split("\n");
+      const widest = Math.max(100, ...lines.map((line) => measureLine(line, fontSize)));
+      const width = Math.min(monitor.width, widest + 20);
+      const height = Math.min(monitor.height / 2, lines.length * fontSize * 1.25 + 16);
+      const x = Math.max(monitor.x, Math.min(at.x - 5, monitor.x + monitor.width - width));
+      const y = Math.max(monitor.y, Math.min(at.y - 5, monitor.y + monitor.height - height));
+      entry.set_position(x, y);
+      entry.set_size(width, height);
+      this._editor.setEditingText(value, { x: x + 5, y: y + 5 });
+    };
+    field.connect("text-changed", update);
+    field.connect("key-focus-out", () => {
+      if (this._entry !== entry || this._blur) return;
+      this._blur = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        this._blur = 0;
+        if (!field.has_key_focus()) this._commitLabel();
+        return GLib.SOURCE_REMOVE;
+      });
+    });
+    update();
+    Main.layoutManager.addTopChrome(entry);
+    field.grab_key_focus();
   }
 
   _clearLaser() {
@@ -182,6 +256,7 @@ export default class DigiPenProbe extends Extension {
     this._key = this._timer = 0;
     if (this._button) this._button.label = "DigiPen · Draw";
     this._finish();
+    this._commitLabel();
     this._clearLaser();
     this._canvas?.queue_repaint();
   }
@@ -216,6 +291,10 @@ export default class DigiPenProbe extends Extension {
             return Clutter.EVENT_STOP;
           }
           const pointerType = event.get_device_tool() ? "pen" : "mouse";
+          if (editor.scene.size >= 64 && editor.toolState.tool === "text" && !editor.editingText) {
+            if (!editor.doubleClick(point)) this._button.label = "Clear or undo";
+            return Clutter.EVENT_STOP;
+          }
           editor.pointerDown(point, { pointerType, shift });
           this._drawing = editor.isActive;
           this._button.label = "Stop · Esc";

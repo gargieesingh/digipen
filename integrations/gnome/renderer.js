@@ -1,3 +1,5 @@
+import Pango from "gi://Pango";
+import PangoCairo from "gi://PangoCairo";
 import Cairo from "cairo";
 import {
   drawLaser,
@@ -6,7 +8,23 @@ import {
   elementOutline,
   HIGHLIGHTER_OPACITY,
   strokeOutline,
+  TEXT_LINE_HEIGHT,
+  textLines,
 } from "./ink.js";
+
+function layoutFor(text, size) {
+  const font = Pango.FontDescription.from_string("Sans");
+  font.set_absolute_size(size * Pango.SCALE);
+  const context = PangoCairo.FontMap.get_default().create_context();
+  const layout = Pango.Layout.new(context);
+  layout.set_font_description(font);
+  layout.set_text(text, -1);
+  return layout;
+}
+
+export function measureLine(line, size) {
+  return layoutFor(line, size).get_pixel_size()[0];
+}
 
 function source(ctx, color, alpha) {
   const rgb = color
@@ -134,6 +152,24 @@ class CairoPaths {
 export class InkRenderer {
   _paths = new WeakMap();
 
+  _labels = new WeakMap();
+
+  _label(ctx, item) {
+    let lines = this._labels.get(item);
+    if (!lines) {
+      lines = textLines(item.text).map((line) => layoutFor(line, item.fontSize));
+      this._labels.set(item, lines);
+    }
+    source(ctx, item.style.color, 1);
+    const height = TEXT_LINE_HEIGHT * item.fontSize;
+    for (const [i, layout] of lines.entries()) {
+      const offset = (height - layout.get_pixel_size()[1]) / 2;
+      ctx.moveTo(item.at.x, item.at.y + height * i + offset);
+      PangoCairo.show_layout(ctx, layout);
+    }
+    ctx.newPath();
+  }
+
   paint(ctx, editor, time) {
     const paths = new CairoPaths(ctx);
     for (const item of editor.scene) {
@@ -146,6 +182,8 @@ export class InkRenderer {
         fillInk(ctx, outline, item.style.color, item.tool);
       } else if (item.kind === "shape") {
         drawShape(paths, item);
+      } else if (item.kind === "text" && item.id !== editor.editingText?.id) {
+        this._label(ctx, item);
       }
     }
 
