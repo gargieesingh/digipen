@@ -186,6 +186,8 @@ export class InkController {
       this.deferred.push(() => this.clearAll(group));
       return;
     }
+    // A partially erased or dragged item is its own edit, not another clear participant.
+    this.pointerUp();
     this.group = group;
     try {
       this.editor.clearAll();

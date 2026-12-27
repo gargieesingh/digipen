@@ -239,7 +239,13 @@ fn step(app: &AppHandle, direction: Direction) {
     let Some(history) = app.try_state::<SharedHistory>() else {
         return;
     };
-    let reservation = history.0.lock().ok().and_then(|mut h| h.reserve(direction));
+    let (watch, deadline) = mpsc::channel();
+    let reservation = history.0.lock().ok().and_then(|mut h| {
+        let reserved = h.reserve(direction)?;
+        // Both completion and cancellation wake the watchdog immediately.
+        h.pending.as_mut()?.replies.push(watch);
+        Some(reserved)
+    });
     let Some((operation, entry)) = reservation else {
         return;
     };
@@ -257,9 +263,11 @@ fn step(app: &AppHandle, direction: Direction) {
         }
     }
     let handle = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(2));
-        expire(&handle, operation);
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = deadline.recv_timeout(Duration::from_secs(2));
+        if matches!(result, Err(mpsc::RecvTimeoutError::Timeout)) {
+            expire(&handle, operation);
+        }
     });
 }
 
