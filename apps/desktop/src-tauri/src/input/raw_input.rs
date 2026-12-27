@@ -31,7 +31,7 @@ use windows::{
 
 use super::{
     pointer::{device_from_extra_info, Device},
-    windows::{legacy_device, pen_left_range, raw_device},
+    windows::{legacy_device, pen_left_range, raw_device, relative_mouse},
 };
 
 const GENERIC_DESKTOP: u16 = 0x01;
@@ -193,6 +193,8 @@ fn read_input(handle: HRAWINPUT) {
             // it like the compatibility hook instead of overriding actual pen data.
             if device == Device::Mouse && mouse.usFlags.0 & 1 != 0 {
                 legacy_device(device, mouse.lLastX, mouse.lLastY, button);
+            } else if device == Device::Mouse {
+                relative_mouse(mouse.lLastX, mouse.lLastY, button);
             } else {
                 raw_device(device);
             }

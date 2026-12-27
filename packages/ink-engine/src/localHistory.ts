@@ -8,7 +8,7 @@ export class LocalHistory {
   record(id: string) {
     this.future.length = 0;
     this.past.push(id);
-    if (this.past.length > 6) this.past.shift();
+    if (this.past.length > 25) this.past.shift();
   }
 
   undo(editor: { undo(id: string): boolean }) {

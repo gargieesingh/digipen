@@ -14,6 +14,18 @@ class TestInk(unittest.TestCase):
         self.assertNotEqual(ink.strokes[0].color, ink.strokes[1].color)
         self.assertNotEqual(ink.strokes[0].width, ink.strokes[1].width)
 
+    def test_last_25_steps_including_clear(self):
+        ink = Ink()
+        ink.toggle()
+        for i in range(30):
+            ink.point(i, i, True)
+        ink.clear()
+        ink.undo()
+        self.assertEqual(len(ink.strokes), 30)
+        for _ in range(30):
+            ink.undo()
+        self.assertEqual(len(ink.strokes), 6)
+
     def test_idle_ignores_input(self):
         ink = Ink()
         ink.point(1, 1, True)

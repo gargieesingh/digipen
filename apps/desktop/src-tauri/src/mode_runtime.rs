@@ -6,7 +6,7 @@ use std::{
         mpsc::{self, Sender},
         Mutex,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -87,7 +87,8 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
         .name("digipen-mode".into())
         .spawn(move || {
             let mut controller = ModeController::default();
-            for intent in received {
+            let mut mouse_deadline = None;
+            while let Some(intent) = next_intent(&received, &mut mouse_deadline) {
                 // Forwarded to the WebViews; they never change the mode.
                 match intent {
                     Intent::ShiftChanged(down) => {
@@ -112,6 +113,39 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
         })?;
     input::start(intents);
     Ok(())
+}
+
+// Some tablets report both a pen and an untagged mouse, even via Raw Input.
+// Delay only the exit. Pen, keyboard, contact and safety events stay responsive.
+// Drain queued events before a timeout so a busy window thread cannot replay
+// a backlog of short pen/mouse oscillations as visible toolbar transitions.
+const MOUSE_SETTLE: Duration = Duration::from_millis(100);
+
+fn next_intent(queue: &mpsc::Receiver<Intent>, deadline: &mut Option<Instant>) -> Option<Intent> {
+    loop {
+        let event = if let Some(end) = *deadline {
+            match queue.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                Ok(event) => event,
+                Err(mpsc::RecvTimeoutError::Disconnected) => return None,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    *deadline = None;
+                    return Some(Intent::MouseSeen);
+                }
+            }
+        } else {
+            queue.recv().ok()?
+        };
+        match event {
+            Intent::MouseSeen => {
+                deadline.get_or_insert_with(|| Instant::now() + MOUSE_SETTLE);
+            }
+            Intent::PenSeen | Intent::CloseClicked | Intent::Escape | Intent::HideFromTray => {
+                *deadline = None;
+                return Some(event);
+            }
+            _ => return Some(event),
+        }
+    }
 }
 
 /// Turns "Alt pressed" into "Alt held" after `ALT_HOLD_DELAY`, unless Alt was released or
@@ -193,5 +227,42 @@ fn apply(app: &AppHandle, effect: Effect) {
                 eprintln!("DigiPen: failed to emit mode change: {err}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::*;
+
+    #[test]
+    fn interleaved_tablet_reports_do_not_flash_the_toolbar() {
+        let (tx, rx) = mpsc::channel();
+        let mut deadline = None;
+        let mut mode = ModeController::default();
+        mode.handle(Intent::PenSeen);
+        for _ in 0..1000 {
+            tx.send(Intent::MouseSeen).unwrap();
+            tx.send(Intent::PenSeen).unwrap();
+            let intent = next_intent(&rx, &mut deadline).unwrap();
+            assert!(mode.handle(intent).is_empty());
+            assert!(deadline.is_none());
+        }
+        tx.send(Intent::MouseSeen).unwrap();
+        tx.send(Intent::StrokeEnded).unwrap();
+        assert_eq!(next_intent(&rx, &mut deadline), Some(Intent::StrokeEnded));
+        assert!(deadline.is_some());
+        deadline = Some(Instant::now());
+        assert_eq!(next_intent(&rx, &mut deadline), Some(Intent::MouseSeen));
+        assert!(deadline.is_none());
+    }
+
+    #[test]
+    fn escape_bypasses_pending_mouse_exit() {
+        let (tx, rx) = mpsc::channel();
+        tx.send(Intent::MouseSeen).unwrap();
+        tx.send(Intent::Escape).unwrap();
+        let mut deadline = None;
+        assert_eq!(next_intent(&rx, &mut deadline), Some(Intent::Escape));
+        assert!(deadline.is_none());
     }
 }

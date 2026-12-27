@@ -28,13 +28,13 @@ it("shares shape and pen edits and invalidates redo on a new branch", () => {
   expect([...editor.scene].map((item) => item.kind)).toEqual(["stroke", "text"]);
 });
 
-it("keeps six steps and leaves a rejected undo available", () => {
+it("keeps 25 steps and leaves a rejected undo available", () => {
   const history = new LocalHistory();
-  for (let i = 0; i < 7; i++) history.record(String(i));
+  for (let i = 0; i < 30; i++) history.record(String(i));
   history.undo({ undo: () => false });
   const seen: string[] = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 30; i++) {
     history.undo({ undo: (id) => seen.push(id) > 0 });
   }
-  expect(seen).toEqual(["6", "5", "4", "3", "2", "1"]);
+  expect(seen).toEqual(Array.from({ length: 25 }, (_, i) => String(29 - i)));
 });

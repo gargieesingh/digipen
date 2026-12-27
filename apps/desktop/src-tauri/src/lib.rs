@@ -79,13 +79,11 @@ pub fn run() {
             app.manage(settings);
             autostart::apply_saved(app.handle());
             telemetry::init(app.handle());
-            // X11 may report pen activity immediately after registering raw input.
-            #[cfg(target_os = "linux")]
+            // Both Win32 and XI2 can report pen activity during registration.
+            // Finish mapping every pass-through surface before enabling capture.
             windows_mgr::create_all(app.handle())?;
             mode_runtime::start(app.handle())?;
             tray::create(app.handle())?;
-            #[cfg(not(target_os = "linux"))]
-            windows_mgr::create_all(app.handle())?;
             Ok(())
         })
         .build(tauri::generate_context!())

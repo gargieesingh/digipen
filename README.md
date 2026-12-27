@@ -57,9 +57,9 @@ See [Linux installation and troubleshooting](LINUX_SUPPORT.md). Flatpak, Snap an
 | Connected arrows | Attach endpoints to nearby shapes; connections follow shapes when moved or resized. |
 | Laser pointer | A temporary white-core, red-rimmed trail that remains visible during writing and fades together after lifting the pen. |
 | Stroke eraser | Remove whole strokes or objects. |
-| Undo and Clear All | Reverse recent edits or clear annotations. |
+| Undo and Clear All | Undo up to 25 recent edits or clear annotations. |
 | Automatic input switching | Switch between pen drawing and normal mouse/touchpad interaction. |
-| Multi-monitor support | Transparent drawing overlays across displays and a floating toolbar. |
+| Multi-monitor support | The toolbar opens on the cursor display on Windows and X11. Pen, highlighter, eraser and laser strokes can cross extended displays. |
 
 ### Shapes and sketching
 

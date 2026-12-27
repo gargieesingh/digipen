@@ -23,7 +23,7 @@ sudo apt install python3-gi python3-gi-cairo python3-dbus gir1.2-gtk-3.0 gir1.2-
 digipen
 ```
 
-Select Draw in the upper left, then drag. Click the colour or width to cycle presets. Stop restores desktop input and leaves the ink visible. Input also releases after 30 seconds. Undo removes the latest stroke, Clear removes all ink and Exit ends the session. A stalled UI process exits after ten seconds. Ink is temporary.
+Select Draw on any output, then drag. All connected outputs enter drawing together. Click the colour or width to cycle presets. Stop restores desktop input and leaves the ink visible. Input also releases after 30 seconds. Undo removes the latest stroke, Clear removes all ink and Exit ends the session. A stalled UI process exits after ten seconds. Ink is temporary.
 
 Use `digipen --shortcut` to request a toggle through the desktop portal. The compositor decides whether to grant a shortcut. The toolbar works without it. Native GNOME Wayland lacks layer-shell support. Use X11 for the full toolset, tray, automatic switching and multiple monitor support. The checks below for global input apply to X11 only.
 
@@ -40,8 +40,12 @@ digipen --shared-ink
 Click Draw to reveal the second row. Cycle the tool and shape buttons,
 then choose fill, colour and size. Stop or the 30 second timeout returns
 pointer control to the desktop. Text requires on-demand keyboard focus and
-layer-shell protocol 4. Undo and redo track six edits on one surface.
-This trial does not provide automatic switching or cross-monitor history.
+layer-shell protocol 4. Undo and redo track 25 edits per surface.
+The trial shares tool choices and extends freehand strokes across outputs. Each
+output has controls because the compositor may not expose the global cursor.
+History is local to each WebKit surface. A stroke crossing two outputs needs
+Undo on each. Automatic switching is unavailable. Adding or removing an output
+ends the temporary Wayland session to release input safely.
 
 If the trial fails, exit and start `digipen` without the flag. Switching
 sessions discards temporary ink. Older release downloads may lack this option.

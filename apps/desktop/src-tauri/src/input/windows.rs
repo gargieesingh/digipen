@@ -117,6 +117,10 @@ pub(super) fn note_pen() {
     });
 }
 
+pub(super) fn relative_mouse(x: i32, y: i32, button: bool) {
+    update_tracker(|tracker| tracker.relative_mouse(x, y, button, now_ms()));
+}
+
 pub(super) fn raw_device(device: Device) {
     update_tracker(|tracker| tracker.confirmed(device, now_ms()));
 }

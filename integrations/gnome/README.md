@@ -39,7 +39,7 @@ Disabling discards this session.
 ## GNOME boundary and limits
 
 Shell paints one shared Editor scene on separate Cairo surfaces in logical
-stage coordinates. The primary display hosts the toolbar. Reconfiguring
+stage coordinates. The toolbar opens on the display under the pointer. Reconfiguring
 displays ends capture and rebuilds the surfaces. Annotations keep their
 coordinates, so a disconnected output can leave ink outside the visible area.
 Clear operates on all displays. The trial limits scenes to 64 elements,

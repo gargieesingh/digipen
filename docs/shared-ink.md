@@ -66,7 +66,7 @@ While Draw is active, cycle the first button on row two through Pen,
 Highlighter, Eraser, Select, Laser and (on supported compositors) Text.
 The second cycles shapes. The remaining buttons change fill, color and size.
 The top row keeps Stop, Redo, Delete selection, Undo, Clear and Exit available.
-Undo tracks six local edits. A fresh edit discards redo. This does not
+Undo tracks 25 local edits. A fresh edit discards redo. This does not
 coordinate history across surfaces.
 
 Text requires layer-shell protocol 4 and an on-demand focus API. Only the

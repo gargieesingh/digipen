@@ -88,7 +88,7 @@ export default class DigiPenProbe extends Extension {
     this._input?.destroy();
     this._input = null;
     this._surface?.destroy();
-    this._surface = this._button = null;
+    this._surface = this._button = this._display = null;
     this._canvases = [];
     this._editor = this._history = this._renderer = null;
   }
@@ -127,14 +127,26 @@ export default class DigiPenProbe extends Extension {
       this._canvases.push(canvas);
     }
     this._surface.show();
-    this._bar.set_position(primary.x + 8, primary.y + Main.panel.height + 8);
+    this._placeToolbar();
     this._bar.show();
     this._fitToolbar();
     this._redraw();
   }
 
+  _placeToolbar(position = global.get_pointer()) {
+    const [x, y] = position;
+    this._display =
+      Main.layoutManager.monitors.find(
+        (m) => x >= m.x && x < m.x + m.width && y >= m.y && y < m.y + m.height,
+      ) ?? Main.layoutManager.primaryMonitor;
+    if (!this._display) return;
+    const offset = this._display === Main.layoutManager.primaryMonitor ? Main.panel.height : 0;
+    this._bar.set_position(this._display.x + 8, this._display.y + offset + 8);
+    this._fitToolbar();
+  }
+
   _fitToolbar() {
-    const primary = Main.layoutManager.primaryMonitor;
+    const primary = this._display;
     if (!primary) return;
     const [, natural] = this._bar.get_preferred_width(-1);
     const scale = Math.min(1, (primary.width - 16) / Math.max(1, natural));
@@ -158,6 +170,7 @@ export default class DigiPenProbe extends Extension {
         return this._onKey(event.get_key_symbol(), event.get_state());
       });
       this._button.label = "Stop · Esc";
+      this._placeToolbar();
       this._input.show();
       this._input.reactive = true;
     } catch (error) {

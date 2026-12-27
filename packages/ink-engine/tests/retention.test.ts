@@ -38,3 +38,16 @@ it("rejects duplicate applications and an abandoned redo", () => {
   expect(editor.redo(id)).toBe(false);
   expect(editor.scene.size).toBe(1);
 });
+
+it("undoes and redoes the most recent 25 edits, including clear", () => {
+  const history = new LocalHistory();
+  const editor = new Editor({ onCommit: ({ id }) => history.record(id) });
+  for (let n = 0; n < 30; n++) draw(editor, n);
+  editor.clearAll();
+  for (let n = 0; n < 30; n++) history.undo(editor);
+  expect(editor.scene.size).toBe(6);
+  for (let n = 0; n < 24; n++) history.redo(editor);
+  expect(editor.scene.size).toBe(30);
+  history.redo(editor);
+  expect(editor.scene.size).toBe(0);
+});

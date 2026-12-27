@@ -81,7 +81,7 @@ const OPPOSITE: Record<Corner, Corner> = { nw: "se", ne: "sw", se: "nw", sw: "ne
 /** Pressure used when there is no real pen pressure (mouse, or pressure turned off). */
 export const DEFAULT_PRESSURE = 0.5;
 /**
- * Changes kept for undo/redo. The global history only reaches back 6 steps, but those can
+ * Changes kept for undo/redo. The global history only reaches back 25 steps, but those can
  * be spread over several monitors, so each editor keeps more than that.
  */
 const REMEMBERED_CHANGES = 64;

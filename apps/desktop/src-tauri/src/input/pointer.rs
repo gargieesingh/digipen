@@ -46,6 +46,7 @@ pub struct PointerTracker {
     last: Option<Device>,
     /// Where the mouse was when it started moving after the pen (or at start-up).
     mouse_anchor: Option<(i32, i32)>,
+    relative: (i32, i32),
     last_pen_at: Option<u64>,
     pending_mouse_at: Option<u64>,
 }
@@ -55,6 +56,7 @@ impl PointerTracker {
         Self {
             last: None,
             mouse_anchor: None,
+            relative: (0, 0),
             last_pen_at: None,
             pending_mouse_at: None,
         }
@@ -69,6 +71,7 @@ impl PointerTracker {
                 self.last_pen_at = Some(now);
                 self.pending_mouse_at = None;
                 self.mouse_anchor = None;
+                self.relative = (0, 0);
                 (self.last != Some(Device::Pen)).then(|| {
                     self.last = Some(Device::Pen);
                     Intent::PenSeen
@@ -77,12 +80,28 @@ impl PointerTracker {
             Device::Mouse => {
                 self.pending_mouse_at = None;
                 self.mouse_anchor = None;
+                self.relative = (0, 0);
                 (self.last != Some(Device::Mouse)).then(|| {
                     self.last = Some(Device::Mouse);
                     Intent::MouseSeen
                 })
             }
         }
+    }
+
+    /// Keep raw relative movement independent of desktop and absolute tablet coordinates.
+    pub fn relative_mouse(&mut self, dx: i32, dy: i32, button: bool, now: u64) -> Option<Intent> {
+        if self.last == Some(Device::Mouse) {
+            return None;
+        }
+        let (x, y) = self.relative;
+        self.relative = (x.saturating_add(dx), y.saturating_add(dy));
+        let (x, y) = self.relative;
+        let distance = x.unsigned_abs().max(y.unsigned_abs());
+        if button || distance >= MOUSE_SWITCH_DISTANCE as u32 {
+            return self.confirmed(Device::Mouse, now);
+        }
+        None
     }
 
     /// The low-level mouse hook is a fallback for devices which do not expose raw HID.
@@ -189,6 +208,22 @@ mod tests {
         assert_eq!(t.observe_legacy(Device::Mouse, 200, 200, false, 100), None);
         assert_eq!(t.observe_legacy(Device::Mouse, 205, 200, false, 101), None);
         assert_eq!(t.flush(150), None);
+    }
+
+    #[test]
+    fn raw_jitter_is_not_an_exit_but_deliberate_motion_and_clicks_are() {
+        let mut t = PointerTracker::default();
+        t.confirmed(Device::Pen, 0);
+        for i in 1..100 {
+            assert_eq!(t.relative_mouse(1, -1, false, i), None);
+            assert_eq!(t.relative_mouse(-1, 1, false, i), None);
+        }
+        assert_eq!(t.relative_mouse(5, 0, false, 100), None);
+        t.confirmed(Device::Pen, 101);
+        assert_eq!(t.relative_mouse(4, 0, false, 102), None);
+        assert_eq!(t.relative_mouse(4, 0, false, 103), Some(Intent::MouseSeen));
+        t.confirmed(Device::Pen, 104);
+        assert_eq!(t.relative_mouse(0, 0, true, 105), Some(Intent::MouseSeen));
     }
 
     #[test]

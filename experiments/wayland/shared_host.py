@@ -1,7 +1,10 @@
 """Optional WebKit host. Only the native window controls input capture."""
 
 
-def attach(win, Gdk, GLib, source, toggle, release, region):
+import json
+
+
+def attach(win, Gdk, GLib, source, toggle, release, region, peers=None, layouts=None):
     import gi
     gi.require_version("WebKit2", "4.1")
     from gi.repository import WebKit2, GtkLayerShell as Layer
@@ -15,6 +18,9 @@ def attach(win, Gdk, GLib, source, toggle, release, region):
     settings = view.get_settings()
     settings.set_enable_html5_local_storage(False)
     settings.set_enable_page_cache(False)
+    index = len(peers) if peers is not None else 0
+    if peers is not None:
+        peers.append(view)
     ready = False
     drawing = False
     generation = 0
@@ -35,12 +41,23 @@ def attach(win, Gdk, GLib, source, toggle, release, region):
         command = result.get_js_value().to_string()
         if command == "ready":
             ready = True
+            if layouts and len(layouts) > 1:
+                screens = [dict(position=dict(x=b.x, y=b.y), size=dict(width=b.width, height=b.height))
+                           for b in layouts]
+                view.run_javascript(
+                    f"window.configureDisplays({index},{json.dumps(screens)})", None, None, None)
             if supports_text:
                 view.run_javascript("window.enableText()", None, None, None)
         elif pending is not None and command == f"active:{pending}":
             pending = None
             drawing = True
             region()
+        elif command.startswith("peer:") and drawing and peers and len(peers) > 1:
+            # Fixed function name and JSON string data only, never evaluate the message.
+            payload = json.dumps(command[5:])
+            for other in peers:
+                if other is not view:
+                    other.run_javascript(f"window.receivePeer({payload})", None, None, None)
         elif command in ("text", "pointer"):
             keyboard(command == "text")
         elif command == "exit":

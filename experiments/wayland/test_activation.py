@@ -45,3 +45,34 @@ class ActivationTest(unittest.TestCase):
         released.assert_called_once()
         sync(False)
         self.assertFalse(active())
+
+
+    def test_relay_only_while_confirmed_and_never_to_self(self):
+        gi = MagicMock()
+        repo = gi.repository
+        repo.GtkLayerShell.get_protocol_version.return_value = 4
+        manager = repo.WebKit2.UserContentManager.return_value
+        other = MagicMock()
+        peers = [other]
+        with patch.dict(sys.modules, {"gi": gi, "gi.repository": repo}):
+            sync, _, _ = attach(
+                MagicMock(), MagicMock(), MagicMock(), "", MagicMock(),
+                MagicMock(), MagicMock(), peers=peers)
+        receive = manager.connect.call_args.args[1]
+
+        def send(value):
+            message = MagicMock()
+            message.get_js_value.return_value.to_string.return_value = value
+            receive(manager, message)
+
+        send("ready")
+        sync(True)
+        send("peer:before")
+        other.run_javascript.assert_not_called()
+        send("active:1")
+        send("peer:sample")
+        other.run_javascript.assert_called_once_with(
+            'window.receivePeer("sample")', None, None, None)
+        sync(False)
+        send("peer:late")
+        self.assertEqual(other.run_javascript.call_count, 1)

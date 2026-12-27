@@ -77,5 +77,13 @@ export function controls(editor: Editor, refresh: () => void, keyboard: (on: boo
   function enableText() {
     if (!tools.includes("text")) tools.push("text");
   }
-  return { panel, enableText };
+  function refreshControls() {
+    const state = editor.toolState;
+    toolButton.textContent = state.tool;
+    if (state.tool === "shape") shapeButton.textContent = state.shape;
+    fill.textContent = state.filled ? "solid" : state.sketch ? "sketch" : "outline";
+    swatch.style.color = state.color;
+    updateWidth();
+  }
+  return { panel, enableText, refreshControls };
 }
