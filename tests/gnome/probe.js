@@ -8,14 +8,15 @@ function check(value, message) {
 }
 
 export default class Test extends Probe {
-  _fill(ctx, outline, color, tool) {
-    super._fill(ctx, outline, color, tool);
-    if (outline.length > 2) this._painted = true;
-  }
-
   enable() {
     this._painted = false;
     super.enable();
+    const renderer = this._renderer;
+    const paint = renderer.paint.bind(renderer);
+    renderer.paint = (ctx, editor, time) => {
+      paint(ctx, editor, time);
+      if (editor.scene.size) this._painted = true;
+    };
     this._test = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
       this._test = 0;
       const input = this._input;

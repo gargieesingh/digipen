@@ -4,15 +4,9 @@ import St from "gi://St";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
-import {
-  Editor,
-  LocalHistory,
-  elementOutline,
-  nextInkColor,
-  nextInkWidth,
-  strokeOutline,
-  HIGHLIGHTER_OPACITY,
-} from "./ink.js";
+import { Editor, LocalHistory, nextInkColor, nextInkWidth } from "./ink.js";
+
+import { InkRenderer } from "./renderer.js";
 
 const now = () => GLib.get_monotonic_time() / 1000;
 
@@ -20,7 +14,7 @@ export default class DigiPenProbe extends Extension {
   enable() {
     this._history = new LocalHistory();
     this._editor = new Editor({ onCommit: ({ id }) => this._history.record(id) }, { now });
-    this._paths = new WeakMap();
+    this._renderer = new InkRenderer();
     this._timer = 0;
     this._drawing = false;
     try {
@@ -83,7 +77,7 @@ export default class DigiPenProbe extends Extension {
     this._input = null;
     this._canvas?.destroy();
     this._canvas = this._button = null;
-    this._editor = this._history = this._paths = null;
+    this._editor = this._history = this._renderer = null;
   }
 
   _position() {
@@ -198,37 +192,12 @@ export default class DigiPenProbe extends Extension {
   _paint() {
     const ctx = this._canvas.get_context();
     try {
-      for (const item of this._editor.scene) {
-        let outline = this._paths.get(item);
-        if (!outline) {
-          outline = elementOutline(item);
-          this._paths.set(item, outline);
-        }
-        this._fill(ctx, outline, item.style.color, item.tool);
-      }
-      const live = this._editor.liveStroke;
-      if (live) {
-        const outline = strokeOutline(live.points, { ...live, complete: false });
-        this._fill(ctx, outline, live.color, live.tool);
-      }
+      this._renderer.paint(ctx, this._editor, now());
     } catch (error) {
       this._stop();
       console.error(error);
     } finally {
       ctx.$dispose();
     }
-  }
-
-  _fill(ctx, outline, color, tool) {
-    if (!outline.length) return;
-    const rgb = color
-      .slice(1)
-      .match(/../g)
-      .map((v) => parseInt(v, 16) / 255);
-    ctx.setSourceRGBA(...rgb, tool === "highlighter" ? HIGHLIGHTER_OPACITY : 1);
-    ctx.moveTo(...outline[0]);
-    for (const point of outline) ctx.lineTo(...point);
-    ctx.closePath();
-    ctx.fill();
   }
 }
