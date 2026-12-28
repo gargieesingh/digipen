@@ -45,9 +45,18 @@ pub fn set_overlay_click_through(window: &WebviewWindow, click_through: bool) ->
 ///
 /// Call this every time after the toolbar is shown.
 pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
+    update_toolbar_window(window, false)
+}
+
+pub fn update_toolbar_window(window: &WebviewWindow, dragging: bool) -> tauri::Result<()> {
     #[cfg(windows)]
     {
-        windows::raise_toolbar_window(window)
+        windows::raise_toolbar_window(window, dragging)
+    }
+    #[cfg(not(windows))]
+    if dragging {
+        // X11 input shapes do not clip painting. Refresh only on release.
+        return Ok(());
     }
     #[cfg(target_os = "linux")]
     {

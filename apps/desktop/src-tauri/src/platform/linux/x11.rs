@@ -241,20 +241,17 @@ fn update_toolbar_region(window: &WebviewWindow) -> Result<()> {
     let geometry = conn.get_geometry(xid)?.reply()?;
     let (viewport, rects) = crate::windows_mgr::toolbar_layout();
     let rectangles = toolbar_rectangles(viewport, geometry.width, &rects);
-    // The WebView can report its layout after the window is first shown. Until
-    // then allow the whole toolbar to receive clicks instead of blocking its controls.
-    if !rectangles.is_empty() {
-        conn.shape_rectangles(
-            SO::SET,
-            SK::INPUT,
-            ClipOrdering::UNSORTED,
-            xid,
-            0,
-            0,
-            &rectangles,
-        )?
-        .check()?;
-    }
+    // No hit areas yet means no input, even during first map.
+    conn.shape_rectangles(
+        SO::SET,
+        SK::INPUT,
+        ClipOrdering::UNSORTED,
+        xid,
+        0,
+        0,
+        &rectangles,
+    )?
+    .check()?;
     // Raise without explicitly taking keyboard focus from the underlying app.
     conn.configure_window(xid, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE))?
         .check()?;

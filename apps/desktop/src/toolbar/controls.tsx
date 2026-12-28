@@ -22,7 +22,7 @@ export function ToolButton({
       disabled={disabled}
       onClick={onClick}
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:text-neutral-300 disabled:hover:bg-transparent ${
-        active ? "bg-blue-50 text-blue-600" : "hover:bg-neutral-100"
+        active ? "bg-neutral-50 ring-1 ring-inset ring-neutral-950" : "hover:bg-neutral-100"
       }`}
     >
       {children}
@@ -55,8 +55,8 @@ export function ColorSwatch({
       className={`flex ${vertical ? "w-8 h-7" : "h-8 w-7"} shrink-0 items-center justify-center rounded-lg hover:bg-neutral-100`}
     >
       <span
-        className={`rounded-full border border-neutral-300 ${
-          selected ? "ring-2 ring-blue-500 ring-offset-1" : ""
+        className={`rounded-[5px] border border-neutral-950 ${
+          selected ? "ring-2 ring-neutral-950 ring-offset-1" : ""
         }`}
         style={{ backgroundColor: value, width: size, height: size }}
       />
@@ -66,7 +66,7 @@ export function ColorSwatch({
 
 export function Divider({ vertical = false }: { vertical?: boolean }) {
   return (
-    <span className={`${vertical ? "my-1 w-6 h-px" : "mx-1 h-6 w-px"} shrink-0 bg-neutral-200`} />
+    <span className={`${vertical ? "my-1 w-6 h-px" : "mx-1 h-6 w-px"} shrink-0 bg-neutral-300`} />
   );
 }
 

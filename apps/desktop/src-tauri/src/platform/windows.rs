@@ -189,7 +189,7 @@ fn toolbar_regions_for_layout(
     let width = bounds.right - bounds.left;
     let height = bounds.bottom - bounds.top;
     let scale = f64::from(width) / viewport_width;
-    let rects: Vec<_> = layout
+    layout
         .iter()
         .map(|r| {
             [
@@ -200,18 +200,13 @@ fn toolbar_regions_for_layout(
             ]
         })
         .filter(|r| r[0] < r[2] && r[1] < r[3])
-        .collect();
-    if rects.is_empty() {
-        vec![[0, 0, width, height]]
-    } else {
-        rects
-    }
+        .collect()
 }
 
 /// Exclude toolbar/popup areas from the overlay at the native HWND level, not just mouse
 /// hit testing: a pen's pointer messages can otherwise still hit the WebView under it.
 /// Preserve all ink and release the excluded area again when the toolbar hides.
-pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
+pub fn raise_toolbar_window(window: &WebviewWindow, dragging: bool) -> tauri::Result<()> {
     let hwnd = window.hwnd()?.0 as isize;
     let app = window.app_handle().clone();
     let overlays: Vec<_> = app
@@ -229,7 +224,13 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
                 && GetWindowRect(handle, &mut toolbar_bounds).is_ok()
                 && toolbar_bounds.right > toolbar_bounds.left
                 && toolbar_bounds.bottom > toolbar_bounds.top;
-            let screen_rects = if visible {
+            let screen_rects = if visible && dragging {
+                // SetWindowRgn clips painting as well as input. During pointer
+                // capture, let the WebView paint freely and release the old
+                // holes in the ink overlays. Restore tight regions on drop.
+                set_region(handle, &toolbar_bounds, &[], true);
+                Vec::new()
+            } else if visible {
                 let rects = toolbar_regions(&toolbar_bounds);
                 // Protect the toolbar's own frame while changing its native region, too.
                 let _ = SetWindowSubclass(handle, Some(overlay_proc), 1, 1);
@@ -293,7 +294,7 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
                     rects,
                 );
             }
-            if !visible {
+            if !visible || dragging {
                 return;
             }
             let mut style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
@@ -378,9 +379,6 @@ mod toolbar_region_tests {
             toolbar_regions_for_layout(&bounds, 640.0, &[bar]),
             vec![[12, 12, 988, 75]]
         );
-        assert_eq!(
-            toolbar_regions_for_layout(&bounds, 640.0, &[]),
-            vec![[0, 0, 1000, 80]]
-        );
+        assert!(toolbar_regions_for_layout(&bounds, 640.0, &[]).is_empty());
     }
 }
