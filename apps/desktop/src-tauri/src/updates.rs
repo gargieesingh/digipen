@@ -47,10 +47,31 @@ fn confirm(app: &AppHandle, text: &str) -> bool {
         .blocking_show()
 }
 
-fn fallback(app: &AppHandle) {
+fn reason(error: &(dyn std::error::Error + 'static)) -> &'static str {
+    use tauri_plugin_updater::Error;
+    match error.downcast_ref::<Error>() {
+        Some(Error::Reqwest(_) | Error::Network(_)) => {
+            "Could not download update data. Check your connection and try again."
+        }
+        Some(Error::ReleaseNotFound) => "The stable release feed is currently unavailable.",
+        Some(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => {
+            "This release has no installer for your platform."
+        }
+        Some(Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_)) => {
+            "Update signature verification failed. Nothing was installed."
+        }
+        Some(_) => "The release data or installer could not be processed.",
+        None if configured().is_none() => {
+            "This build lacks the update verification key. Install the latest official build once."
+        }
+        None => "The update source could not be verified.",
+    }
+}
+
+fn fallback(app: &AppHandle, message: &str) {
     if !confirm(
         app,
-        "Automatic update unavailable. Open official DigiPen releases in your browser?",
+        &format!("{message}\n\nOpen official DigiPen releases in your browser?"),
     ) {
         return;
     }
@@ -82,8 +103,10 @@ pub fn check(app: &AppHandle, manual: bool) {
             "Update DigiPen"
         };
         tray::update_label(&app, label);
-        if result.is_err() && manual {
-            fallback(&app);
+        if let Err(error) = result {
+            if manual {
+                fallback(&app, reason(error.as_ref()));
+            }
         }
         BUSY.store(false, Ordering::Release);
     });
@@ -122,11 +145,11 @@ fn run(app: &AppHandle, manual: bool) -> Result<bool, Box<dyn std::error::Error>
     if !confirm(app, &question) {
         return Ok(true);
     }
-    if let Err(error) = update.install(bytes) {
+    if update.install(bytes).is_err() {
         app.dialog()
             .message("Installation failed. Use Update DigiPen to retry.")
             .blocking_show();
-        return Err(error.into());
+        return Ok(true);
     }
     #[cfg(target_os = "linux")]
     app.restart();
@@ -153,6 +176,14 @@ mod tests {
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let updater = config["plugins"]["updater"].clone();
         assert!(serde_json::from_value::<tauri_plugin_updater::Config>(updater).is_ok());
+    }
+
+    #[test]
+    fn update_errors_explain_the_next_step() {
+        use tauri_plugin_updater::Error;
+        assert!(reason(&Error::ReleaseNotFound).contains("feed"));
+        assert!(reason(&Error::Network(String::new())).contains("connection"));
+        assert!(reason(&Error::SignatureUtf8(String::new())).contains("signature"));
     }
 
     #[test]
