@@ -29,6 +29,10 @@ pub fn schedule(app: &AppHandle) {
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(30));
         loop {
+            if mode_runtime::get_mode() != "pass-through" {
+                thread::sleep(Duration::from_secs(600));
+                continue;
+            }
             check(&app, false);
             thread::sleep(Duration::from_secs(24 * 60 * 60));
         }
@@ -44,7 +48,10 @@ fn confirm(app: &AppHandle, text: &str) -> bool {
 }
 
 fn fallback(app: &AppHandle) {
-    if !confirm(app, "Automatic update unavailable. Open official DigiPen releases in your browser?") {
+    if !confirm(
+        app,
+        "Automatic update unavailable. Open official DigiPen releases in your browser?",
+    ) {
         return;
     }
     #[cfg(windows)]
@@ -59,7 +66,9 @@ fn fallback(app: &AppHandle) {
 pub fn check(app: &AppHandle, manual: bool) {
     if BUSY.swap(true, Ordering::AcqRel) {
         if manual {
-            app.dialog().message("An update check is already in progress.").show(|_| {});
+            app.dialog()
+                .message("An update check is already in progress.")
+                .show(|_| {});
         }
         return;
     }
@@ -67,7 +76,12 @@ pub fn check(app: &AppHandle, manual: bool) {
     thread::spawn(move || {
         tray::update_label(&app, "Checking for updates…");
         let result = run(&app, manual);
-        tray::update_label(&app, "Update DigiPen");
+        let label = if matches!(result, Ok(true)) {
+            "Update DigiPen (available)"
+        } else {
+            "Update DigiPen"
+        };
+        tray::update_label(&app, label);
         if result.is_err() && manual {
             fallback(&app);
         }
@@ -75,18 +89,22 @@ pub fn check(app: &AppHandle, manual: bool) {
     });
 }
 
-fn run(app: &AppHandle, manual: bool) -> Result<(), Box<dyn std::error::Error>> {
+/// Returns true when an available update was deferred.
+fn run(app: &AppHandle, manual: bool) -> Result<bool, Box<dyn std::error::Error>> {
     let key = configured().ok_or("unsigned build")?;
-    let updater = app.updater_builder()
+    let updater = app
+        .updater_builder()
         .pubkey(key)
         .endpoints(vec![FEED.parse()?])?
         .timeout(Duration::from_secs(90))
         .build()?;
     let Some(update) = tauri::async_runtime::block_on(updater.check())? else {
         if manual {
-            app.dialog().message("DigiPen is up to date.").blocking_show();
+            app.dialog()
+                .message("DigiPen is up to date.")
+                .blocking_show();
         }
-        return Ok(());
+        return Ok(false);
     };
     if !trusted(&update.download_url) {
         return Err("unexpected update source".into());
@@ -95,28 +113,33 @@ fn run(app: &AppHandle, manual: bool) -> Result<(), Box<dyn std::error::Error>> 
     let bytes = tauri::async_runtime::block_on(update.download(|_, _| {}, || {}))?;
     // Avoid interrupting a lesson. The tray can initiate another check at any time.
     if !manual && mode_runtime::get_mode() != "pass-through" {
-        return Ok(());
+        return Ok(true);
     }
     let question = format!(
         "Install DigiPen {} and restart now? Current annotations will be lost. Choose No to update later from the tray.",
         update.version
     );
-    if confirm(app, &question) {
-        if let Err(error) = update.install(bytes) {
-            app.dialog().message("Installation failed. Use Update DigiPen to retry.").blocking_show();
-            return Err(error.into());
-        }
-        #[cfg(target_os = "linux")]
-        app.restart();
+    if !confirm(app, &question) {
+        return Ok(true);
     }
-    Ok(())
+    if let Err(error) = update.install(bytes) {
+        app.dialog()
+            .message("Installation failed. Use Update DigiPen to retry.")
+            .blocking_show();
+        return Err(error.into());
+    }
+    #[cfg(target_os = "linux")]
+    app.restart();
+    Ok(false)
 }
 
 fn trusted(url: &tauri::Url) -> bool {
     url.scheme() == "https"
         && url.host_str() == Some("github.com")
         && url.port().is_none()
-        && url.path().starts_with("/gargieesingh/digipen/releases/download/")
+        && url
+            .path()
+            .starts_with("/gargieesingh/digipen/releases/download/")
 }
 
 #[cfg(test)]
@@ -127,9 +150,17 @@ mod tests {
     fn restrict_installer_sources() {
         let valid = "https://github.com/gargieesingh/digipen/releases/download/v2/app.exe";
         assert!(trusted(&valid.parse().unwrap()));
-        for other in ["http://github.com", "https://github.com.example.org", "https://github.com:4431"] {
-            assert!(!trusted(&valid.replace("https://github.com", other).parse().unwrap()));
+        for other in [
+            "http://github.com",
+            "https://github.com.example.org",
+            "https://github.com:4431",
+        ] {
+            assert!(!trusted(
+                &valid.replace("https://github.com", other).parse().unwrap()
+            ));
         }
-        assert!(!trusted(&valid.replace("digipen", "other").parse().unwrap()));
+        assert!(!trusted(
+            &valid.replace("digipen", "other").parse().unwrap()
+        ));
     }
 }
