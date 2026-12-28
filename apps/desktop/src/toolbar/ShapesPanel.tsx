@@ -25,6 +25,7 @@ const SHAPES: { shape: ShapeKind; label: string; Icon: LucideIcon }[] = [
 
 /** The shape to draw. Hold Shift for perfect squares and circles or 15° lines. */
 export function ShapesPanel({
+  vertical = false,
   shape,
   filled,
   onToggleFill,
@@ -32,6 +33,7 @@ export function ShapesPanel({
   onToggleSketch,
   onPick,
 }: {
+  vertical?: boolean;
   shape: ShapeKind;
   filled: boolean;
   onToggleFill: () => void;
@@ -40,7 +42,11 @@ export function ShapesPanel({
   onPick: (shape: ShapeKind) => void;
 }) {
   return (
-    <div role="group" aria-label="Shapes" className="flex items-center gap-0.5">
+    <div
+      role="group"
+      aria-label="Shapes"
+      className={`flex items-center gap-0.5 ${vertical ? "flex-col" : ""}`}
+    >
       <button
         type="button"
         aria-pressed={filled}
@@ -63,7 +69,7 @@ export function ShapesPanel({
         <Pencil size={17} strokeWidth={1.75} />
         Sketch
       </button>
-      <Divider />
+      <Divider vertical={vertical} />
       {SHAPES.map(({ shape: kind, label, Icon }) => (
         <ToolButton
           key={kind}

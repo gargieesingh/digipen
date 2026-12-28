@@ -94,7 +94,9 @@ Choose **Update DigiPen** from the system tray to retry or install later. If the
 |---|---|
 | Start drawing | Pen proximity/contact, hold Alt, or Ctrl+Shift+D |
 | Return to desktop | Mouse/touchpad after pen drawing, release Alt, or Esc |
-| Choose size | Five dots at the toolbar's left |
+| Dock toolbar (Windows and X11) | Use the panel icon next to Minimize to switch between the top and right edge. DigiPen remembers the edge. |
+| Minimize / restore | Press the minus button to keep drawing with one small pen button visible. Press the pen button to restore the tools. |
+| Choose size | Five dots at the start of the toolbar |
 | Choose color | Color swatches and left/right arrows |
 | Constrain a shape | Hold Shift while dragging |
 | Undo | Toolbar undo button |

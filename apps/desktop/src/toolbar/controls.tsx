@@ -35,12 +35,14 @@ export function ColorSwatch({
   value,
   selected,
   onClick,
+  vertical = false,
   size = 18,
 }: {
   name: string;
   value: string;
   selected: boolean;
   onClick: () => void;
+  vertical?: boolean;
   size?: number;
 }) {
   return (
@@ -50,7 +52,7 @@ export function ColorSwatch({
       aria-label={name}
       aria-pressed={selected}
       onClick={onClick}
-      className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-neutral-100"
+      className={`flex ${vertical ? "w-8 h-7" : "h-8 w-7"} shrink-0 items-center justify-center rounded-lg hover:bg-neutral-100`}
     >
       <span
         className={`rounded-full border border-neutral-300 ${
@@ -62,8 +64,10 @@ export function ColorSwatch({
   );
 }
 
-export function Divider() {
-  return <span className="mx-1 h-6 w-px shrink-0 bg-neutral-200" />;
+export function Divider({ vertical = false }: { vertical?: boolean }) {
+  return (
+    <span className={`${vertical ? "my-1 w-6 h-px" : "mx-1 h-6 w-px"} shrink-0 bg-neutral-200`} />
+  );
 }
 
 /** A panel that opens below the toolbar. */
