@@ -78,7 +78,15 @@ For Linux, follow the [Linux setup guide](LINUX_SUPPORT.md). On Windows, start h
 3. Launch DigiPen; it remains available in the notification area (system tray).
 4. Bring your supported pen into range, hold Alt to draw with a mouse, or press Ctrl+Shift+D.
 
-No development toolchain is needed to use the built installer. To update, download and run a newer build. Use the SHA256SUMS file from the same release to check the download.
+No development toolchain is needed to use the built installer. Use the SHA256SUMS file from the same release to check the download.
+
+### Updates
+
+**Already using 1.0.0?** Download and install the first updater-enabled release manually. Older builds cannot add a new tray command by themselves.
+
+In a configured release, the Windows and X11 tray app checks for updates shortly after launch and daily while running. It downloads a signed installer in the background and asks before installation. Finish your work first because restarting clears the current annotations.
+
+Choose **Update DigiPen** from the system tray to retry or install later. If the updater is unavailable, it offers to open the official releases page. Private releases require a signed-in browser with access. The separate Wayland launcher and GNOME extension still require manual updates. See the [update guide](docs/updates.md) for setup and testing.
 
 ## Windows controls
 
@@ -180,7 +188,7 @@ flowchart TB
     classDef default fill:#ffffff,stroke:#949494,color:#151515,stroke-width:1.5px;
 ```
 
-Ordinary annotations live in the session's in-memory scene. The laser is a separate, temporary rendering path, not an undoable permanent drawing. Settings persist between launches; drawings do not. Usage and crash reporting can be controlled through tray settings.
+Ordinary annotations live in the session's in-memory scene. The laser is a separate, temporary rendering path, not an undoable permanent drawing. Settings persist between launches; drawings do not. In current source builds, usage and crash reporting are off by default. The toolbar still has Clear All.
 
 ## Technology stack
 

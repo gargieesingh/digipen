@@ -14,6 +14,7 @@ mod telemetry;
 mod text_input;
 mod tool_state;
 mod tray;
+mod updates;
 #[cfg(target_os = "linux")]
 mod wayland;
 mod windows_mgr;
@@ -47,6 +48,8 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(history::SharedHistory::default())
         .manage(selection::SharedSelection::default())
         .invoke_handler(tauri::generate_handler![
@@ -84,6 +87,7 @@ pub fn run() {
             windows_mgr::create_all(app.handle())?;
             mode_runtime::start(app.handle())?;
             tray::create(app.handle())?;
+            updates::schedule(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

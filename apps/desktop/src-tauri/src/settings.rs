@@ -59,6 +59,7 @@ pub struct Settings {
     /// Start DigiPen when Windows starts.
     pub autostart: bool,
     /// Send crash reports and usage statistics.
+    #[serde(rename = "telemetryOptIn")]
     pub telemetry: bool,
 }
 
@@ -68,7 +69,7 @@ impl Default for Settings {
             pressure_enabled: true,
             smoothing: Smoothing::Low,
             autostart: true,
-            telemetry: true,
+            telemetry: false,
         }
     }
 }
@@ -90,7 +91,7 @@ impl Settings {
                 .and_then(Smoothing::parse)
                 .unwrap_or(defaults.smoothing),
             autostart: bool_or("autostart", defaults.autostart),
-            telemetry: bool_or("telemetry", defaults.telemetry),
+            telemetry: bool_or("telemetryOptIn", defaults.telemetry),
         }
     }
 
@@ -206,9 +207,15 @@ mod tests {
                 pressure_enabled: false,
                 smoothing: Smoothing::Low,
                 autostart: true,
-                telemetry: true,
+                telemetry: false,
             }
         );
+    }
+
+    #[test]
+    fn old_default_never_becomes_hidden_consent() {
+        assert!(!Settings::from_json(r#"{"telemetry":true}"#).telemetry);
+        assert!(Settings::from_json(r#"{"telemetryOptIn":true}"#).telemetry);
     }
 
     #[test]

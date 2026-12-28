@@ -1,8 +1,8 @@
 //! Crash reports and usage statistics, sent to Sentry.
 //!
 //! Only crashes/errors and simple usage counts (such as "pen selected") are sent — never
-//! drawings, text, screenshots or keystrokes. Nothing is sent when the user turns it off
-//! in the tray, or when the build has no Sentry DSN.
+//! drawings, text, screenshots or keystrokes. Reporting requires both
+//! explicit settings-file consent and a build with a Sentry DSN.
 
 use std::{collections::BTreeMap, sync::Mutex, time::Duration};
 
@@ -54,22 +54,6 @@ fn stop() {
     if let Ok(mut client) = CLIENT.lock() {
         if let Some(guard) = client.take() {
             guard.close(Some(Duration::from_secs(2)));
-        }
-    }
-}
-
-/// Turns telemetry on or off and saves the choice.
-pub fn set_enabled(app: &AppHandle, on: bool) {
-    if let Some(store) = app.try_state::<SettingsStore>() {
-        store.update(|s| s.telemetry = on);
-    }
-    if on {
-        start();
-    } else {
-        flush_usage();
-        stop();
-        if let Ok(mut usage) = USAGE.lock() {
-            usage.clear();
         }
     }
 }

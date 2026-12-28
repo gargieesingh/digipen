@@ -71,6 +71,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: python3 -B -m unittest discover -s experiments/wayland
+      - run: python3 -B -m unittest discover -s .github/releases
+      - name: Exercise the updater signer with a disposable test key
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/test-update.key"
+          sample="$RUNNER_TEMP/sample.exe"
+          printf 'DigiPen signing test' > "$sample"
+          pnpm --filter @digipen/desktop exec tauri signer generate --ci -p disposable -w "$key" >/dev/null
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")"
+          export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=disposable
+          pnpm --filter @digipen/desktop exec tauri signer sign "$sample" >/dev/null
+          test -s "$sample.sig"
       - run: pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
 
   native:
@@ -189,6 +201,8 @@ jobs:
 
       - name: Build Linux preview packages
         run: pnpm build
+        env:
+          DIGIPEN_UPDATE_PUBLIC_KEY: ${{ vars.DIGIPEN_UPDATE_PUBLIC_KEY }}
 
       - name: Exercise release executable on X11
         run: |

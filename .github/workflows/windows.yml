@@ -88,6 +88,7 @@ jobs:
         if: contains(fromJSON(needs.changes.outputs.plan), 'installer')
         run: pnpm build
         env:
+          DIGIPEN_UPDATE_PUBLIC_KEY: ${{ vars.DIGIPEN_UPDATE_PUBLIC_KEY }}
           # Crash reports and usage stats are only sent when this secret is set.
           SENTRY_DSN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_DSN || '' }}
 

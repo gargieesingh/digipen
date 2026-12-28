@@ -8,31 +8,28 @@ use tauri::{
 };
 
 use crate::{
-    autostart, ink,
+    autostart,
     mode::Intent,
     mode_runtime,
     settings::{SettingsStore, Smoothing},
-    telemetry, tool_state,
+    tool_state, updates,
 };
 
 const SHOW_TOOLBAR: &str = "show-toolbar";
 const HIDE_TOOLBAR: &str = "hide-toolbar";
-const HIDE_INK: &str = "hide-ink";
-const CLEAR_ALL: &str = "clear-all";
 const PRESSURE: &str = "pressure";
 const SMOOTHING_PREFIX: &str = "smoothing-";
 const AUTOSTART: &str = "autostart";
-const TELEMETRY: &str = "telemetry";
+const UPDATE: &str = "update-digipen";
 const QUIT: &str = "quit";
 #[cfg(target_os = "linux")]
 const COPY_DIAGNOSTICS: &str = "copy-diagnostics";
 
 /// Menu items whose check marks follow DigiPen's state.
 struct TrayItems {
-    hide_ink: CheckMenuItem<Wry>,
     pressure: CheckMenuItem<Wry>,
     start_with_windows: CheckMenuItem<Wry>,
-    send_reports: CheckMenuItem<Wry>,
+    update: MenuItem<Wry>,
     smoothing: Vec<(Smoothing, CheckMenuItem<Wry>)>,
 }
 
@@ -42,8 +39,6 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
     let show = MenuItem::with_id(app, SHOW_TOOLBAR, "Show toolbar", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, HIDE_TOOLBAR, "Hide toolbar", true, None::<&str>)?;
-    let hide_ink = CheckMenuItem::with_id(app, HIDE_INK, "Hide ink", true, false, None::<&str>)?;
-    let clear = MenuItem::with_id(app, CLEAR_ALL, "Clear all", true, None::<&str>)?;
     let pressure = CheckMenuItem::with_id(
         app,
         PRESSURE,
@@ -83,14 +78,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         settings.autostart,
         None::<&str>,
     )?;
-    let send_reports = CheckMenuItem::with_id(
-        app,
-        TELEMETRY,
-        "Send usage & crash reports",
-        true,
-        settings.telemetry,
-        None::<&str>,
-    )?;
+    let update = MenuItem::with_id(app, UPDATE, "Update DigiPen", true, None::<&str>)?;
     #[cfg(target_os = "linux")]
     let diagnostics = MenuItem::with_id(
         app,
@@ -107,25 +95,21 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &show,
             &hide,
             &PredefinedMenuItem::separator(app)?,
-            &hide_ink,
-            &clear,
-            &PredefinedMenuItem::separator(app)?,
             &pressure,
             &smoothing_menu,
             &start_with_windows,
-            &send_reports,
             #[cfg(target_os = "linux")]
             &diagnostics,
             &PredefinedMenuItem::separator(app)?,
+            &update,
             &quit,
         ],
     )?;
 
     app.manage(TrayItems {
-        hide_ink,
         pressure,
         start_with_windows,
-        send_reports,
+        update,
         smoothing,
     });
 
@@ -145,15 +129,6 @@ fn on_menu(app: &AppHandle, id: &str) {
     match id {
         SHOW_TOOLBAR => mode_runtime::send(app, Intent::ShowFromTray),
         HIDE_TOOLBAR => mode_runtime::send(app, Intent::HideFromTray),
-        HIDE_INK => {
-            let hidden = app
-                .state::<TrayItems>()
-                .hide_ink
-                .is_checked()
-                .unwrap_or(false);
-            tool_state::update(app, object(json!({ "inkVisible": !hidden })));
-        }
-        CLEAR_ALL => ink::clear_all(app),
         PRESSURE => {
             let enabled = app
                 .state::<TrayItems>()
@@ -170,14 +145,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 .unwrap_or(true);
             autostart::set(app, enabled);
         }
-        TELEMETRY => {
-            let on = app
-                .state::<TrayItems>()
-                .send_reports
-                .is_checked()
-                .unwrap_or(false);
-            telemetry::set_enabled(app, on);
-        }
+        UPDATE => updates::check(app, true),
         #[cfg(target_os = "linux")]
         COPY_DIAGNOSTICS => {
             if let Err(err) = crate::diagnostics::copy() {
@@ -205,9 +173,6 @@ pub fn on_tool_state(app: &AppHandle, state: &Map<String, Value>) {
     let Some(items) = app.try_state::<TrayItems>() else {
         return;
     };
-    if let Some(visible) = state.get("inkVisible").and_then(Value::as_bool) {
-        let _ = items.hide_ink.set_checked(!visible);
-    }
     if let Some(enabled) = state.get("pressureEnabled").and_then(Value::as_bool) {
         let _ = items.pressure.set_checked(enabled);
     }
@@ -219,5 +184,11 @@ pub fn on_tool_state(app: &AppHandle, state: &Map<String, Value>) {
         for (level, item) in &items.smoothing {
             let _ = item.set_checked(*level == current);
         }
+    }
+}
+
+pub fn update_label(app: &AppHandle, label: &str) {
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.update.set_text(label);
     }
 }
