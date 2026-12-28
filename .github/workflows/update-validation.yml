@@ -1,0 +1,17 @@
+name: Update validation
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: apps/desktop/src-tauri
+        run: |
+          cargo metadata --format-version 1 --no-deps > /dev/null
+          cargo tree --depth 1
+          git diff -U0 Cargo.lock
+          cargo fmt -- --check
