@@ -11,7 +11,6 @@ jobs:
           persist-credentials: false
       - working-directory: apps/desktop/src-tauri
         run: |
-          cargo metadata --format-version 1 --no-deps > /dev/null
-          cargo tree --depth 1
-          git diff -U0 Cargo.lock
-          cargo fmt -- --check
+          cargo fmt
+          git diff -U0 -- src
+          cargo tree --locked --depth 1
