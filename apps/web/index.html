@@ -94,60 +94,14 @@
       </section>
       <section id="play" aria-label="Drawing playground">
         <div class="board">
-          <div class="screen">
-            <div class="reader">
-              <div class="bar">
-                <span>▤　 Astronomy.pdf</span><span>1 / 1　 −　 100%　 +</span
-                ><span>─　 □　 ×</span>
-              </div>
-              <article>
-                <small>ASTRONOMY　 /　 01</small>
-                <h3>How orbits work</h3>
-                <p>
-                  Gravity pulls a planet towards the Sun. Its forward motion keeps it moving around
-                  the Sun instead of falling straight in.
-                </p>
-                <svg viewBox="0 0 700 210" aria-label="Earth orbit diagram">
-                  <defs>
-                    <radialGradient id="sun">
-                      <stop stop-color="#ffdf58" />
-                      <stop offset="1" stop-color="#ff9928" />
-                    </radialGradient>
-                  </defs>
-                  <ellipse
-                    cx="350"
-                    cy="105"
-                    rx="260"
-                    ry="85"
-                    fill="#f5f7fe"
-                    stroke="#8997bf"
-                    stroke-width="2"
-                    stroke-dasharray="6 5"
-                  />
-                  <circle cx="284" cy="105" r="54" fill="#ffebbc" />
-                  <circle cx="284" cy="105" r="44" fill="url(#sun)" />
-                  <circle cx="610" cy="105" r="27" fill="#4689e9" />
-                  <path
-                    fill="#65deb3"
-                    d="M584 100q6-21 25-21l7 10-12 2 2 13-12 3zm39 27-12-11 8-13 17 3q-1 15-13 21"
-                  />
-                  <path
-                    stroke="#3859af"
-                    stroke-width="4"
-                    fill="none"
-                    d="M565 105H373l13-10m-13 10 13 10"
-                  />
-                  <g fill="#182950" font-size="21" text-anchor="middle">
-                    <text x="284" y="180">Sun</text>
-                    <text x="610" y="155">Earth</text>
-                    <text x="471" y="92">Gravity</text>
-                  </g>
-                </svg>
-              </article>
-            </div>
-            <div class="task">🪟　⌕　 📁　🌐　 📄</div>
-          </div>
-          <canvas aria-label="Draw on the sample PDF"></canvas>
+          <img
+            class="screen"
+            width="1672"
+            height="941"
+            alt="Coastal Trails PDF open in Acrobat Reader on a Windows desktop"
+            draggable="false"
+          />
+          <canvas aria-label="Draw on the Coastal Trails page"></canvas>
           <div class="tools">
             <div class="palette" role="group" aria-label="DigiPen toolbar"></div>
             <div id="shapes" hidden></div>
@@ -155,7 +109,7 @@
           <button id="show" hidden>Show DigiPen</button>
         </div>
         <div class="caption">
-          <span>Try circling Earth or highlighting a sentence.</span
+          <span>Try circling the coast photo or highlighting a sentence.</span
           ><button id="reset">Reset demo ↻</button>
         </div>
       </section>

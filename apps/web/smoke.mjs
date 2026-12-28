@@ -20,6 +20,13 @@ try {
     await page.locator(".try").click();
     await page.locator("canvas").scrollIntoViewIfNeeded();
     const canvas = page.locator("canvas");
+    const desktop = page.locator(".screen");
+    await desktop.evaluate((img) => img.decode());
+    assert.equal(await desktop.evaluate((img) => img.naturalWidth), 1672);
+    const toolbar = await page.locator(".palette").boundingBox();
+    const bounds = await canvas.boundingBox();
+    assert.ok(toolbar.y >= bounds.y && toolbar.y - bounds.y <= 8);
+    assert.ok(Math.abs(bounds.width / bounds.height - 1672 / 941) < 0.01);
 
     const ink = () =>
       canvas.evaluate((c) =>

@@ -458,65 +458,11 @@ dialog .button {
   box-shadow: 0 6px 8px #121f3826;
 }
 .screen {
-  height: 59cqw;
-  background:
-    radial-gradient(ellipse at 40% 160%, #3146a3 53%, transparent 54%),
-    linear-gradient(130deg, #85b4ff, #d7ddff 50%, #787ee1);
-  border-radius: 12px 12px 0 0;
-  overflow: hidden;
-  user-select: none;
-}
-.reader {
-  position: absolute;
-  inset: 6% 6% 9%;
-  border-radius: 9px;
-  overflow: hidden;
-  background: #d9dce3;
-  box-shadow: 0 6px 25px #1d22464a;
-}
-.bar {
-  display: flex;
-  justify-content: space-between;
-  padding: 1cqw 2cqw;
-  background: #30323a;
-  color: white;
-  font: 1.25cqw system-ui;
-}
-.reader article {
-  background: white;
-  margin: 1cqw auto;
-  width: 67cqw;
-  padding: 5cqw 6cqw 10cqw;
-  box-shadow: 0 0 6px #0003;
-  color: #1c2b48;
-  font:
-    2cqw/1.45 Georgia,
-    serif;
-}
-.reader small {
-  font: 700 1.1cqw system-ui;
-  color: #4963a0;
-  letter-spacing: 0.14em;
-}
-.reader h3 {
-  font:
-    700 4cqw Georgia,
-    serif;
-  margin: 0.6cqw 0;
-}
-.reader p {
-  margin: 1cqw 0;
-}
-.reader svg {
-  width: 92%;
-}
-.task {
-  position: absolute;
-  bottom: 0;
+  display: block;
   width: 100%;
-  background: #ffffffd9;
-  text-align: center;
-  font: 1.7cqw/1.9 system-ui;
+  height: auto;
+  border-radius: 12px 12px 0 0;
+  user-select: none;
 }
 canvas {
   position: absolute;
@@ -529,7 +475,7 @@ canvas {
 .tools,
 #show {
   position: absolute;
-  top: 13%;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
 }
@@ -692,48 +638,19 @@ footer a {
 footer a:hover {
   text-decoration: underline;
 }
-@container (max-width:850px) {
-  .reader article {
-    padding-top: 6cqw;
-  }
-}
 @container (max-width:730px) {
-  .screen {
-    height: calc(64cqw + 110px);
-  }
   .tools {
-    top: 7px;
     width: 100%;
   }
   .palette,
   #shapes {
-    max-width: 99%;
-    margin: auto;
-    justify-content: center;
-    flex-wrap: wrap;
+    max-width: 98%;
+    margin-inline: auto;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
   .tools b {
-    display: none;
-  }
-  .reader {
-    inset: 124px 2% 5%;
-  }
-  .reader article {
-    padding: 2cqw 5cqw;
-    width: 85cqw;
-    font-size: 2.8cqw;
-  }
-  .reader small {
-    font-size: 1.65cqw;
-  }
-  .reader svg {
-    width: 86%;
-  }
-  .bar {
-    font-size: 2cqw;
-  }
-  .task {
-    font-size: 2.6cqw;
+    flex: none;
   }
 }
 @media (max-width: 760px) {

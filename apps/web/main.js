@@ -1,3 +1,4 @@
+import desktop from "./coastal-trails.webp?inline";
 import {
   Editor,
   drawSelection,
@@ -70,6 +71,7 @@ for (const block of document.querySelectorAll("[data-clip]")) {
     block.replaceChildren(video);
   }
 }
+$(".screen").src = desktop;
 const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
 let history, editor, pointer, frame;
@@ -248,7 +250,7 @@ new ResizeObserver(() => {
   const ratio = Math.min(devicePixelRatio, 2);
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
-  scale = Math.max(0.7, width / 1030);
+  scale = width / 1030;
   ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
   schedule();
 }).observe(canvas);
