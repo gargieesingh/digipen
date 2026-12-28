@@ -2,6 +2,8 @@
 
 # DigiPen
 
+[Downloads](#downloads) · [Getting started](#getting-started) · [Linux support](LINUX_SUPPORT.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
+
 **Draw over your desktop without leaving the app you’re using.**
 
 DigiPen is an on-screen annotation tool for teaching, studying, presenting, reviewing designs and explaining ideas. It places a transparent drawing layer above your applications, so you can annotate a document, browser, slide, video or desktop without changing its contents or switching to a separate whiteboard.
@@ -12,7 +14,7 @@ On Windows, DigiPen automatically switches between drawing and normal desktop in
 
 **[DigiPen 1.0.0 installers and checksums](https://github.com/gargieesingh/digipen/releases/tag/v1.0.0)** · [All releases](https://github.com/gargieesingh/digipen/releases)
 
-Select an asset under **Assets**. Access to this private repository is required.
+Select an asset under **Assets**. If the repository is private, sign in with an account that has access.
 
 | Desktop | Download | What to expect |
 | --- | --- | --- |
@@ -45,6 +47,8 @@ See [Linux installation and troubleshooting](LINUX_SUPPORT.md). Flatpak, Snap an
 
 ## Features
 
+This table describes the Windows app on the current branch. Released builds and Linux previews can differ. See [Downloads](#downloads) for platform details.
+
 | Tool | What it does |
 |---|---|
 | Pen | Freehand writing with smooth, pressure-sensitive strokes on supported devices. |
@@ -67,14 +71,16 @@ The compact shape panel places Outline/Fill and Sketch beside the shape icons. U
 
 ## Getting started
 
-1. Open the release above and download the Windows .exe asset.
+For Linux, follow the [Linux setup guide](LINUX_SUPPORT.md). On Windows, start here.
+
+1. Download the Windows `.exe` from [Releases](https://github.com/gargieesingh/digipen/releases).
 2. Run the installer.
 3. Launch DigiPen; it remains available in the notification area (system tray).
 4. Bring your supported pen into range, hold Alt to draw with a mouse, or press Ctrl+Shift+D.
 
 No development toolchain is needed to use the built installer. To update, download and run a newer build. Use the SHA256SUMS file from the same release to check the download.
 
-## Controls
+## Windows controls
 
 | Action | Control |
 |---|---|
@@ -195,6 +201,8 @@ DigiPen/
 │       ├── mode.rs         # Mode state machine
 │       └── windows_mgr.rs  # Overlay and toolbar lifecycle
 ├── packages/ink-engine/    # Geometry, ink, editor and rendering
+├── integrations/gnome/     # Experimental GNOME Shell extension
+├── .github/ci/             # Dependency-aware test selection
 ├── .github/workflows/      # CI and desktop packaging
 ├── PLAN.md                 # Original implementation plan
 └── REQUIREMENTS.md         # Original project requirements
@@ -202,23 +210,27 @@ DigiPen/
 
 The diagrams above are editable Mermaid code within this README.
 
+## Contributing
+
+You can help by testing a tablet, reproducing an issue, improving the guides or contributing code. Start with the [contributor guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
+
+- [Report a bug or request a feature](https://github.com/gargieesingh/digipen/issues/new/choose). Include your build and desktop session for bug reports.
+- [Report a security concern privately](SECURITY.md).
+- [Read the coding agent instructions](AGENTS.md) if you use an AI assistant.
+
 ## Development
 
-See the [development prerequisites](PLAN.md#11-what-to-install-on-your-windows-laptop) before building locally.
+Use Node.js 22.x and pnpm 10.28.0. You can run the shared drawing tests without a native desktop build.
 
-```powershell
-pnpm install
-pnpm dev     # Run DigiPen in development mode
-pnpm test    # TypeScript tests
-pnpm lint    # Lint the codebase
-pnpm build   # Build Windows installer
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @digipen/ink-engine test
 ```
 
-Native Rust tests:
+To run the desktop application, install the [native prerequisites](CONTRIBUTING.md#desktop-application) and run `pnpm dev` from the repository root. The [contributor guide](CONTRIBUTING.md) covers Rust tests, frontend checks and manual testing.
 
-```powershell
-cd apps/desktop/src-tauri
-cargo test
-```
+[PLAN.md](PLAN.md) and [REQUIREMENTS.md](REQUIREMENTS.md) are historical references. For current behavior, consult the source, tests and platform guides.
 
-The architecture above describes the current implementation. [PLAN.md](PLAN.md) and [REQUIREMENTS.md](REQUIREMENTS.md) are historical design references; older entries may describe features that have since changed.
+## License
+
+DigiPen is licensed under the [MIT License](LICENSE).
