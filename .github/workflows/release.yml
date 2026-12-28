@@ -45,6 +45,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: DigiPen-linux-x11-preview-amd64
@@ -53,6 +61,21 @@ jobs:
         with:
           name: DigiPen-windows-installer
           path: assets
+      - name: Sign the final installers
+        if: vars.DIGIPEN_UPDATE_PUBLIC_KEY != ''
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$TAURI_SIGNING_PRIVATE_KEY"
+          for file in assets/*.exe assets/deb/*.deb assets/rpm/*.rpm assets/appimage/*.AppImage; do
+            test -s "$file"
+            pnpm --filter @digipen/desktop exec tauri signer sign "$PWD/$file"
+          done
+      - name: Assemble updater manifest
+        if: vars.DIGIPEN_UPDATE_PUBLIC_KEY != ''
+        run: python3 .github/releases/updates.py assets "$GITHUB_REF_NAME"
       - name: Create private draft for review
         working-directory: assets
         env:
@@ -60,6 +83,11 @@ jobs:
         run: |
           set -euo pipefail
           files=(*.exe deb/*.deb rpm/*.rpm appimage/*.AppImage)
+          if [[ -s latest.json ]]; then
+            files+=(latest.json)
+          else
+            echo '::warning::No update key configured. This draft is for manual installation only.'
+          fi
           for file in "${files[@]}"; do
             test -s "$file"
             (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")

@@ -29,7 +29,7 @@ pub fn schedule(app: &AppHandle) {
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(30));
         loop {
-            if mode_runtime::get_mode() != "pass-through" {
+            if mode_runtime::get_mode() == "draw" {
                 thread::sleep(Duration::from_secs(600));
                 continue;
             }
@@ -112,7 +112,7 @@ fn run(app: &AppHandle, manual: bool) -> Result<bool, Box<dyn std::error::Error>
     tray::update_label(app, "Downloading DigiPen…");
     let bytes = tauri::async_runtime::block_on(update.download(|_, _| {}, || {}))?;
     // Avoid interrupting a lesson. The tray can initiate another check at any time.
-    if !manual && mode_runtime::get_mode() != "pass-through" {
+    if !manual && mode_runtime::get_mode() == "draw" {
         return Ok(true);
     }
     let question = format!(
@@ -130,6 +130,7 @@ fn run(app: &AppHandle, manual: bool) -> Result<bool, Box<dyn std::error::Error>
     }
     #[cfg(target_os = "linux")]
     app.restart();
+    #[cfg(not(target_os = "linux"))]
     Ok(false)
 }
 
