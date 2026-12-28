@@ -45,25 +45,29 @@ export function ShapesPanel({
     >
       <button
         type="button"
+        aria-label={filled ? "Fill" : "Outline"}
+        title={filled ? "Fill" : "Outline"}
         aria-pressed={filled}
         onClick={onToggleFill}
-        className={`flex h-8 w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm ${
+        className={`flex h-8 ${vertical ? "w-8" : "w-[88px]"} shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm ${
           filled ? "bg-amber-500 text-neutral-900" : "bg-white hover:bg-neutral-100"
         }`}
       >
         <FaFillDrip size={17} />
-        {filled ? "Fill" : "Outline"}
+        {!vertical && (filled ? "Fill" : "Outline")}
       </button>
       <button
         type="button"
+        aria-label="Sketch"
+        title="Sketch"
         aria-pressed={sketch}
         onClick={onToggleSketch}
-        className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm ${
+        className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg ${vertical ? "w-8" : "px-2"} text-sm ${
           sketch ? "bg-amber-500 text-neutral-900" : "bg-white hover:bg-neutral-100"
         }`}
       >
         <FaPencilAlt size={16} />
-        Sketch
+        {!vertical && "Sketch"}
       </button>
       <Divider vertical={vertical} />
       {SHAPES.map(({ shape: kind, label, Icon }) => (

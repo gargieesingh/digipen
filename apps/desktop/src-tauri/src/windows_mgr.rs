@@ -9,36 +9,17 @@ use std::{
 };
 
 use serde::Deserialize;
-use tauri::{
-    AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Manager, Monitor, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::platform;
 
 pub const TOOLBAR_LABEL: &str = "toolbar";
 
-/// Maximum length and minimum thickness in logical pixels.
-pub(crate) const TOOLBAR_WIDTH: f64 = 800.0;
+// Initial hidden size before the active monitor is known.
+const TOOLBAR_WIDTH: f64 = 800.0;
 const TOOLBAR_HEIGHT: f64 = 64.0;
-const TOOLBAR_MAX_HEIGHT: f64 = 640.0;
-/// Inset from the dock edge in logical pixels.
-const DOCK_MARGIN: f64 = 8.0;
 /// Matches the toolbar's CSS fade-out so the window hides after the fade finishes.
 const TOOLBAR_FADE_OUT: Duration = Duration::from_millis(160);
-
-#[derive(Clone, Copy)]
-struct Dock {
-    vertical: bool,
-    minimized: bool,
-    thickness: f64,
-}
-
-const DEFAULT_DOCK: Dock = Dock {
-    vertical: false,
-    minimized: false,
-    thickness: TOOLBAR_HEIGHT,
-};
 
 /// Visible bar and popup in toolbar-local logical pixels, including a small shadow margin.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -50,13 +31,11 @@ pub struct ToolbarRect {
 }
 
 struct ToolbarLayout {
-    dock: Dock,
     viewport_width: f64,
     rects: Vec<ToolbarRect>,
 }
 
 static TOOLBAR_LAYOUT: Mutex<ToolbarLayout> = Mutex::new(ToolbarLayout {
-    dock: DEFAULT_DOCK,
     viewport_width: TOOLBAR_WIDTH,
     rects: Vec::new(),
 });
@@ -89,7 +68,6 @@ pub fn create_all(app: &AppHandle) -> tauri::Result<()> {
 pub fn destroy_all(app: &AppHandle) {
     TOOLBAR_GENERATION.fetch_add(1, Ordering::SeqCst);
     if let Ok(mut layout) = TOOLBAR_LAYOUT.lock() {
-        layout.dock = DEFAULT_DOCK;
         layout.viewport_width = TOOLBAR_WIDTH;
         layout.rects.clear();
     }
@@ -271,31 +249,11 @@ fn active_monitor(app: &AppHandle) -> tauri::Result<Option<Monitor>> {
 }
 
 fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()> {
-    let dock = TOOLBAR_LAYOUT
-        .lock()
-        .map(|layout| layout.dock)
-        .unwrap_or(DEFAULT_DOCK);
+    // A popup must never move or resize the native surface. Only the two
+    // visible control regions take input; the rest belongs to the ink overlay.
     let area = monitor.work_area();
-    let scale = monitor.scale_factor();
-    let (position, size) = dock.bounds(area.position, area.size, scale);
-    // WebKitGTK may enforce a 200px minimum. Anchor the visible controls to
-    // the outer edge of that surface. XShape passes unused space through.
-    #[cfg(target_os = "linux")]
-    let (position, size) = {
-        let minimum = (200.0 * scale).round() as u32;
-        let width = size.width.max(minimum);
-        let height = size.height.max(minimum);
-        let dx = (width - size.width) as i32;
-        let dy = (height - size.height) as i32;
-        let mut origin = position;
-        if dock.vertical {
-            origin.x -= dx;
-            origin.y -= dy / 2;
-        } else {
-            origin.x -= dx / 2;
-        }
-        (origin, PhysicalSize::new(width, height))
-    };
+    let position = area.position;
+    let size = area.size;
     // Move first so Windows applies the destination monitor's DPI before resizing.
     if toolbar.outer_position().ok() != Some(position) {
         toolbar.set_position(position)?;
@@ -306,65 +264,14 @@ fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()
     Ok(())
 }
 
-impl Dock {
-    fn bounds(
-        self,
-        origin: PhysicalPosition<i32>,
-        area: PhysicalSize<u32>,
-        scale: f64,
-    ) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
-        let margin = (DOCK_MARGIN * scale).round() as u32;
-        let length = if self.minimized {
-            TOOLBAR_HEIGHT
-        } else {
-            TOOLBAR_WIDTH
-        };
-        let (width, height) = if self.vertical {
-            (self.thickness, length)
-        } else {
-            (length, self.thickness)
-        };
-        let fit = |span: f64, available: u32| {
-            ((span * scale).round() as u32).min(available.saturating_sub(2 * margin).max(1))
-        };
-        let size = PhysicalSize::new(fit(width, area.width), fit(height, area.height));
-        let dx = area.width.saturating_sub(size.width);
-        let dy = area.height.saturating_sub(size.height);
-        let (x, y) = if self.vertical {
-            (dx.saturating_sub(margin), dy / 2)
-        } else {
-            (dx / 2, margin.min(dy))
-        };
-        let position = PhysicalPosition::new(origin.x + x as i32, origin.y + y as i32);
-        (position, size)
-    }
-}
-
-/// Clamps a requested toolbar thickness to the allowed range.
-fn clamp_thickness(height: f64) -> f64 {
-    if height.is_finite() {
-        height.clamp(TOOLBAR_HEIGHT, TOOLBAR_MAX_HEIGHT)
-    } else {
-        TOOLBAR_HEIGHT
-    }
-}
-
-/// Keep the native window and protected hit areas in sync with the rendered controls.
+/// Publish only the visible controls. Dragging and menus never move the host window.
 #[tauri::command]
 pub fn resize_toolbar(
     app: AppHandle,
-    vertical: bool,
-    minimized: bool,
-    thickness: f64,
     viewport_width: f64,
     rects: Vec<ToolbarRect>,
 ) -> Result<(), String> {
     if let Ok(mut stored) = TOOLBAR_LAYOUT.lock() {
-        stored.dock = Dock {
-            vertical,
-            minimized,
-            thickness: clamp_thickness(thickness),
-        };
         stored.viewport_width = valid_viewport_width(viewport_width);
         stored.rects = rects
             .into_iter()
@@ -381,9 +288,6 @@ pub fn resize_toolbar(
     let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
         return Ok(());
     };
-    if let Some(monitor) = toolbar.current_monitor().map_err(|err| err.to_string())? {
-        place_toolbar(&toolbar, &monitor).map_err(|err| err.to_string())?;
-    }
     platform::raise_toolbar_window(&toolbar).map_err(|err| err.to_string())
 }
 
@@ -416,48 +320,11 @@ mod tests {
     }
 
     #[test]
-    fn toolbar_height_stays_in_range() {
-        assert_eq!(clamp_thickness(10.0), TOOLBAR_HEIGHT);
-        assert_eq!(clamp_thickness(200.0), 200.0);
-        assert_eq!(clamp_thickness(5000.0), TOOLBAR_MAX_HEIGHT);
-        assert_eq!(clamp_thickness(f64::NAN), TOOLBAR_HEIGHT);
-    }
-
-    #[test]
-    fn toolbar_size_and_viewport_survive_mixed_dpi() {
-        let origin = PhysicalPosition::new(1920, 0);
-        let area = PhysicalSize::new(2880, 1620);
-        let (pos, size) = DEFAULT_DOCK.bounds(origin, area, 1.5);
-        assert_eq!(pos, PhysicalPosition::new(2760, 12));
-        assert_eq!(size, PhysicalSize::new(1200, 96));
+    fn viewport_width_survives_mixed_dpi() {
         assert_eq!(valid_viewport_width(640.0), 640.0);
         assert_eq!(valid_viewport_width(1000.0), 1000.0);
         assert_eq!(valid_viewport_width(0.0), TOOLBAR_WIDTH);
         assert_eq!(valid_viewport_width(f64::NAN), TOOLBAR_WIDTH);
-    }
-
-    #[test]
-    fn dock_and_minimize_on_short_secondary_monitor() {
-        let origin = PhysicalPosition::new(-1280, -720);
-        let area = PhysicalSize::new(1280, 720);
-        let mut dock = Dock {
-            vertical: true,
-            ..DEFAULT_DOCK
-        };
-        let (pos, size) = dock.bounds(origin, area, 1.0);
-        assert_eq!(pos, PhysicalPosition::new(-72, -712));
-        assert_eq!(size, PhysicalSize::new(64, 704));
-        dock.thickness = 180.0;
-        let (pos, size) = dock.bounds(origin, area, 1.0);
-        assert_eq!(pos.x + size.width as i32, -8);
-        dock.thickness = TOOLBAR_HEIGHT;
-        dock.minimized = true;
-        let (pos, size) = dock.bounds(origin, area, 1.0);
-        assert_eq!(pos, PhysicalPosition::new(-72, -392));
-        assert_eq!(size, PhysicalSize::new(64, 64));
-        dock.vertical = false;
-        let (pos, _) = dock.bounds(origin, area, 1.0);
-        assert_eq!(pos, PhysicalPosition::new(-672, -712));
     }
 
     #[test]

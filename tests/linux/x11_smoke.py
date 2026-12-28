@@ -252,8 +252,28 @@ def main():
                     else:
                         click(pos.x + bar.x + bar.width - offset, pos.y + bar.y + bar.height // 2)
 
+                def check_shape_hover(kind):
+                    bar = wait_for(kind + " toolbar", lambda: sized_bar(kind))
+                    pos = root.translate_coords(toolbar, 0, 0)
+                    # Seven controls and two dividers follow Shapes.
+                    offset = 26 + 7 * 34 + 2 * 11
+                    x = bar.width - offset if kind == "top" else bar.width // 2
+                    y = bar.height - offset if kind == "right" else bar.height // 2
+                    subprocess.run(
+                        ["xdotool", "mousemove", str(pos.x + bar.x + x), str(pos.y + bar.y + y)],
+                        check=True,
+                        env=env,
+                    )
+                    wait_for("hover opens shapes", lambda: len(input_rectangles(toolbar)) > 1)
+                    current = root.translate_coords(toolbar, 0, 0)
+                    assert (current.x, current.y) == (pos.x, pos.y), "Popup moved the toolbar"
+                    subprocess.run(["xdotool", "mousemove", "640", "400"], check=True, env=env)
+                    wait_for("hover closes shapes", lambda: sized_bar(kind))
+
+                check_shape_hover("top")
                 # The final three controls are Dock, Minimize and Close, spaced 34px apart.
                 click_control("top", 94)
+                check_shape_hover("right")
                 click_control("right", 60)
                 click_control("mini", 26)
                 click_control("right", 94)

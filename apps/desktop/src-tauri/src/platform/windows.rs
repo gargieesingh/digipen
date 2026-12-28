@@ -189,7 +189,7 @@ fn toolbar_regions_for_layout(
     let width = bounds.right - bounds.left;
     let height = bounds.bottom - bounds.top;
     let scale = f64::from(width) / viewport_width;
-    let rects: Vec<_> = layout
+    layout
         .iter()
         .map(|r| {
             [
@@ -200,12 +200,7 @@ fn toolbar_regions_for_layout(
             ]
         })
         .filter(|r| r[0] < r[2] && r[1] < r[3])
-        .collect();
-    if rects.is_empty() {
-        vec![[0, 0, width, height]]
-    } else {
-        rects
-    }
+        .collect()
 }
 
 /// Exclude toolbar/popup areas from the overlay at the native HWND level, not just mouse
@@ -378,9 +373,6 @@ mod toolbar_region_tests {
             toolbar_regions_for_layout(&bounds, 640.0, &[bar]),
             vec![[12, 12, 988, 75]]
         );
-        assert_eq!(
-            toolbar_regions_for_layout(&bounds, 640.0, &[]),
-            vec![[0, 0, 1000, 80]]
-        );
+        assert!(toolbar_regions_for_layout(&bounds, 640.0, &[]).is_empty());
     }
 }

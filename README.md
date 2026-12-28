@@ -53,7 +53,7 @@ This table describes the Windows app on the current branch. Released builds and 
 |---|---|
 | Pen | Freehand writing with smooth, pressure-sensitive strokes on supported devices. |
 | Highlighter | Translucent ink for highlighting content. |
-| Colors and sizes | Horizontal color strip and five size presets in the toolbar. |
+| Colors and sizes | Hover or click the current color or size to open the palette or five size presets. |
 | Text | Place and edit text anywhere on the screen. |
 | Select | Select, move, resize, recolor and delete annotations. |
 | Shapes | Cloud, rectangle/square, circle/ellipse, triangle, diamond, line and arrow. Closed shapes have natural pencil-like outlines. |
@@ -67,7 +67,7 @@ This table describes the Windows app on the current branch. Released builds and 
 
 ### Shapes and sketching
 
-The compact shape panel places Outline/Fill and Sketch beside the shape icons. Use the square tool to draw a rectangle as well; hold Shift while dragging to constrain supported shapes. Sketch generates pencil-like shading instead of a solid color. Connected arrows attach to a shape outline and update their endpoints when shapes move or resize.
+Hover over Shapes to preview the options or click to keep them open. On the vertical toolbar the paint bucket and pencil control fill and sketch. Use the square tool to draw a rectangle as well; hold Shift while dragging to constrain supported shapes. Sketch generates pencil-like shading instead of a solid color. Connected arrows attach to a shape outline and update their endpoints when shapes move or resize.
 
 ## Getting started
 
@@ -94,10 +94,10 @@ Choose **Update DigiPen** from the system tray to retry or install later. If the
 |---|---|
 | Start drawing | Pen proximity/contact, hold Alt, or Ctrl+Shift+D |
 | Return to desktop | Mouse/touchpad after pen drawing, release Alt, or Esc |
-| Dock toolbar (Windows and X11) | Use the panel icon next to Minimize to switch between the top and right edge. DigiPen remembers the edge. |
-| Minimize / restore | Press the minus button to keep drawing with one small pen button visible. Press the pen button to restore the tools. |
-| Choose size | Five dots at the start of the toolbar |
-| Choose color | Color swatches and left/right arrows |
+| Dock toolbar (Windows and X11) | Use the panel icon next to Minimize to switch between the top and right edge. DigiPen remembers the edge. Drag the dotted handle to move the bar within the active display. |
+| Minimize / restore | Press the chevron to keep drawing with one small pen button visible. Press the pen button to restore the tools. |
+| Choose size | Hover or click the size dot, then pick a width |
+| Choose color | Hover or click the current color, then pick a swatch |
 | Constrain a shape | Hold Shift while dragging |
 | Undo | Toolbar undo button |
 | Delete selected content | Delete / Backspace |
