@@ -18,18 +18,27 @@ use crate::platform;
 
 pub const TOOLBAR_LABEL: &str = "toolbar";
 
-/// Toolbar window size in logical pixels; the bar itself is drawn centred inside it with
-/// room for its shadow. The height grows while a panel is open below the bar.
+/// Maximum length and minimum thickness in logical pixels.
 pub(crate) const TOOLBAR_WIDTH: f64 = 800.0;
 const TOOLBAR_HEIGHT: f64 = 64.0;
 const TOOLBAR_MAX_HEIGHT: f64 = 640.0;
-/// Gap between the top of the monitor and the toolbar window, in logical pixels.
-const TOOLBAR_TOP_MARGIN: f64 = 8.0;
+/// Inset from the dock edge in logical pixels.
+const DOCK_MARGIN: f64 = 8.0;
 /// Matches the toolbar's CSS fade-out so the window hides after the fade finishes.
 const TOOLBAR_FADE_OUT: Duration = Duration::from_millis(160);
 
-/// Height last requested by the toolbar page (logical pixels, stored as f64 bits).
-static TOOLBAR_CONTENT_HEIGHT: AtomicU64 = AtomicU64::new(TOOLBAR_HEIGHT.to_bits());
+#[derive(Clone, Copy)]
+struct Dock {
+    vertical: bool,
+    minimized: bool,
+    thickness: f64,
+}
+
+const DEFAULT_DOCK: Dock = Dock {
+    vertical: false,
+    minimized: false,
+    thickness: TOOLBAR_HEIGHT,
+};
 
 /// Visible bar and popup in toolbar-local logical pixels, including a small shadow margin.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -41,11 +50,13 @@ pub struct ToolbarRect {
 }
 
 struct ToolbarLayout {
+    dock: Dock,
     viewport_width: f64,
     rects: Vec<ToolbarRect>,
 }
 
 static TOOLBAR_LAYOUT: Mutex<ToolbarLayout> = Mutex::new(ToolbarLayout {
+    dock: DEFAULT_DOCK,
     viewport_width: TOOLBAR_WIDTH,
     rects: Vec::new(),
 });
@@ -77,8 +88,8 @@ pub fn create_all(app: &AppHandle) -> tauri::Result<()> {
 /// only the tray icon remains.
 pub fn destroy_all(app: &AppHandle) {
     TOOLBAR_GENERATION.fetch_add(1, Ordering::SeqCst);
-    TOOLBAR_CONTENT_HEIGHT.store(TOOLBAR_HEIGHT.to_bits(), Ordering::Relaxed);
     if let Ok(mut layout) = TOOLBAR_LAYOUT.lock() {
+        layout.dock = DEFAULT_DOCK;
         layout.viewport_width = TOOLBAR_WIDTH;
         layout.rects.clear();
     }
@@ -216,7 +227,7 @@ fn create_toolbar(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Shows the toolbar centred at the top of the monitor the cursor is on.
+/// Shows the toolbar on the selected edge of the monitor under the cursor.
 pub fn show_toolbar(app: &AppHandle) -> tauri::Result<()> {
     TOOLBAR_GENERATION.fetch_add(1, Ordering::SeqCst);
     let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
@@ -259,34 +270,58 @@ fn active_monitor(app: &AppHandle) -> tauri::Result<Option<Monitor>> {
 }
 
 fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()> {
-    let position = toolbar_position(
-        monitor.position().x,
-        monitor.position().y,
-        monitor.size().width,
-        monitor.scale_factor(),
-    );
-    // Position first so a scale-factor change is applied before the size.
-    toolbar.set_position(position)?;
-    toolbar.set_size(toolbar_physical_size(
-        monitor.scale_factor(),
-        toolbar_height(),
-    ))
+    let dock = TOOLBAR_LAYOUT
+        .lock()
+        .map(|layout| layout.dock)
+        .unwrap_or(DEFAULT_DOCK);
+    let area = monitor.work_area();
+    let (position, size) = dock.bounds(area.position, area.size, monitor.scale_factor());
+    // Move first so Windows applies the destination monitor's DPI before resizing.
+    if toolbar.outer_position().ok() != Some(position) {
+        toolbar.set_position(position)?;
+    }
+    if toolbar.inner_size().ok() != Some(size) {
+        toolbar.set_size(size)?;
+    }
+    Ok(())
 }
 
-/// Use the destination monitor's DPI, not the potentially stale window DPI on reopening.
-fn toolbar_physical_size(scale: f64, height: f64) -> PhysicalSize<u32> {
-    PhysicalSize::new(
-        (TOOLBAR_WIDTH * scale).round() as u32,
-        (height * scale).round() as u32,
-    )
+impl Dock {
+    fn bounds(
+        self,
+        origin: PhysicalPosition<i32>,
+        area: PhysicalSize<u32>,
+        scale: f64,
+    ) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+        let margin = (DOCK_MARGIN * scale).round() as u32;
+        let length = if self.minimized {
+            TOOLBAR_HEIGHT
+        } else {
+            TOOLBAR_WIDTH
+        };
+        let (width, height) = if self.vertical {
+            (self.thickness, length)
+        } else {
+            (length, self.thickness)
+        };
+        let fit = |span: f64, available: u32| {
+            ((span * scale).round() as u32).min(available.saturating_sub(2 * margin).max(1))
+        };
+        let size = PhysicalSize::new(fit(width, area.width), fit(height, area.height));
+        let dx = area.width.saturating_sub(size.width);
+        let dy = area.height.saturating_sub(size.height);
+        let (x, y) = if self.vertical {
+            (dx.saturating_sub(margin), dy / 2)
+        } else {
+            (dx / 2, margin.min(dy))
+        };
+        let position = PhysicalPosition::new(origin.x + x as i32, origin.y + y as i32);
+        (position, size)
+    }
 }
 
-fn toolbar_height() -> f64 {
-    f64::from_bits(TOOLBAR_CONTENT_HEIGHT.load(Ordering::Relaxed))
-}
-
-/// Clamps a requested toolbar height to the allowed range.
-fn clamp_toolbar_height(height: f64) -> f64 {
+/// Clamps a requested toolbar thickness to the allowed range.
+fn clamp_thickness(height: f64) -> f64 {
     if height.is_finite() {
         height.clamp(TOOLBAR_HEIGHT, TOOLBAR_MAX_HEIGHT)
     } else {
@@ -294,17 +329,22 @@ fn clamp_toolbar_height(height: f64) -> f64 {
     }
 }
 
-/// Called by the toolbar page whenever its content (bar plus any open panel) changes height,
-/// so the window only covers what is visible and never blocks drawing below it.
+/// Keep the native window and protected hit areas in sync with the rendered controls.
 #[tauri::command]
 pub fn resize_toolbar(
     app: AppHandle,
-    height: f64,
+    vertical: bool,
+    minimized: bool,
+    thickness: f64,
     viewport_width: f64,
     rects: Vec<ToolbarRect>,
 ) -> Result<(), String> {
-    let height = clamp_toolbar_height(height);
     if let Ok(mut stored) = TOOLBAR_LAYOUT.lock() {
+        stored.dock = Dock {
+            vertical,
+            minimized,
+            thickness: clamp_thickness(thickness),
+        };
         stored.viewport_width = valid_viewport_width(viewport_width);
         stored.rects = rects
             .into_iter()
@@ -318,18 +358,12 @@ pub fn resize_toolbar(
             })
             .collect();
     }
-    TOOLBAR_CONTENT_HEIGHT.store(height.to_bits(), Ordering::Relaxed);
     let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
         return Ok(());
     };
-    let scale = toolbar
-        .current_monitor()
-        .map_err(|err| err.to_string())?
-        .map(|monitor| monitor.scale_factor())
-        .unwrap_or(toolbar.scale_factor().map_err(|err| err.to_string())?);
-    toolbar
-        .set_size(toolbar_physical_size(scale, height))
-        .map_err(|err| err.to_string())?;
+    if let Some(monitor) = toolbar.current_monitor().map_err(|err| err.to_string())? {
+        place_toolbar(&toolbar, &monitor).map_err(|err| err.to_string())?;
+    }
     platform::raise_toolbar_window(&toolbar).map_err(|err| err.to_string())
 }
 
@@ -339,19 +373,6 @@ fn valid_viewport_width(width: f64) -> f64 {
     } else {
         TOOLBAR_WIDTH
     }
-}
-
-/// Top-centre position of the toolbar on a monitor, in physical pixels.
-fn toolbar_position(
-    monitor_x: i32,
-    monitor_y: i32,
-    monitor_width: u32,
-    scale: f64,
-) -> PhysicalPosition<i32> {
-    let width = (TOOLBAR_WIDTH * scale).round() as i32;
-    let x = monitor_x + (monitor_width as i32 - width) / 2;
-    let y = monitor_y + (TOOLBAR_TOP_MARGIN * scale).round() as i32;
-    PhysicalPosition::new(x, y)
 }
 
 #[cfg(test)]
@@ -376,22 +397,19 @@ mod tests {
 
     #[test]
     fn toolbar_height_stays_in_range() {
-        assert_eq!(clamp_toolbar_height(10.0), TOOLBAR_HEIGHT);
-        assert_eq!(clamp_toolbar_height(200.0), 200.0);
-        assert_eq!(clamp_toolbar_height(5000.0), TOOLBAR_MAX_HEIGHT);
-        assert_eq!(clamp_toolbar_height(f64::NAN), TOOLBAR_HEIGHT);
+        assert_eq!(clamp_thickness(10.0), TOOLBAR_HEIGHT);
+        assert_eq!(clamp_thickness(200.0), 200.0);
+        assert_eq!(clamp_thickness(5000.0), TOOLBAR_MAX_HEIGHT);
+        assert_eq!(clamp_thickness(f64::NAN), TOOLBAR_HEIGHT);
     }
 
     #[test]
     fn toolbar_size_and_viewport_survive_mixed_dpi() {
-        assert_eq!(
-            toolbar_physical_size(1.25, 64.0),
-            PhysicalSize::new(1000, 80)
-        );
-        assert_eq!(
-            toolbar_physical_size(1.5, 64.0),
-            PhysicalSize::new(1200, 96)
-        );
+        let origin = PhysicalPosition::new(1920, 0);
+        let area = PhysicalSize::new(2880, 1620);
+        let (pos, size) = DEFAULT_DOCK.bounds(origin, area, 1.5);
+        assert_eq!(pos, PhysicalPosition::new(2760, 12));
+        assert_eq!(size, PhysicalSize::new(1200, 96));
         assert_eq!(valid_viewport_width(640.0), 640.0);
         assert_eq!(valid_viewport_width(1000.0), 1000.0);
         assert_eq!(valid_viewport_width(0.0), TOOLBAR_WIDTH);
@@ -399,22 +417,27 @@ mod tests {
     }
 
     #[test]
-    fn toolbar_is_centred_at_the_top_of_the_monitor() {
-        // 1920 px wide monitor at 100%: (1920 - 800) / 2 = 560.
-        assert_eq!(
-            toolbar_position(0, 0, 1920, 1.0),
-            PhysicalPosition::new(560, 8)
-        );
-        // Second monitor to the right, 150% scaling: width 1200, margin 12.
-        assert_eq!(
-            toolbar_position(1920, 0, 2880, 1.5),
-            PhysicalPosition::new(1920 + 840, 12)
-        );
-        // Monitor above-left of the primary (negative coordinates).
-        assert_eq!(
-            toolbar_position(-1280, -1024, 1280, 1.0),
-            PhysicalPosition::new(-1280 + 240, -1024 + 8)
-        );
+    fn dock_and_minimize_on_short_secondary_monitor() {
+        let origin = PhysicalPosition::new(-1280, -720);
+        let area = PhysicalSize::new(1280, 720);
+        let mut dock = Dock {
+            vertical: true,
+            ..DEFAULT_DOCK
+        };
+        let (pos, size) = dock.bounds(origin, area, 1.0);
+        assert_eq!(pos, PhysicalPosition::new(-72, -712));
+        assert_eq!(size, PhysicalSize::new(64, 704));
+        dock.thickness = 180.0;
+        let (pos, size) = dock.bounds(origin, area, 1.0);
+        assert_eq!(pos.x + size.width as i32, -8);
+        dock.thickness = TOOLBAR_HEIGHT;
+        dock.minimized = true;
+        let (pos, size) = dock.bounds(origin, area, 1.0);
+        assert_eq!(pos, PhysicalPosition::new(-72, -392));
+        assert_eq!(size, PhysicalSize::new(64, 64));
+        dock.vertical = false;
+        let (pos, _) = dock.bounds(origin, area, 1.0);
+        assert_eq!(pos, PhysicalPosition::new(-672, -712));
     }
 
     #[test]

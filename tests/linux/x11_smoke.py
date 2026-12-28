@@ -231,7 +231,36 @@ def main():
                         return rects[0]
                     return None
 
-                bar = wait_for("toolbar hit region", toolbar_bar_region)
+                def sized_bar(kind):
+                    bar = toolbar_bar_region()
+                    if bar is None:
+                        return None
+                    if kind == "top" and bar.width > 500 and bar.height < 70:
+                        return bar
+                    if kind == "right" and bar.height > 500 and bar.width < 70:
+                        return bar
+                    if kind == "mini" and 40 <= bar.width <= 60 and 40 <= bar.height <= 60:
+                        return bar
+                    return None
+
+                def click_control(kind, offset):
+                    bar = wait_for(kind + " toolbar", lambda: sized_bar(kind))
+                    pos = root.translate_coords(toolbar, 0, 0)
+                    if kind == "right":
+                        assert pos.x > 1150, "Toolbar not on the right edge"
+                        click(pos.x + bar.x + bar.width // 2, pos.y + bar.y + bar.height - offset)
+                    else:
+                        click(pos.x + bar.x + bar.width - offset, pos.y + bar.y + bar.height // 2)
+
+                # The final three controls are Dock, Minimize and Close, spaced 34px apart.
+                click_control("top", 94)
+                click_control("right", 60)
+                click_control("mini", 26)
+                click_control("right", 94)
+                click_control("top", 60)
+                click_control("mini", 26)
+                bar = wait_for("restored horizontal bar", lambda: sized_bar("top"))
+                print("PASS: right dock, minimize and restore on both edges")
                 position = root.translate_coords(toolbar, 0, 0)
                 # Close is the last 32px button; the hit-area includes 4px padding.
                 click(position.x + bar.x + bar.width - 26, position.y + bar.y + bar.height // 2)

@@ -5,6 +5,9 @@ import {
   ChevronRight,
   Eraser,
   Highlighter,
+  Minus,
+  PanelRight,
+  PanelTop,
   MousePointer2,
   PenLine,
   Shapes,
@@ -31,6 +34,8 @@ function closeDigiPen() {
 /** Size the native window and protect only the visible bar and open panel. */
 function useFitWindow(
   content: React.RefObject<HTMLDivElement | null>,
+  vertical: boolean,
+  minimized: boolean,
   shapesOpen: boolean,
   hasSelection: boolean,
   mode: ReturnType<typeof useMode>,
@@ -41,13 +46,14 @@ function useFitWindow(
     let last = "";
     const report = () => {
       const viewportWidth = window.innerWidth;
-      if (viewportWidth <= 0 || element.offsetWidth <= 0) return;
-      // The native WebView can briefly reopen narrower than the toolbar. Keep all controls
-      // in view even during DPI transitions; full size is restored as soon as it fits.
-      const scale = Math.min(1, Math.floor((viewportWidth / element.offsetWidth) * 1000) / 1000);
-      const zoom = String(scale);
-      if (element.style.zoom !== zoom) element.style.setProperty("zoom", zoom);
-      const height = Math.ceil(element.getBoundingClientRect().height);
+      const available = vertical ? window.innerHeight : viewportWidth;
+      const length = vertical ? element.offsetHeight : element.offsetWidth;
+      if (available <= 0 || length <= 0 || viewportWidth <= 0) return;
+      // Fit along the dock edge, never along the dimension that grows for a popup.
+      const scale = Math.min(1, Math.floor((available / length) * 1000) / 1000);
+      element.style.setProperty("zoom", String(scale));
+      const bounds = element.getBoundingClientRect();
+      const thickness = Math.ceil(vertical ? bounds.width : bounds.height);
       const rects = Array.from(element.querySelectorAll("[data-toolbar-hit-area]"), (area) => {
         const rect = area.getBoundingClientRect();
         return {
@@ -57,10 +63,10 @@ function useFitWindow(
           bottom: Math.ceil(rect.bottom) + 4,
         };
       });
-      const geometry = JSON.stringify({ height, viewportWidth, rects });
+      const geometry = JSON.stringify({ vertical, minimized, thickness, viewportWidth, rects });
       if (geometry !== last) {
         last = geometry;
-        void invoke("resize_toolbar", { height, viewportWidth, rects });
+        void invoke("resize_toolbar", { vertical, minimized, thickness, viewportWidth, rects });
       }
     };
     report();
@@ -73,19 +79,21 @@ function useFitWindow(
       window.removeEventListener("resize", report);
       cancelAnimationFrame(frame);
     };
-  }, [content, shapesOpen, hasSelection, mode]);
+  }, [content, vertical, minimized, shapesOpen, hasSelection, mode]);
 }
 
-/** Horizontal toolbar shown at the top of the active monitor in draw mode. */
+const DOCK_KEY = "digipen.toolbar.dock";
 export function ToolbarApp() {
   const mode = useMode();
   const [state, update] = useToolState();
   const history = useHistoryState();
   const hasSelection = useSelectionActive();
+  const [vertical, setVertical] = useState(() => localStorage.getItem(DOCK_KEY) === "right");
+  const [minimized, setMinimized] = useState(false);
   const [shapesOpen, setShapesOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const colorsRef = useRef<HTMLDivElement>(null);
-  useFitWindow(contentRef, shapesOpen, hasSelection, mode);
+  useFitWindow(contentRef, vertical, minimized, shapesOpen, hasSelection, mode);
   const widthTool = widthToolFor(state.tool) ?? "pen";
 
   // Panels close whenever the mode changes (the toolbar hides or reappears).
@@ -94,6 +102,18 @@ export function ToolbarApp() {
     setPanelMode(mode);
     setShapesOpen(false);
   }
+
+  const toggleDock = () => {
+    setShapesOpen(false);
+    setVertical(!vertical);
+    localStorage.setItem(DOCK_KEY, vertical ? "top" : "right");
+  };
+  const scrollColors = (delta: number) =>
+    colorsRef.current?.scrollBy({
+      left: vertical ? 0 : delta,
+      top: vertical ? delta : 0,
+      behavior: "smooth",
+    });
 
   const toggleShapes = () => {
     if (state.tool === "shape") {
@@ -110,7 +130,7 @@ export function ToolbarApp() {
 
   return (
     <div
-      className={`flex h-full w-full items-start justify-center transition-opacity duration-150 ease-out ${
+      className={`flex h-full w-full ${vertical ? "items-center justify-end" : "items-start justify-center"} transition-opacity duration-150 ease-out ${
         mode === "draw" ? "opacity-100" : "opacity-0"
       }`}
       onPointerDown={(e) => {
@@ -118,146 +138,176 @@ export function ToolbarApp() {
         if (e.target === e.currentTarget) setShapesOpen(false);
       }}
     >
-      <div ref={contentRef} className="flex w-max shrink-0 flex-col items-center px-2 pt-2 pb-2">
+      <div
+        ref={contentRef}
+        className={`flex w-max shrink-0 items-center p-2 ${vertical ? "flex-row-reverse" : "flex-col"}`}
+      >
         <div
           data-toolbar-hit-area
-          className="flex h-11 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white px-1.5 text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
+          className={`flex shrink-0 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)] ${minimized ? "size-11 justify-center" : vertical ? "w-11 flex-col py-1.5" : "h-11 px-1.5"}`}
         >
-          <div role="group" aria-label="Tool size" className="flex shrink-0 gap-0.5">
-            {WIDTHS[widthTool].map((width, index) => (
-              <button
-                key={width}
-                type="button"
-                title={`${width}px ${widthTool}`}
-                aria-label={`${widthTool} size ${width} pixels`}
-                aria-pressed={state.widths[widthTool] === width}
-                onClick={() => {
-                  update({ tool: widthTool, widths: { [widthTool]: width } });
-                  setShapesOpen(false);
-                }}
-                className={`flex h-8 w-5 items-center justify-center rounded-md ${
-                  state.widths[widthTool] === width
-                    ? "bg-blue-50 ring-1 ring-blue-200"
-                    : "hover:bg-neutral-100"
-                }`}
-              >
-                <span
-                  className="rounded-full bg-current"
-                  style={{ width: 3 + index * 3, height: 3 + index * 3 }}
-                />
-              </button>
-            ))}
-          </div>
-          <Divider />
-          <ToolButton
-            label="Highlighter"
-            active={state.tool === "highlighter"}
-            onClick={() => selectTool("highlighter")}
-          >
-            <Highlighter size={18} strokeWidth={1.75} />
-          </ToolButton>
-          <ToolButton label="Pen" active={state.tool === "pen"} onClick={() => selectTool("pen")}>
-            <PenLine size={18} strokeWidth={1.75} />
-          </ToolButton>
-
-          <Divider />
-
-          <ToolButton
-            label="Previous colors"
-            onClick={() => colorsRef.current?.scrollBy({ left: -90, behavior: "smooth" })}
-          >
-            <ChevronLeft size={14} />
-          </ToolButton>
-          <div
-            ref={colorsRef}
-            role="group"
-            aria-label="Drawing colors: swipe left or right"
-            className="flex w-[120px] shrink-0 gap-0.5 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {TOOLBAR_COLORS.map((c) => (
-              <ColorSwatch
-                key={c.value}
-                name={c.name}
-                value={c.value}
-                selected={sameColor(c.value, state.color)}
-                onClick={() => {
-                  update({ color: c.value });
-                  setShapesOpen(false);
-                }}
+          {minimized ? (
+            <ToolButton label="Restore toolbar" onClick={() => setMinimized(false)}>
+              <PenLine
+                size={19}
+                color={state.color.toLowerCase() === "#ffffff" ? "#404040" : state.color}
               />
-            ))}
-          </div>
-          <ToolButton
-            label="Next colors"
-            onClick={() => colorsRef.current?.scrollBy({ left: 90, behavior: "smooth" })}
-          >
-            <ChevronRight size={14} />
-          </ToolButton>
-
-          <Divider />
-
-          <ToolButton
-            label="Text"
-            active={state.tool === "text"}
-            onClick={() => selectTool("text")}
-          >
-            <Type size={18} strokeWidth={1.75} />
-          </ToolButton>
-          <ToolButton
-            label="Select"
-            active={state.tool === "select"}
-            onClick={() => selectTool("select")}
-          >
-            <MousePointer2 size={18} strokeWidth={1.75} />
-          </ToolButton>
-          <ToolButton label="Shapes" active={state.tool === "shape"} onClick={toggleShapes}>
-            <Shapes size={18} strokeWidth={1.75} />
-          </ToolButton>
-          <ToolButton
-            label="Laser pointer"
-            active={state.tool === "laser"}
-            onClick={() => selectTool("laser")}
-          >
-            <Sparkles size={18} strokeWidth={1.75} />
-          </ToolButton>
-          <ToolButton
-            label="Stroke eraser"
-            active={state.tool === "eraser"}
-            onClick={() => {
-              update({ tool: "eraser", eraserMode: "stroke" });
-              setShapesOpen(false);
-            }}
-          >
-            <Eraser size={18} strokeWidth={1.75} />
-          </ToolButton>
-
-          <Divider />
-
-          {hasSelection && (
-            <ToolButton label="Delete selection" onClick={deleteSelection}>
-              <Trash2 size={18} strokeWidth={1.75} />
             </ToolButton>
+          ) : (
+            <>
+              <div
+                role="group"
+                aria-label="Tool size"
+                className={`flex shrink-0 gap-0.5 ${vertical ? "flex-col" : ""}`}
+              >
+                {WIDTHS[widthTool].map((width, index) => (
+                  <button
+                    key={width}
+                    type="button"
+                    title={`${width}px ${widthTool}`}
+                    aria-label={`${widthTool} size ${width} pixels`}
+                    aria-pressed={state.widths[widthTool] === width}
+                    onClick={() => {
+                      update({ tool: widthTool, widths: { [widthTool]: width } });
+                      setShapesOpen(false);
+                    }}
+                    className={`flex ${vertical ? "h-5 w-8" : "h-8 w-5"} items-center justify-center rounded-md ${
+                      state.widths[widthTool] === width
+                        ? "bg-blue-50 ring-1 ring-blue-200"
+                        : "hover:bg-neutral-100"
+                    }`}
+                  >
+                    <span
+                      className="rounded-full bg-current"
+                      style={{ width: 3 + index * 3, height: 3 + index * 3 }}
+                    />
+                  </button>
+                ))}
+              </div>
+              <Divider vertical={vertical} />
+              <ToolButton
+                label="Highlighter"
+                active={state.tool === "highlighter"}
+                onClick={() => selectTool("highlighter")}
+              >
+                <Highlighter size={18} strokeWidth={1.75} />
+              </ToolButton>
+              <ToolButton
+                label="Pen"
+                active={state.tool === "pen"}
+                onClick={() => selectTool("pen")}
+              >
+                <PenLine size={18} strokeWidth={1.75} />
+              </ToolButton>
+
+              <Divider vertical={vertical} />
+
+              <ToolButton label="Previous colors" onClick={() => scrollColors(-90)}>
+                <ChevronLeft size={14} className={vertical ? "rotate-90" : ""} />
+              </ToolButton>
+              <div
+                ref={colorsRef}
+                role="group"
+                aria-label="Drawing colors"
+                className={`flex shrink-0 items-center gap-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${vertical ? "h-[120px] flex-col overflow-y-auto overscroll-y-contain touch-pan-y" : "w-[120px] overflow-x-auto overscroll-x-contain touch-pan-x"}`}
+              >
+                {TOOLBAR_COLORS.map((c) => (
+                  <ColorSwatch
+                    key={c.value}
+                    vertical={vertical}
+                    name={c.name}
+                    value={c.value}
+                    selected={sameColor(c.value, state.color)}
+                    onClick={() => {
+                      update({ color: c.value });
+                      setShapesOpen(false);
+                    }}
+                  />
+                ))}
+              </div>
+              <ToolButton label="Next colors" onClick={() => scrollColors(90)}>
+                <ChevronRight size={14} className={vertical ? "rotate-90" : ""} />
+              </ToolButton>
+
+              <Divider vertical={vertical} />
+
+              <ToolButton
+                label="Text"
+                active={state.tool === "text"}
+                onClick={() => selectTool("text")}
+              >
+                <Type size={18} strokeWidth={1.75} />
+              </ToolButton>
+              <ToolButton
+                label="Select"
+                active={state.tool === "select"}
+                onClick={() => selectTool("select")}
+              >
+                <MousePointer2 size={18} strokeWidth={1.75} />
+              </ToolButton>
+              <ToolButton label="Shapes" active={state.tool === "shape"} onClick={toggleShapes}>
+                <Shapes size={18} strokeWidth={1.75} />
+              </ToolButton>
+              <ToolButton
+                label="Laser pointer"
+                active={state.tool === "laser"}
+                onClick={() => selectTool("laser")}
+              >
+                <Sparkles size={18} strokeWidth={1.75} />
+              </ToolButton>
+              <ToolButton
+                label="Stroke eraser"
+                active={state.tool === "eraser"}
+                onClick={() => {
+                  update({ tool: "eraser", eraserMode: "stroke" });
+                  setShapesOpen(false);
+                }}
+              >
+                <Eraser size={18} strokeWidth={1.75} />
+              </ToolButton>
+
+              <Divider vertical={vertical} />
+
+              {hasSelection && (
+                <ToolButton label="Delete selection" onClick={deleteSelection}>
+                  <Trash2 size={18} strokeWidth={1.75} />
+                </ToolButton>
+              )}
+              <ToolButton label="Undo" disabled={!history.canUndo} onClick={undo}>
+                <Undo2 size={18} strokeWidth={1.75} />
+              </ToolButton>
+              <ToolButton label="Clear all" onClick={() => void invoke("clear_all_ink")}>
+                <Trash2 size={18} strokeWidth={1.75} />
+              </ToolButton>
+
+              <Divider vertical={vertical} />
+
+              <ToolButton label={vertical ? "Dock at top" : "Dock on right"} onClick={toggleDock}>
+                {vertical ? <PanelTop size={18} /> : <PanelRight size={18} />}
+              </ToolButton>
+              <ToolButton
+                label="Minimize toolbar"
+                onClick={() => {
+                  setShapesOpen(false);
+                  setMinimized(true);
+                }}
+              >
+                <Minus size={18} />
+              </ToolButton>
+              <ToolButton label="Close DigiPen" onClick={closeDigiPen}>
+                <X size={18} strokeWidth={1.75} />
+              </ToolButton>
+            </>
           )}
-          <ToolButton label="Undo" disabled={!history.canUndo} onClick={undo}>
-            <Undo2 size={18} strokeWidth={1.75} />
-          </ToolButton>
-          <ToolButton label="Clear all" onClick={() => void invoke("clear_all_ink")}>
-            <Trash2 size={18} strokeWidth={1.75} />
-          </ToolButton>
-
-          <Divider />
-
-          <ToolButton label="Close DigiPen" onClick={closeDigiPen}>
-            <X size={18} strokeWidth={1.75} />
-          </ToolButton>
         </div>
 
         {shapesOpen && (
           <div
             data-toolbar-hit-area
-            className="mt-1.5 w-fit rounded-xl border border-neutral-200 bg-white px-2 py-1 text-sm text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
+            className={`${vertical ? "mr-1.5" : "mt-1.5"} w-fit rounded-xl border border-neutral-200 bg-white px-2 py-1 text-sm text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]`}
           >
             <ShapesPanel
+              vertical={vertical}
               shape={state.shape}
               filled={state.filled}
               onToggleFill={() => update({ filled: !state.filled, sketch: false })}
