@@ -1,28 +1,23 @@
 import { widthToolFor, type ToolName, WIDTHS, TOOLBAR_COLORS } from "@digipen/ink-engine";
 import { invoke } from "@tauri-apps/api/core";
+import { PanelRight, PanelTop, SquareMousePointer, X } from "lucide-react";
 import {
-  ChevronLeft,
-  ChevronRight,
-  Eraser,
-  Highlighter,
-  Minus,
-  PanelRight,
-  PanelTop,
-  MousePointer2,
-  PenLine,
-  Shapes,
-  Sparkles,
-  Trash2,
-  Type,
-  Undo2,
-  X,
-} from "lucide-react";
+  FaAngleLeft,
+  FaAngleRight,
+  FaEraser,
+  FaHighlighter,
+  FaPaintBrush,
+  FaRegTrashAlt,
+  FaUndoAlt,
+} from "react-icons/fa";
+import { FaFont } from "react-icons/fa6";
+import { GiLaserburn } from "react-icons/gi";
 import { useLayoutEffect, useRef, useState } from "react";
 import { undo, useHistoryState } from "../shared/history";
 import { useMode } from "../shared/mode";
 import { deleteSelection, useSelectionActive } from "../shared/selection";
 import { useToolState } from "../shared/toolState";
-import { ShapesPanel } from "./ShapesPanel";
+import { ShapeIcon, ShapesPanel } from "./ShapesPanel";
 import { sameColor } from "./colors";
 import { ColorSwatch, Divider, ToolButton } from "./controls";
 
@@ -145,14 +140,18 @@ export function ToolbarApp() {
       >
         <div
           data-toolbar-hit-area
-          className={`flex shrink-0 items-center gap-0.5 rounded-xl border border-neutral-200 bg-white text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)] ${minimized ? "size-11 justify-center" : vertical ? "w-11 flex-col py-1.5" : "h-11 px-1.5"}`}
+          className={`flex shrink-0 items-center gap-0.5 rounded-xl border border-neutral-400 bg-white text-neutral-950 shadow-[0_2px_10px_rgba(0,0,0,0.12)] ${minimized ? "size-11 justify-center" : vertical ? "w-11 flex-col py-1.5" : "h-11 px-1.5"}`}
         >
           {minimized ? (
             <ToolButton label="Restore toolbar" onClick={() => setMinimized(false)}>
-              <PenLine
-                size={19}
-                color={state.color.toLowerCase() === "#ffffff" ? "#404040" : state.color}
-              />
+              <span className="relative">
+                <FaPaintBrush size={21} />
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-1 -right-1 size-3 rounded-full border border-neutral-950"
+                  style={{ backgroundColor: state.color }}
+                />
+              </span>
             </ToolButton>
           ) : (
             <>
@@ -174,7 +173,7 @@ export function ToolbarApp() {
                     }}
                     className={`flex ${vertical ? "h-5 w-8" : "h-8 w-5"} items-center justify-center rounded-md ${
                       state.widths[widthTool] === width
-                        ? "bg-blue-50 ring-1 ring-blue-200"
+                        ? "bg-neutral-100 ring-1 ring-inset ring-neutral-500"
                         : "hover:bg-neutral-100"
                     }`}
                   >
@@ -191,20 +190,20 @@ export function ToolbarApp() {
                 active={state.tool === "highlighter"}
                 onClick={() => selectTool("highlighter")}
               >
-                <Highlighter size={18} strokeWidth={1.75} />
+                <FaHighlighter size={20} />
               </ToolButton>
               <ToolButton
                 label="Pen"
                 active={state.tool === "pen"}
                 onClick={() => selectTool("pen")}
               >
-                <PenLine size={18} strokeWidth={1.75} />
+                <FaPaintBrush size={20} />
               </ToolButton>
 
               <Divider vertical={vertical} />
 
               <ToolButton label="Previous colors" onClick={() => scrollColors(-90)}>
-                <ChevronLeft size={14} className={vertical ? "rotate-90" : ""} />
+                <FaAngleLeft size={15} className={vertical ? "rotate-90" : ""} />
               </ToolButton>
               <div
                 ref={colorsRef}
@@ -227,7 +226,7 @@ export function ToolbarApp() {
                 ))}
               </div>
               <ToolButton label="Next colors" onClick={() => scrollColors(90)}>
-                <ChevronRight size={14} className={vertical ? "rotate-90" : ""} />
+                <FaAngleRight size={15} className={vertical ? "rotate-90" : ""} />
               </ToolButton>
 
               <Divider vertical={vertical} />
@@ -237,24 +236,24 @@ export function ToolbarApp() {
                 active={state.tool === "text"}
                 onClick={() => selectTool("text")}
               >
-                <Type size={18} strokeWidth={1.75} />
+                <FaFont size={18} />
               </ToolButton>
               <ToolButton
                 label="Select"
                 active={state.tool === "select"}
                 onClick={() => selectTool("select")}
               >
-                <MousePointer2 size={18} strokeWidth={1.75} />
+                <SquareMousePointer size={21} strokeWidth={2.5} />
               </ToolButton>
               <ToolButton label="Shapes" active={state.tool === "shape"} onClick={toggleShapes}>
-                <Shapes size={18} strokeWidth={1.75} />
+                <ShapeIcon shape={state.shape} />
               </ToolButton>
               <ToolButton
                 label="Laser pointer"
                 active={state.tool === "laser"}
                 onClick={() => selectTool("laser")}
               >
-                <Sparkles size={18} strokeWidth={1.75} />
+                <GiLaserburn size={22} />
               </ToolButton>
               <ToolButton
                 label="Stroke eraser"
@@ -264,27 +263,31 @@ export function ToolbarApp() {
                   setShapesOpen(false);
                 }}
               >
-                <Eraser size={18} strokeWidth={1.75} />
+                <FaEraser size={21} />
               </ToolButton>
 
               <Divider vertical={vertical} />
 
               {hasSelection && (
                 <ToolButton label="Delete selection" onClick={deleteSelection}>
-                  <Trash2 size={18} strokeWidth={1.75} />
+                  <FaRegTrashAlt size={17} />
                 </ToolButton>
               )}
               <ToolButton label="Undo" disabled={!history.canUndo} onClick={undo}>
-                <Undo2 size={18} strokeWidth={1.75} />
+                <FaUndoAlt size={16} />
               </ToolButton>
               <ToolButton label="Clear all" onClick={() => void invoke("clear_all_ink")}>
-                <Trash2 size={18} strokeWidth={1.75} />
+                <FaRegTrashAlt size={17} />
               </ToolButton>
 
               <Divider vertical={vertical} />
 
               <ToolButton label={vertical ? "Dock at top" : "Dock on right"} onClick={toggleDock}>
-                {vertical ? <PanelTop size={18} /> : <PanelRight size={18} />}
+                {vertical ? (
+                  <PanelTop size={18} strokeWidth={2.5} />
+                ) : (
+                  <PanelRight size={18} strokeWidth={2.5} />
+                )}
               </ToolButton>
               <ToolButton
                 label="Minimize toolbar"
@@ -293,10 +296,10 @@ export function ToolbarApp() {
                   setMinimized(true);
                 }}
               >
-                <Minus size={18} />
+                <FaAngleLeft size={18} className={vertical ? "rotate-90" : ""} />
               </ToolButton>
               <ToolButton label="Close DigiPen" onClick={closeDigiPen}>
-                <X size={18} strokeWidth={1.75} />
+                <X size={19} strokeWidth={2.6} />
               </ToolButton>
             </>
           )}
@@ -305,7 +308,7 @@ export function ToolbarApp() {
         {shapesOpen && (
           <div
             data-toolbar-hit-area
-            className={`${vertical ? "mr-1.5" : "mt-1.5"} w-fit rounded-xl border border-neutral-200 bg-white px-2 py-1 text-sm text-neutral-700 shadow-[0_2px_10px_rgba(0,0,0,0.12)]`}
+            className={`${vertical ? "mr-1.5" : "mt-1.5"} w-fit rounded-xl border border-neutral-400 bg-white px-2 py-1 text-sm text-neutral-950 shadow-[0_2px_10px_rgba(0,0,0,0.12)]`}
           >
             <ShapesPanel
               vertical={vertical}

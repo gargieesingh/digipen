@@ -1,27 +1,23 @@
 import type { ShapeKind } from "@digipen/ink-engine";
-import {
-  Circle,
-  Cloud,
-  Diamond,
-  Minus,
-  MoveUpRight,
-  PaintBucket,
-  Pencil,
-  Square,
-  Triangle,
-  type LucideIcon,
-} from "lucide-react";
+import { Cloud, Diamond, Minus, Triangle } from "lucide-react";
+import { FaArrowRight, FaFillDrip, FaPencilAlt, FaRegCircle, FaRegSquare } from "react-icons/fa";
 import { Divider, ToolButton } from "./controls";
 
-const SHAPES: { shape: ShapeKind; label: string; Icon: LucideIcon }[] = [
+const SHAPES = [
   { shape: "cloud", label: "Cloud", Icon: Cloud },
-  { shape: "rectangle", label: "Square or rectangle (Shift for square)", Icon: Square },
-  { shape: "circle", label: "Circle", Icon: Circle },
+  { shape: "rectangle", label: "Square or rectangle (Shift for square)", Icon: FaRegSquare },
+  { shape: "circle", label: "Circle", Icon: FaRegCircle },
   { shape: "triangle", label: "Triangle", Icon: Triangle },
   { shape: "diamond", label: "Diamond", Icon: Diamond },
   { shape: "line", label: "Line", Icon: Minus },
-  { shape: "arrow", label: "Arrow", Icon: MoveUpRight },
-];
+  { shape: "arrow", label: "Arrow", Icon: FaArrowRight },
+] as const;
+
+export function ShapeIcon({ shape }: { shape: ShapeKind }) {
+  const kind = shape === "square" ? "rectangle" : shape;
+  const Icon = SHAPES.find((item) => item.shape === kind)?.Icon ?? FaRegSquare;
+  return <Icon size={18} />;
+}
 
 /** The shape to draw. Hold Shift for perfect squares and circles or 15° lines. */
 export function ShapesPanel({
@@ -55,7 +51,7 @@ export function ShapesPanel({
           filled ? "bg-amber-500 text-neutral-900" : "bg-white hover:bg-neutral-100"
         }`}
       >
-        <PaintBucket size={17} strokeWidth={1.75} />
+        <FaFillDrip size={17} />
         {filled ? "Fill" : "Outline"}
       </button>
       <button
@@ -66,7 +62,7 @@ export function ShapesPanel({
           sketch ? "bg-amber-500 text-neutral-900" : "bg-white hover:bg-neutral-100"
         }`}
       >
-        <Pencil size={17} strokeWidth={1.75} />
+        <FaPencilAlt size={16} />
         Sketch
       </button>
       <Divider vertical={vertical} />
@@ -77,7 +73,7 @@ export function ShapesPanel({
           active={kind === shape || (kind === "rectangle" && shape === "square")}
           onClick={() => onPick(kind)}
         >
-          <Icon size={19} strokeWidth={1.75} />
+          <Icon size={18} />
         </ToolButton>
       ))}
     </div>
