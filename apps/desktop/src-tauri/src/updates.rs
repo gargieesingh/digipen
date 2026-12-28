@@ -148,6 +148,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn unsigned_build_can_initialize_the_updater() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let updater = config["plugins"]["updater"].clone();
+        assert!(serde_json::from_value::<tauri_plugin_updater::Config>(updater).is_ok());
+    }
+
+    #[test]
     fn restrict_installer_sources() {
         let valid = "https://github.com/gargieesingh/digipen/releases/download/v2/app.exe";
         assert!(trusted(&valid.parse().unwrap()));
