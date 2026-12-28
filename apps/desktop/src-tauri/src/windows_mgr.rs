@@ -270,6 +270,7 @@ pub fn resize_toolbar(
     app: AppHandle,
     viewport_width: f64,
     rects: Vec<ToolbarRect>,
+    dragging: bool,
 ) -> Result<(), String> {
     if let Ok(mut stored) = TOOLBAR_LAYOUT.lock() {
         stored.viewport_width = valid_viewport_width(viewport_width);
@@ -288,7 +289,7 @@ pub fn resize_toolbar(
     let Some(toolbar) = app.get_webview_window(TOOLBAR_LABEL) else {
         return Ok(());
     };
-    platform::raise_toolbar_window(&toolbar).map_err(|err| err.to_string())
+    platform::update_toolbar_window(&toolbar, dragging).map_err(|err| err.to_string())
 }
 
 fn valid_viewport_width(width: f64) -> f64 {

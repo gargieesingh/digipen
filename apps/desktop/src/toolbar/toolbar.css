@@ -1,0 +1,22 @@
+/* Only the expanded row moves. Its grip end and the restore button stay put. */
+.collapse-left {
+  animation: fold-toolbar 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  --fold: translateX(calc(2.75rem - 100%));
+}
+
+.collapse-up {
+  animation: fold-toolbar 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  --fold: translateY(calc(2.75rem - 100%));
+}
+
+@keyframes fold-toolbar {
+  to {
+    transform: var(--fold);
+  }
+}
+
+[data-dragging],
+[data-dragging] * {
+  transition: none !important;
+  animation: none !important;
+}

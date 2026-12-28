@@ -17,12 +17,21 @@ function fit(view: Size, size: Size, center: Point, maxScale = 1) {
   return { left, top, width, height, scale };
 }
 
-export function placeBar(view: Size, size: Size, vertical: boolean, center: Point | null) {
-  return fit(
+export function placeBar(
+  view: Size,
+  size: Size,
+  vertical: boolean,
+  center: Point | null,
+  compact?: Size,
+) {
+  const full = fit(
     view,
     size,
     center ?? (vertical ? { x: view.width, y: view.height / 2 } : { x: view.width / 2, y: 0 }),
   );
+  // Anchor to the visible leading corner, even when the full bar was clamped.
+  if (!compact) return full;
+  return fit(view, compact, { x: full.left + compact.width / 2, y: full.top + compact.height / 2 });
 }
 
 /** Choose the roomier side, then clamp along the bar to keep menus near their trigger. */

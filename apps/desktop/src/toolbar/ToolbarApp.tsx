@@ -12,6 +12,7 @@ import {
 import { FaFont } from "react-icons/fa6";
 import { GiLaserburn } from "react-icons/gi";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import "./toolbar.css";
 import { useToolbarLayout } from "./useToolbarLayout";
 import { undo, useHistoryState } from "../shared/history";
 import { useMode } from "../shared/mode";
@@ -40,7 +41,9 @@ export function ToolbarApp() {
   const history = useHistoryState();
   const hasSelection = useSelectionActive();
   const [vertical, setVertical] = useState(() => localStorage.getItem(DOCK_KEY) === "right");
-  const [minimized, setMinimized] = useState(false);
+  const [display, setDisplay] = useState<"expanded" | "closing" | "compact">("expanded");
+  const minimized = display === "compact";
+  const closing = display === "closing";
   const [open, setOpen] = useState<{ panel: Panel; pinned: boolean } | null>(null);
   const panel = open?.panel ?? null;
   const { bar, popup, grip } = useToolbarLayout(vertical, minimized, panel, mode, hasSelection);
@@ -115,26 +118,18 @@ export function ToolbarApp() {
       }}
     >
       <div ref={bar} className="absolute left-0 top-0 w-max origin-top-left">
-        <div
-          data-toolbar-hit-area
-          onPointerDownCapture={(e) => {
-            if (!(e.target as Element).closest("[aria-expanded]")) close();
-          }}
-          className={`flex shrink-0 items-center gap-0.5 rounded-xl border border-neutral-400 bg-white text-neutral-950 shadow-[0_2px_10px_rgba(0,0,0,0.12)] ${minimized ? "size-11 justify-center" : vertical ? "w-11 flex-col py-1.5" : "h-11 px-1.5"}`}
-        >
-          {minimized ? (
-            <ToolButton label="Restore toolbar" onClick={() => setMinimized(false)}>
-              <span className="relative">
-                <FaPaintBrush size={21} />
-                <span
-                  aria-hidden="true"
-                  className="absolute -bottom-1 -right-1 size-3 rounded-full border border-neutral-950"
-                  style={{ backgroundColor: state.color }}
-                />
-              </span>
-            </ToolButton>
-          ) : (
-            <>
+        {!minimized && (
+          <div className={closing ? "overflow-hidden rounded-xl pointer-events-none" : ""}>
+            <div
+              data-toolbar-hit-area
+              onAnimationEnd={(e) => {
+                if (closing && e.target === e.currentTarget) setDisplay("compact");
+              }}
+              onPointerDownCapture={(e) => {
+                if (!(e.target as Element).closest("[aria-expanded]")) close();
+              }}
+              className={`flex shrink-0 items-center gap-0.5 rounded-xl border border-neutral-400 bg-white text-neutral-950 shadow-[0_2px_10px_rgba(0,0,0,0.12)] ${vertical ? "w-11 flex-col py-1.5" : "h-11 px-1.5"} ${closing ? (vertical ? "collapse-up" : "collapse-left") : ""}`}
+            >
               <button
                 type="button"
                 aria-label="Move toolbar"
@@ -233,7 +228,11 @@ export function ToolbarApp() {
                 label="Minimize toolbar"
                 onClick={() => {
                   close();
-                  setMinimized(true);
+                  setDisplay(
+                    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "compact"
+                      : "closing",
+                  );
                 }}
               >
                 <FaAngleLeft size={18} className={vertical ? "rotate-90" : ""} />
@@ -241,9 +240,26 @@ export function ToolbarApp() {
               <ToolButton label="Close DigiPen" onClick={closeDigiPen}>
                 <X size={19} strokeWidth={2.6} />
               </ToolButton>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
+        {(closing || minimized) && (
+          <div
+            data-toolbar-hit-area
+            className={`flex size-11 items-center justify-center rounded-xl border border-neutral-400 bg-white text-neutral-950 shadow-[0_2px_10px_rgba(0,0,0,0.12)] ${closing ? "absolute left-0 top-0" : ""}`}
+          >
+            <ToolButton label="Restore toolbar" onClick={() => setDisplay("expanded")}>
+              <span className="relative">
+                <FaPaintBrush size={21} />
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-1 -right-1 size-3 rounded-full border border-neutral-950"
+                  style={{ backgroundColor: state.color }}
+                />
+              </span>
+            </ToolButton>
+          </div>
+        )}
       </div>
       {panel && (
         <div

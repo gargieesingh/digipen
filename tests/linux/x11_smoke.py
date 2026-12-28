@@ -270,15 +270,41 @@ def main():
                     subprocess.run(["xdotool", "mousemove", "640", "400"], check=True, env=env)
                     wait_for("hover closes shapes", lambda: sized_bar(kind))
 
+                def fold_and_restore(kind):
+                    before = wait_for(kind + " before folding", lambda: sized_bar(kind))
+                    click_control(kind, 60)
+                    mini = wait_for("folded toolbar", lambda: sized_bar("mini"))
+                    assert (mini.x, mini.y) == (before.x, before.y), "Restore button moved"
+                    click_control("mini", 26)
+                    after = wait_for(kind + " restored", lambda: sized_bar(kind))
+                    assert (after.x, after.y) == (before.x, before.y), "Toolbar moved on restore"
+
                 check_shape_hover("top")
                 # The final three controls are Dock, Minimize and Close, spaced 34px apart.
                 click_control("top", 94)
                 check_shape_hover("right")
-                click_control("right", 60)
-                click_control("mini", 26)
+                fold_and_restore("right")
                 click_control("right", 94)
-                click_control("top", 60)
-                click_control("mini", 26)
+                fold_and_restore("top")
+
+                # A grip drag leaves the original hit region before release.
+                start = wait_for("horizontal grip", lambda: sized_bar("top"))
+                pos = root.translate_coords(toolbar, 0, 0)
+                x, y = pos.x + start.x + 23, pos.y + start.y + 26
+                subprocess.run(
+                    ["xdotool", "mousemove", str(x), str(y), "mousedown", "1",
+                     "sleep", "0.1", "mousemove", str(x + 120), str(y + 150),
+                     "sleep", "0.1", "mouseup", "1"],
+                    check=True, env=env,
+                )
+
+                def moved():
+                    current = sized_bar("top")
+                    return current and current.x > start.x + 100 and current.y > start.y + 130
+
+                wait_for("toolbar at drag destination", moved)
+                fold_and_restore("top")
+                print("PASS: grip drag and leading-edge minimize on both axes")
                 bar = wait_for("restored horizontal bar", lambda: sized_bar("top"))
                 print("PASS: right dock, minimize and restore on both edges")
                 position = root.translate_coords(toolbar, 0, 0)

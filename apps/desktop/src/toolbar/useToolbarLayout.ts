@@ -28,31 +28,36 @@ export function useToolbarLayout(
   const center = useRef<Point | null>(null);
   const drag = useRef<{ id: number; dx: number; dy: number } | null>(null);
   const refresh = useRef(() => {});
-  const previous = useRef({ vertical, minimized });
+  const previousEdge = useRef(vertical);
+  const expanded = useRef<{ width: number; height: number } | null>(null);
   const last = useRef("");
 
   useLayoutEffect(() => {
     const node = bar.current;
     if (!node) return;
     const menu = popup.current;
-    if (previous.current.vertical !== vertical) center.current = null;
-    if (previous.current.vertical !== vertical || previous.current.minimized !== minimized) {
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        node.firstElementChild?.animate(
-          [
-            { opacity: 0.3, transform: vertical ? "scaleY(0.72)" : "scaleX(0.72)" },
-            { opacity: 1, transform: "scale(1)" },
-          ],
-          { duration: 190, easing: "cubic-bezier(.2,.8,.2,1)" },
-        );
-      }
-      previous.current = { vertical, minimized };
+    if (previousEdge.current !== vertical) {
+      center.current = null;
+      previousEdge.current = vertical;
     }
-
+    if (mode !== "draw") drag.current = null;
+    function finishDrag() {
+      if (!drag.current) return;
+      drag.current = null;
+      layout();
+    }
     function layout() {
       if (!node || !node.offsetWidth || !window.innerWidth || !window.innerHeight) return;
       const view = { width: window.innerWidth, height: window.innerHeight };
-      const box = placeBar(view, size(node), vertical, center.current);
+      const measured = size(node);
+      if (!minimized) expanded.current = measured;
+      const box = placeBar(
+        view,
+        expanded.current ?? measured,
+        vertical,
+        center.current,
+        minimized ? measured : undefined,
+      );
       const rects = [position(node, box)];
       const trigger = node.querySelector('[aria-expanded="true"]');
       if (menu && trigger && menu.offsetWidth) {
@@ -67,36 +72,37 @@ export function useToolbarLayout(
           ),
         );
       }
-      const payload = { viewportWidth: view.width, rects };
+      const dragging = drag.current !== null;
+      node.parentElement?.toggleAttribute("data-dragging", dragging);
+      const payload = { viewportWidth: view.width, rects, dragging };
       const key = JSON.stringify(payload);
       if (last.current !== key) {
         last.current = key;
         void invoke("resize_toolbar", payload);
       }
     }
-    let frame = 0;
-    refresh.current = () => {
-      if (!frame)
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          layout();
-        });
-    };
+    refresh.current = layout;
+    window.addEventListener("blur", finishDrag);
     const observer = new ResizeObserver(layout);
     observer.observe(node);
     if (menu) observer.observe(menu);
     window.addEventListener("resize", layout);
     layout();
     return () => {
-      cancelAnimationFrame(frame);
+      window.removeEventListener("blur", finishDrag);
       observer.disconnect();
       window.removeEventListener("resize", layout);
     };
   }, [vertical, minimized, panel, mode, hasSelection]);
 
+  function release(e: PointerEvent<HTMLButtonElement>) {
+    if (drag.current?.id !== e.pointerId) return;
+    drag.current = null;
+    refresh.current();
+  }
   const grip = {
     onPointerDown(e: PointerEvent<HTMLButtonElement>) {
-      if (e.button !== 0 || !bar.current) return;
+      if (e.button !== 0 || !bar.current || drag.current) return;
       const b = bar.current.getBoundingClientRect();
       e.currentTarget.setPointerCapture(e.pointerId);
       drag.current = {
@@ -104,16 +110,30 @@ export function useToolbarLayout(
         dx: b.left + b.width / 2 - e.clientX,
         dy: b.top + b.height / 2 - e.clientY,
       };
+      refresh.current();
     },
     onPointerMove(e: PointerEvent<HTMLButtonElement>) {
       const current = drag.current;
       if (!current || current.id !== e.pointerId) return;
       center.current = { x: e.clientX + current.dx, y: e.clientY + current.dy };
-      refresh.current();
+      // While captured the webview can paint freely. Do not chase the
+      // pointer with asynchronous native clipping updates.
+      const node = bar.current;
+      if (node && expanded.current) {
+        position(
+          node,
+          placeBar(
+            { width: window.innerWidth, height: window.innerHeight },
+            expanded.current,
+            vertical,
+            center.current,
+          ),
+        );
+      }
     },
-    onLostPointerCapture() {
-      drag.current = null;
-    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onLostPointerCapture: release,
   };
   return { bar, popup, grip };
 }

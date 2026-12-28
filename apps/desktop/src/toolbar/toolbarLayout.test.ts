@@ -10,6 +10,19 @@ describe("floating toolbar", () => {
     expect(right.left + right.width).toBe(1272);
     expect(right.top + right.height / 2).toBe(360);
   });
+  it("folds into the grip end on either edge and after dragging", () => {
+    for (const vertical of [false, true]) {
+      const size = vertical ? { width: 44, height: 560 } : { width: 560, height: 44 };
+      for (const center of [null, { x: 700, y: 400 }, { x: 1279, y: 719 }, { x: 0, y: 0 }]) {
+        const full = placeBar(view, size, vertical, center);
+        const compact = placeBar(view, size, vertical, center, { width: 44, height: 44 });
+        expect(compact.left).toBe(full.left);
+        expect(compact.top).toBe(full.top);
+        expect(compact.width).toBe(44);
+        expect(compact.height).toBe(44);
+      }
+    }
+  });
   it("keeps a horizontal size picker beside a vertical bar at either edge", () => {
     for (const x of [0, 1280]) {
       const bar = placeBar(view, { width: 44, height: 552 }, true, { x, y: 0 });

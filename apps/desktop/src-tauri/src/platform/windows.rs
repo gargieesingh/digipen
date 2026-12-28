@@ -206,7 +206,7 @@ fn toolbar_regions_for_layout(
 /// Exclude toolbar/popup areas from the overlay at the native HWND level, not just mouse
 /// hit testing: a pen's pointer messages can otherwise still hit the WebView under it.
 /// Preserve all ink and release the excluded area again when the toolbar hides.
-pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
+pub fn raise_toolbar_window(window: &WebviewWindow, dragging: bool) -> tauri::Result<()> {
     let hwnd = window.hwnd()?.0 as isize;
     let app = window.app_handle().clone();
     let overlays: Vec<_> = app
@@ -224,7 +224,13 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
                 && GetWindowRect(handle, &mut toolbar_bounds).is_ok()
                 && toolbar_bounds.right > toolbar_bounds.left
                 && toolbar_bounds.bottom > toolbar_bounds.top;
-            let screen_rects = if visible {
+            let screen_rects = if visible && dragging {
+                // SetWindowRgn clips painting as well as input. During pointer
+                // capture, let the WebView paint freely and release the old
+                // holes in the ink overlays. Restore tight regions on drop.
+                set_region(handle, &toolbar_bounds, &[], true);
+                Vec::new()
+            } else if visible {
                 let rects = toolbar_regions(&toolbar_bounds);
                 // Protect the toolbar's own frame while changing its native region, too.
                 let _ = SetWindowSubclass(handle, Some(overlay_proc), 1, 1);
@@ -288,7 +294,7 @@ pub fn raise_toolbar_window(window: &WebviewWindow) -> tauri::Result<()> {
                     rects,
                 );
             }
-            if !visible {
+            if !visible || dragging {
                 return;
             }
             let mut style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
