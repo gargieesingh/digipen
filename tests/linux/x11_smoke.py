@@ -235,9 +235,9 @@ def main():
                     bar = toolbar_bar_region()
                     if bar is None:
                         return None
-                    if kind == "top" and bar.width > 500 and bar.height < 70:
+                    if kind == "top" and bar.width > 500 and 38 <= bar.height < 70:
                         return bar
-                    if kind == "right" and bar.height > 500 and bar.width < 70:
+                    if kind == "right" and bar.height > 500 and 38 <= bar.width < 70:
                         return bar
                     if kind == "mini" and 40 <= bar.width <= 60 and 40 <= bar.height <= 60:
                         return bar
@@ -247,7 +247,7 @@ def main():
                     bar = wait_for(kind + " toolbar", lambda: sized_bar(kind))
                     pos = root.translate_coords(toolbar, 0, 0)
                     if kind == "right":
-                        assert pos.x > 1150, "Toolbar not on the right edge"
+                        assert pos.x + bar.x > 1150, "Toolbar not on the right edge"
                         click(pos.x + bar.x + bar.width // 2, pos.y + bar.y + bar.height - offset)
                     else:
                         click(pos.x + bar.x + bar.width - offset, pos.y + bar.y + bar.height // 2)

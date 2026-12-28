@@ -51,7 +51,8 @@ function useFitWindow(
       if (available <= 0 || length <= 0 || viewportWidth <= 0) return;
       // Fit along the dock edge, never along the dimension that grows for a popup.
       const scale = Math.min(1, Math.floor((available / length) * 1000) / 1000);
-      element.style.setProperty("zoom", String(scale));
+      element.style.transformOrigin = vertical ? "right center" : "center top";
+      element.style.transform = `scale(${scale})`;
       const bounds = element.getBoundingClientRect();
       const thickness = Math.ceil(vertical ? bounds.width : bounds.height);
       const rects = Array.from(element.querySelectorAll("[data-toolbar-hit-area]"), (area) => {

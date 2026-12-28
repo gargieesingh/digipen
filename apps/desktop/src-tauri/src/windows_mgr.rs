@@ -217,7 +217,8 @@ fn create_toolbar(app: &AppHandle) -> tauri::Result<()> {
         .transparent(true)
         .decorations(false)
         .shadow(false)
-        .resizable(false)
+        // GTK otherwise retains the previous minimum width after rotating the bar.
+        .resizable(cfg!(target_os = "linux"))
         .always_on_top(true)
         .skip_taskbar(true)
         .focusable(false)
@@ -275,7 +276,26 @@ fn place_toolbar(toolbar: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()
         .map(|layout| layout.dock)
         .unwrap_or(DEFAULT_DOCK);
     let area = monitor.work_area();
-    let (position, size) = dock.bounds(area.position, area.size, monitor.scale_factor());
+    let scale = monitor.scale_factor();
+    let (position, size) = dock.bounds(area.position, area.size, scale);
+    // WebKitGTK may enforce a 200px minimum. Anchor the visible controls to
+    // the outer edge of that surface. XShape passes unused space through.
+    #[cfg(target_os = "linux")]
+    let (position, size) = {
+        let minimum = (200.0 * scale).round() as u32;
+        let width = size.width.max(minimum);
+        let height = size.height.max(minimum);
+        let dx = (width - size.width) as i32;
+        let dy = (height - size.height) as i32;
+        let mut origin = position;
+        if dock.vertical {
+            origin.x -= dx;
+            origin.y -= dy / 2;
+        } else {
+            origin.x -= dx / 2;
+        }
+        (origin, PhysicalSize::new(width, height))
+    };
     // Move first so Windows applies the destination monitor's DPI before resizing.
     if toolbar.outer_position().ok() != Some(position) {
         toolbar.set_position(position)?;
