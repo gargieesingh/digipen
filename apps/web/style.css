@@ -206,13 +206,10 @@ footer button:hover,
     translate: 0 -9px;
   }
 }
-.verb-slot {
-  display: flex;
-  width: 4.25em;
-  justify-content: center;
-}
 .verb {
-  flex: none;
+  display: flex;
+  width: 4.1em;
+  justify-content: space-between;
   overflow: clip;
   white-space: nowrap;
   line-height: 1.22;

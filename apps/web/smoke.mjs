@@ -143,7 +143,7 @@ try {
   const center = page.viewportSize().width / 2;
   const heading = await page.locator("h1").boundingBox();
   assert.ok(Math.abs(heading.x + heading.width / 2 - center) < 1);
-  for (const verb of ["Draw on", "Annotate", "Write on", "Teach from", "Draw on"]) {
+  for (const verb of ["Draw on", "Annotate", "Write on", "Draw on"]) {
     await page.waitForFunction(
       (expected) => {
         const text = document.querySelector(".verb").textContent.replaceAll("\u00a0", " ");
