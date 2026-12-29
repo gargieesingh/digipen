@@ -157,11 +157,11 @@ footer button:hover,
   z-index: 0;
 }
 .sketch.left {
-  left: 5%;
+  left: 3%;
   rotate: -7deg;
 }
 .sketch.right {
-  right: 5%;
+  right: 3%;
   rotate: 8deg;
 }
 [data-friend] {
