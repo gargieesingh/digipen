@@ -3,11 +3,17 @@ import { animate, inView, scroll, stagger } from "framer-motion/dom";
 // Only the verb's letters move. The highlighted suffix stays in normal flow.
 const words = ["Draw on", "Annotate", "Write on", "Teach from"];
 const verb = document.querySelector(".verb");
+const slot = verb.parentElement;
 const header = verb.closest("h1");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 let wordIndex = 0,
   rotating = false;
 
+// Match the visible width of each phrase without moving the highlighted words.
+function fitVerb() {
+  if (verb.offsetWidth) verb.style.scale = slot.offsetWidth / verb.offsetWidth + " 1";
+}
+new ResizeObserver(fitVerb).observe(verb);
 function letters(text) {
   verb.replaceChildren(
     ...Array.from(text, (letter) => {
@@ -16,6 +22,7 @@ function letters(text) {
       return span;
     }),
   );
+  fitVerb();
 }
 async function rotate() {
   if (rotating || motion.matches || document.hidden || header.getBoundingClientRect().bottom < 0)

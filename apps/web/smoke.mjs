@@ -141,7 +141,8 @@ try {
   assert.equal((await suffix.textContent()).trim(), "your screen.");
   const original = await suffix.boundingBox();
   const center = page.viewportSize().width / 2;
-  assert.ok(Math.abs(original.x + original.width / 2 - center) < 1);
+  const heading = await page.locator("h1").boundingBox();
+  assert.ok(Math.abs(heading.x + heading.width / 2 - center) < 1);
   for (const verb of ["Draw on", "Annotate", "Write on", "Teach from", "Draw on"]) {
     await page.waitForFunction(
       (expected) => {
@@ -152,9 +153,9 @@ try {
       { timeout: 8000 },
     );
     assert.deepEqual(await suffix.boundingBox(), original);
-    const firstLine = await page.locator(".verb").boundingBox();
-    assert.ok(Math.abs(firstLine.x + firstLine.width / 2 - center) < 1);
-    assert.ok(firstLine.y < original.y);
+    const prefix = await page.locator(".verb").boundingBox();
+    assert.ok(Math.abs(prefix.x - heading.x) < 1);
+    assert.ok(Math.abs(prefix.y + prefix.height / 2 - original.y - original.height / 2) < 1);
   }
   await page.close();
 } finally {

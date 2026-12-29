@@ -145,24 +145,33 @@ footer button:hover,
 }
 .hero {
   position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  column-gap: min(2.4vw, 36px);
   max-width: 1520px;
   margin: auto;
   text-align: center;
   padding: clamp(54px, 5vw, 88px) 18px 0;
 }
+.hero > :is(p, .actions) {
+  grid-column: 1 / -1;
+}
 .sketch {
   position: absolute;
-  top: 27%;
-  --inset: 10%;
-  width: clamp(145px, 14.6vw, 218px);
+  grid-row: 1 / 2;
+  top: 50%;
+  margin-top: max(-6.5vw, -99px);
+  width: min(13vw, 198px);
   z-index: 0;
 }
 .sketch.left {
-  left: var(--inset);
+  grid-column: 1 / 2;
+  right: 0;
   rotate: -7deg;
 }
 .sketch.right {
-  right: var(--inset);
+  grid-column: 3 / 4;
+  left: 0;
   rotate: 7deg;
 }
 [data-friend] {
@@ -197,7 +206,13 @@ footer button:hover,
     translate: 0 -9px;
   }
 }
+.verb-slot {
+  display: flex;
+  width: 4.25em;
+  justify-content: center;
+}
 .verb {
+  flex: none;
   overflow: clip;
   white-space: nowrap;
   line-height: 1.22;
@@ -219,10 +234,11 @@ h3 {
   text-wrap: balance;
 }
 h1 {
+  grid-area: 1 / 2;
   display: flex;
-  flex-direction: column;
+  gap: 0.22em;
   align-items: center;
-  font-size: clamp(47px, 6.9vw, 106px);
+  font-size: min(6.65vw, 101px);
 }
 em {
   position: relative;
@@ -1010,9 +1026,6 @@ canvas {
     font-size: 14px;
     padding: 7px 12px;
   }
-  h1 {
-    font-size: min(14vw, 72px);
-  }
 
   .hero {
     padding: 38px 12px 0;
@@ -1061,10 +1074,6 @@ canvas {
 }
 
 @media (max-width: 1060px) {
-  .sketch {
-    --inset: 6%;
-    width: 14%;
-  }
   .try {
     left: 19%;
   }
@@ -1134,12 +1143,11 @@ canvas {
     padding-top: 32px;
   }
   h1 {
-    font-size: min(12vw, 68px);
+    font-size: 7vw;
   }
   .sketch {
-    --inset: 1%;
-    top: 26%;
-    width: 16vw;
+    width: 10vw;
+    margin-top: -5vw;
   }
   .try {
     left: 15%;
