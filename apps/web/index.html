@@ -2,8 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script>
+      // Reload starts a fresh visit. Leave deep links and back/forward navigation alone.
+      if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
+        history.scrollRestoration = "manual";
+        if (location.hash) history.replaceState(history.state, "", location.href.split("#")[0]);
+        window.addEventListener(
+          "pageshow",
+          () => {
+            requestAnimationFrame(() => {
+              window.scrollTo({ top: 0, behavior: "instant" });
+              history.scrollRestoration = "auto";
+            });
+          },
+          { once: true },
+        );
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DigiPen · Draw on anything</title>
+    <link rel="icon" />
+    <title>DigiPen · Draw on your screen</title>
     <meta
       name="description"
       content="Draw on your desktop with DigiPen. Try a pen, highlighter, shapes and laser in your browser, then get the desktop app for Windows or Linux."
@@ -12,206 +30,382 @@
   </head>
   <body>
     <header id="top">
-      <a class="brand" href="#top"
-        ><svg
-          viewBox="0 0 46 46"
-          width="44"
-          height="44"
-          fill="none"
-          stroke="#191a1d"
-          stroke-width="2.5"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 41q10-6 16-2t19-1" stroke="#315de8" stroke-linecap="round" />
-          <path fill="#ffda4c" d="M8 25 30 3q3-3 6 0l5 5q3 3 0 6L19 36 5 39Z" />
-          <path fill="#fff4da" d="m8 25 7 4 4 7-14 3Z" />
-          <path d="m15 29 18-18M26 7l11 11M6 33l5 5" />
-          <path d="m31 3 10 10" /></svg
-        >DigiPen</a
-      >
-      <nav>
+      <a class="brand" href="#top"><img width="42" height="42" alt="" />DigiPen</a>
+      <nav aria-label="Main">
         <a href="#play">Playground</a><a href="#features">Features</a
         ><a href="#guide">How it works</a><a href="#faq">FAQ</a>
       </nav>
-      <a class="dark" href="https://github.com/gargieesingh/digipen"
-        ><span data-icon="Github"></span> GitHub ↗</a
-      >
+      <a
+        class="github"
+        href="https://github.com/gargieesingh/digipen"
+        target="_blank"
+        rel="noopener"
+        ><span data-icon="Github"></span>GitHub <span data-icon="ArrowUpRight"></span
+      ></a>
     </header>
     <main>
-      <section class="hero">
-        <svg
-          class="plane"
-          viewBox="0 0 190 178"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linejoin="round"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <path d="M3 155C105 178 84 85 53 117S105 159 127 78" stroke-dasharray="6 7" />
-          <g class="fly">
-            <path d="M66 50 171 8l-24 85-30-30-21 14 4-22Z" fill="#fff" />
-            <path d="m96 77 4-22 71-47-54 55Z" fill="#97bbff" />
-            <path d="m96 77 21-14-9-6Z" fill="currentColor" />
-          </g>
-        </svg>
-        <svg
-          class="stars"
-          viewBox="0 0 132 130"
-          stroke="currentColor"
-          stroke-linejoin="round"
-          stroke-width="3"
-          fill="#ffda45"
-          aria-hidden="true"
-        >
-          <path d="M86 7Q85 41 119 50Q84 52 75 88Q74 53 42 44Q75 44 86 7Z" />
-          <path d="M30 68Q30 89 52 94Q29 94 25 117Q24 96 5 91Q25 88 30 68Z" fill="#fff" />
-          <path d="M101 88l9 11m-19-4 3 13m14-30 13 5" fill="none" stroke-linecap="round" />
-        </svg>
-        <h1>
-          Draw on
-          <em
-            >anything.<svg viewBox="0 0 428 28" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M4 20Q143 -3 419 10Q201 6 97 24" /></svg
-          ></em>
-        </h1>
-        <p>
-          Write, highlight and sketch over any app on your screen.<br />Pick up your pen to draw.
-          Move your mouse to get back to work.
-        </p>
-
-        <div class="actions" id="download">
-          <a class="button yellow" data-file="exe"
-            ><svg width="18" height="18" viewBox="0 0 18 18">
-              <path d="M0 0h8v8H0zm10 0h8v8h-8zM0 10h8v8H0zm10 0h8v8h-8z" /></svg
-            >Download for Windows</a
-          ><button id="linux"><span data-icon="Download"></span>Download for Linux</button>
-        </div>
-        <small>v1.0.0 · Linux preview · GitHub access required</small>
-        <a class="try" href="#play">Try it on the PDF ↓</a>
-      </section>
-      <section id="play" aria-label="Drawing playground">
-        <div class="board">
-          <img
-            class="screen"
-            width="1672"
-            height="941"
-            alt="Coastal Trails PDF open in Acrobat Reader on a Windows desktop"
-            draggable="false"
-          />
-          <canvas aria-label="Draw on the Coastal Trails page"></canvas>
-          <div class="tools">
-            <div class="palette" role="group" aria-label="DigiPen toolbar"></div>
-            <div id="shapes" hidden></div>
+      <div class="scene">
+        <section class="hero">
+          <div class="sketch left"><span data-friend="pen"></span></div>
+          <div class="sketch right"><span data-friend="marker"></span></div>
+          <h1 aria-label="Draw on, annotate, write on, and teach from your screen.">
+            <span class="verb" aria-hidden="true">Draw on</span>
+            <em
+              >your screen.<svg viewBox="0 0 400 45" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  fill="#ffdb38"
+                  d="M5 15Q128 4 390 3L386 7L398 7L394 28Q203 25 3 44L7 37L0 38Z"
+                />
+                <path
+                  fill="#ffd220"
+                  opacity=".65"
+                  d="M4 30Q175 14 400 19L392 29Q190 24 2 43Z"
+                /></svg
+            ></em>
+          </h1>
+          <p>
+            Write, highlight, and sketch over any app on your screen. <br />Pick up your pen to
+            draw. Move your mouse to get back to work.
+          </p>
+          <div class="actions" id="download">
+            <a class="button windows" data-file="exe"
+              ><svg
+                width="18"
+                height="18"
+                viewBox="0 0 18 18"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M0 0h8v8H0zm10 0h8v8h-8zM0 10h8v8H0zm10 0h8v8h-8z" /></svg
+              >Download for Windows</a
+            >
+            <button class="button" id="linux">
+              <span data-icon="Download"></span>Download for Linux
+            </button>
           </div>
-          <button id="show" hidden>Show DigiPen</button>
+        </section>
+        <section id="play" aria-label="Drawing playground">
+          <a href="#play" class="try"
+            >Try it here!<svg
+              viewBox="0 0 110 60"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="2.6"
+              aria-hidden="true"
+            >
+              <path d="M6 6C21 50 79 21 58 11S40 54 103 49M89 37L104 49 88 57" /></svg
+          ></a>
+          <div class="board">
+            <img
+              class="screen"
+              width="1672"
+              height="941"
+              alt="Coastal Trails PDF open in Acrobat Reader on a Windows desktop"
+              draggable="false"
+            />
+            <canvas aria-label="Draw on the Coastal Trails page"></canvas>
+            <div class="tools">
+              <div class="palette" role="group" aria-label="DigiPen toolbar"></div>
+              <div id="sizes" class="popup" hidden></div>
+              <div id="colors" class="popup" hidden></div>
+              <div id="shapes" class="popup" hidden></div>
+            </div>
+            <button id="show" hidden>Show DigiPen</button>
+          </div>
+          <div class="caption">
+            <span>Draw directly on this sample PDF.</span
+            ><button id="reset"><span data-icon="RotateCcw"></span> Reset demo</button>
+          </div>
+        </section>
+      </div>
+      <section id="contribute">
+        <div class="instructions">
+          <h2>DigiPen is <em>open source.</em></h2>
+          <p>
+            Help improve the tools you use to annotate your screen. Found a bug or have a feature in
+            mind? <a href="https://github.com/gargieesingh/digipen/issues">Open an issue</a> or send
+            a pull request with your changes.
+          </p>
+          <a
+            class="button"
+            href="https://github.com/gargieesingh/digipen"
+            target="_blank"
+            rel="noopener"
+            ><span data-icon="Github"></span>View on GitHub</a
+          >
         </div>
-        <div class="caption">
-          <span>Try circling the coast photo or highlighting a sentence.</span
-          ><button id="reset">Reset demo ↻</button>
+        <div class="switching">
+          <button class="enlarge" aria-label="Enlarge GitHub contribution demo">
+            <picture data-clip="contribute">
+              <source
+                media="(prefers-reduced-motion: reduce)"
+                srcset="./contribute-still.webp?inline"
+              />
+              <img
+                decoding="async"
+                loading="lazy"
+                width="960"
+                height="600"
+                src="./contribute.webp?no-inline"
+                alt="Example contribution. From the DigiPen website, a contributor opens GitHub, requests a new pen color, then opens a pull request from a prepared branch."
+              />
+            </picture>
+            <span class="expand" data-icon="Maximize2"></span>
+          </button>
+          <button class="playback contribution"></button>
         </div>
       </section>
       <section id="features">
-        <h2>See it in <em>action.</em></h2>
-        <div class="cards">
-          <article>
-            <div data-clip="highlight">
-              <span>Keep the <mark>key idea</mark><br />in sight.</span>
+        <h2>One toolbar, <em>many uses.</em></h2>
+
+        <div class="showcase">
+          <article class="demo" data-demo="marker">
+            <div class="legend">
+              <span data-friend="marker"></span>
+              <div>
+                <h3>Teach a lesson</h3>
+                <p>Highlight the question, then write the answer right on the slide.</p>
+              </div>
             </div>
-            <h3>Write over any app</h3>
-            Underline a phrase in a PDF or mark up a slide without changing the file.
+            <button class="enlarge" aria-label="Enlarge Teach a lesson">
+              <picture data-clip="highlight"
+                ><source
+                  media="(prefers-reduced-motion: reduce)"
+                  srcset="./highlight-still.webp?inline" />
+                <img
+                  decoding="async"
+                  width="640"
+                  height="360"
+                  src="./highlight.webp?inline"
+                  alt="Highlighting the question and writing the area of a triangle on a geometry slide." /></picture
+              ><span class="expand" data-icon="Maximize2"></span>
+            </button>
           </article>
-          <article>
-            <div data-clip="shapes">
-              <span data-icon="Cloud"></span> ⟶ <span data-icon="Diamond"></span>
+          <article class="demo" data-demo="pen">
+            <div class="legend">
+              <span data-friend="pen"></span>
+              <div>
+                <h3>Sketch a connection</h3>
+                <p>Connect shapes as you talk through a plan.</p>
+              </div>
             </div>
-            <h3>Sketch a connection</h3>
-            Join shapes with arrows. Move a shape and the arrow follows it.
+            <button class="enlarge" aria-label="Enlarge Sketch a connection">
+              <picture data-clip="shapes"
+                ><source
+                  media="(prefers-reduced-motion: reduce)"
+                  srcset="./shapes-still.webp?inline" />
+                <img
+                  decoding="async"
+                  width="640"
+                  height="360"
+                  src="./shapes.webp?inline"
+                  alt="Choosing shapes and connecting them with an arrow." /></picture
+              ><span class="expand" data-icon="Maximize2"></span>
+            </button>
           </article>
-          <article>
-            <div data-clip="laser">Look here! <span>↗</span></div>
-            <h3>Point, then move on</h3>
-            Trace a detail with the laser. The trail fades away so your audience can focus on what
-            comes next.
+          <article class="demo" data-demo="laser">
+            <div class="legend">
+              <span data-friend="laser"></span>
+              <div>
+                <h3>Share your screen</h3>
+                <p>Trace a trend with the fading laser.</p>
+              </div>
+            </div>
+            <button class="enlarge" aria-label="Enlarge Share your screen">
+              <picture data-clip="laser"
+                ><source
+                  media="(prefers-reduced-motion: reduce)"
+                  srcset="./laser-still.webp?inline" />
+                <img
+                  decoding="async"
+                  width="640"
+                  height="360"
+                  src="./laser.webp?inline"
+                  alt="A laser pointer circles Thursday’s signups in a screen-sharing example." /></picture
+              ><span class="expand" data-icon="Maximize2"></span>
+            </button>
           </article>
         </div>
+        <button class="playback demos"></button>
       </section>
       <section id="guide">
-        <div>
-          <small>HOW IT WORKS</small>
+        <div class="instructions">
           <h2>Stay in the <em>flow.</em></h2>
           <p>
-            On Windows, DigiPen adds a transparent drawing layer over the app you’re using. Your
-            original file stays untouched.
+            On Windows, bring a supported pen close to your tablet to draw over an app. Move your
+            mouse to click through the ink and keep working.
+          </p>
+          <p>
+            Using a mouse alone? Hold <kbd>Alt</kbd> to draw and release it to get back to your app.
           </p>
         </div>
-        <ol>
-          <li>
-            <strong>Open your slide, PDF or editor.</strong>Bring a supported pen close to the
-            tablet, or press <kbd>Ctrl + Shift + D</kbd>.
-          </li>
-          <li>
-            <strong>Show what you mean.</strong>Circle a detail, highlight a line or trace a path
-            with the fading laser.
-          </li>
-          <li>
-            <strong>Carry on where you left off.</strong>After pen drawing, move the mouse to use
-            your app again. Press <kbd>Esc</kbd> to leave manual drawing mode.
-          </li>
-        </ol>
+        <div class="switching">
+          <button class="enlarge" aria-label="Enlarge pen and mouse demo">
+            <picture data-clip="flow"
+              ><source media="(prefers-reduced-motion: reduce)" srcset="./flow-still.webp?inline" />
+              <img
+                decoding="async"
+                width="640"
+                height="360"
+                loading="lazy"
+                src="./flow.webp?no-inline"
+                alt="The mouse checks the first task. The stylus circles the next task from the tablet. The mouse checks that task through the ink."
+            /></picture>
+            <span class="expand" data-icon="Maximize2"></span></button
+          ><button class="playback flow"></button>
+        </div>
       </section>
       <section id="faq">
-        <h2>Good to <em>know.</em></h2>
-        <details>
-          <summary>Can I draw without a pen tablet?</summary>
-          Yes. On Windows, hold Alt to draw with a mouse. Release it to return to the desktop. Pen
-          detection depends on the device and driver.
-        </details>
-        <details>
-          <summary>Can I use DigiPen during a video call?</summary>
-          Share your entire screen so the drawing layer can be included. Sharing a single window may
-          leave the annotations out. Check your meeting preview before presenting.
-        </details>
-        <details>
-          <summary>What works on Linux?</summary>
-          The X11 preview offers the full toolbar. KDE and Sway with layer-shell use manual drawing.
-          GNOME Wayland requires a separate experimental extension. Hardware support varies.
-        </details>
-        <details>
-          <summary>Is the playground the desktop app?</summary>
-          The playground uses DigiPen’s drawing engine on this page. The installed app lets you draw
-          over other windows. Your practice strokes disappear when you reload.
-        </details>
+        <div class="ask">
+          <span data-friend="eraser"></span>
+          <h2>
+            Questions?<svg viewBox="0 0 280 22" aria-hidden="true">
+              <path
+                d="M4 16Q127 -2 274 9Q184 8 92 18"
+                fill="none"
+                stroke="#ffcf20"
+                stroke-width="6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </h2>
+        </div>
+        <div class="answers">
+          <details>
+            <summary>Can I draw without a pen tablet?</summary>
+            Yes. On Windows, hold Alt to draw with a mouse. Release it to return to the desktop. Pen
+            detection depends on the device and driver.
+          </details>
+          <details>
+            <summary>Can I use DigiPen during a video call?</summary>
+            Share your entire screen so the drawing layer can be included. Sharing a single window
+            may leave the annotations out. Check your meeting preview before presenting.
+          </details>
+          <details>
+            <summary>What works on Linux?</summary>
+            The X11 preview offers the full toolbar. KDE and Sway with layer-shell use manual
+            drawing. GNOME Wayland requires a separate experimental extension. Hardware support
+            varies.
+          </details>
+          <details>
+            <summary>Is the playground the desktop app?</summary>
+            The playground uses DigiPen’s drawing engine on this page. The installed app lets you
+            draw over other windows. Your practice strokes disappear when you reload.
+          </details>
+        </div>
       </section>
     </main>
 
     <footer>
-      <div>
-        <a class="brand" href="#top">DigiPen ↑</a>
-        <p>Draw on anything.</p>
+      <div class="finale">
+        <a class="coffee" href="https://ko-fi.com/gargieesingh" target="_blank" rel="noopener">
+          <svg
+            viewBox="0 0 32 32"
+            width="26"
+            height="26"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M23 11h3a4 4 0 0 1 0 8h-4M3 28h23" />
+            <path d="M3 10h21v5a10 10 0 0 1-10 10h-1A10 10 0 0 1 3 15Z" fill="white" />
+            <path
+              d="M13.5 21c-1-1-5-3.4-5-5.8 0-2.6 3.2-3.2 5-1.1 1.8-2.1 5-1.5 5 1.1 0 2.4-4 4.8-5 5.8Z"
+              fill="#e84942"
+              stroke="none"
+            />
+            <path d="M10 6c-2-2 2-2 0-4m7 4c-2-2 2-2 0-4" />
+          </svg>
+          Buy me a coffee
+        </a>
+        <svg class="margin-art ink-loop" viewBox="0 0 350 295" fill="none" aria-hidden="true">
+          <path
+            pathLength="1"
+            d="M-20 262C58 290 192 196 132 139C79 87 72 234 199 193Q261 171 303 67M244 98L305 64 289 134"
+            stroke="#366cf6"
+            stroke-width="6"
+          />
+          <path
+            d="M148 23l5 26 23 12-26 4-12 23-5-25-22-12 25-4z"
+            fill="#ffdc43"
+            stroke="#222"
+            stroke-width="3"
+          />
+        </svg>
+        <svg class="margin-art ink-note" viewBox="0 0 350 295" fill="none" aria-hidden="true">
+          <path d="M68 125L48 104M88 113L79 84M45 147L17 133" stroke="#242320" stroke-width="4" />
+          <path
+            pathLength="1"
+            d="M368 84C282 76 202 105 162 159C134 198 154 231 183 216C228 191 182 99 100 168Q64 200 47 259"
+            stroke="#ef5244"
+            stroke-width="6"
+          />
+          <path
+            d="M268 198L276 224 304 231 279 241 272 266 260 243 236 236 260 225Z"
+            stroke="#242320"
+            stroke-width="3"
+            fill="#92e1bc"
+          />
+        </svg>
+        <h2>
+          Make your
+          <em
+            >point.<svg viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                d="M3 18Q60 4 214 7Q171 9 63 20"
+                stroke="#ffca14"
+                pathLength="1"
+                stroke-width="7"
+                stroke-linecap="round"
+                fill="none"
+              /></svg
+          ></em>
+        </h2>
+        <div class="actions">
+          <a class="button windows" href="#download"
+            ><span data-icon="Download"></span>Get DigiPen</a
+          ><a href="#play">Try the playground</a>
+        </div>
+        <div class="pals" aria-hidden="true">
+          <div><span data-friend="pen"></span></div>
+          <div><span data-friend="marker"></span></div>
+          <div><span data-friend="eraser"></span></div>
+          <div><span data-friend="laser"></span></div>
+        </div>
       </div>
-      <div>
-        <strong>Product</strong><a href="#play">Playground</a><a href="#features">Features</a
-        ><a href="#download">Downloads</a>
-      </div>
-      <div>
-        <strong>Learn</strong><a href="#guide">How it works</a><a href="#faq">FAQ</a
-        ><a href="https://github.com/gargieesingh/digipen/releases">Release notes ↗</a>
-      </div>
-      <div>
-        <strong>Community</strong><a href="https://github.com/gargieesingh/digipen">GitHub ↗</a
-        ><a href="https://github.com/gargieesingh/digipen/issues">Report a bug ↗</a>
+      <div class="footlinks">
+        <a class="brand" href="#top"><img width="36" height="36" alt="" />DigiPen</a>
+        <a href="https://github.com/gargieesingh/digipen"><span data-icon="Github"></span>GitHub</a>
+        <a href="https://github.com/gargieesingh/digipen/releases"
+          ><span data-icon="Tag"></span>Releases</a
+        >
+        <a href="https://github.com/gargieesingh/digipen/issues"
+          ><span data-icon="Bug"></span>Report a bug</a
+        >
+        <button id="credits">Credits</button>
       </div>
     </footer>
     <dialog aria-labelledby="get-title">
       <form method="dialog"><button aria-label="Close">×</button></form>
-      <h2 id="get-title">Linux <em>preview</em></h2>
-      <p>Choose an x86-64 installer. Sign in with repository access first.</p>
+      <h2 id="get-title">Download for Linux</h2>
+      <p>Choose an x86-64 installer.</p>
       <a class="button" data-file="deb">Ubuntu / Debian · .deb ↓</a
       ><a class="button" data-file="rpm">Fedora · .rpm ↓</a
       ><a class="button" data-file="AppImage">Portable · AppImage ↓</a>
+    </dialog>
+    <dialog id="attribution" aria-label="Icon and font credits">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <pre></pre>
+    </dialog>
+    <dialog id="preview" aria-labelledby="demo-title">
+      <form method="dialog"><button aria-label="Close demo" data-icon="X"></button></form>
+      <h3 id="demo-title"></h3>
+      <div class="preview-film"></div>
+      <button class="playback detail"></button>
     </dialog>
     <script type="module" src="./main.js"></script>
   </body>

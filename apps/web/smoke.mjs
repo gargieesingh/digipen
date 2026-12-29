@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const browser = await chromium.launch({ executablePath: process.argv[3] });
 try {
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1440, 768, 390, 320]) {
     const page = await browser.newPage({
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
@@ -25,6 +25,23 @@ try {
     assert.equal(await desktop.evaluate((img) => img.naturalWidth), 1672);
     const toolbar = await page.locator(".palette").boundingBox();
     const bounds = await canvas.boundingBox();
+    const control = (name) => page.getByRole("button", { name, exact: true });
+    const more = control("More tools");
+    const secondary = async (name) => {
+      if (await more.isVisible()) await more.click();
+      await control(name).click();
+    };
+    if (width <= 390) {
+      assert.ok(toolbar.height <= 42 && toolbar.width <= bounds.width);
+      const pen = await control("Pen").boundingBox();
+      assert.ok(pen.width >= 24 && pen.height >= 30);
+      await more.click();
+      assert.ok(await control("Text").isVisible());
+      await page.keyboard.press("Escape");
+      assert.equal(await more.getAttribute("aria-expanded"), "false");
+    } else {
+      assert.ok(!(await more.isVisible()));
+    }
     assert.ok(toolbar.y >= bounds.y && toolbar.y - bounds.y <= 8);
     assert.ok(Math.abs(bounds.width / bounds.height - 1672 / 941) < 0.01);
 
@@ -55,10 +72,59 @@ try {
         return !c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(Boolean);
       });
     }
-    await page.locator("#clear").click();
+    await secondary("Clear all");
+    await control("Drawing color").click();
+    const colors = await page.locator("#colors").boundingBox();
+    assert.ok(colors.x + colors.width <= bounds.x + bounds.width + 1);
+    assert.ok(colors.y + colors.height <= bounds.y + bounds.height + 1);
+    await page.locator("#colors button").nth(1).click();
+    assert.equal(await page.locator("#colors [aria-pressed=true]").count(), 1);
+    await page.locator('[aria-controls="sizes"]').click();
+    await page.locator("#sizes button").last().click();
+    await control("Shapes").click();
+    await control("circle").click();
+    assert.equal(await page.locator('[data-shape="circle"]').getAttribute("aria-pressed"), "true");
+    const grip = await page.locator("#grip").boundingBox();
+    await page.mouse.move(grip.x + 8, grip.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 8, grip.y + 42, { steps: 4 });
+    await page.mouse.up();
+    assert.ok((await page.locator(".palette").boundingBox()).y > toolbar.y + 20);
+    await secondary("Dock on right");
+    const side = await page.locator(".palette").boundingBox();
+    assert.ok(side.x + side.width <= bounds.x + bounds.width + 1 && side.height <= bounds.height);
+    await secondary("Minimize toolbar");
+    assert.equal(await page.locator(".palette button:visible").count(), 1);
+    await control("Restore toolbar").click();
+    await secondary("Dock at top");
+    await secondary("Hide toolbar");
+    await control("Show DigiPen").click();
     await page.locator("#reset").click();
+
+    assert.equal(await page.locator(".showcase picture:visible").count(), 3);
+    for (const button of await page.locator(".enlarge").all()) {
+      await button.click();
+      assert.ok(await page.locator("#preview").isVisible());
+      await page.locator("#preview img").evaluate((img) => img.decode());
+      await control("Close demo").click();
+    }
+    await control("Play demos").click();
+    await control("Stop demos").click();
+    await control("Play pen and mouse demo").click();
+    await control("Stop pen and mouse demo").click();
+    await control("Play GitHub contribution demo").click();
+    const contribution = page.locator("#contribute img");
+    await contribution.evaluate((img) => img.decode());
+    assert.equal(await contribution.evaluate((img) => img.naturalWidth), 960);
+    await control("Stop GitHub contribution demo").click();
     await page.locator("summary").first().click();
     assert.ok(await page.locator("details[open]").count());
+    await page.evaluate(() =>
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
+    );
+    assert.ok(await page.evaluate(() => scrollY > 0));
+    await page.reload();
+    await page.waitForFunction(() => scrollY === 0);
     assert.deepEqual(errors, []);
     await page.close();
   }

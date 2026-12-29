@@ -2,6 +2,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const read = (path) => readFileSync("dist" + path, "utf8");
 const page = read("/index.html")
+  // The hosted page loads films on demand. The offline copy needs the bytes embedded.
+  .replace(
+    /src="(\/assets\/[^"]+\.webp)"/g,
+    (_, src) => `src="data:image/webp;base64,${readFileSync("dist" + src, "base64")}"`,
+  )
   .replace(
     /<script [^>]*src="(\/assets\/[^"]+\.js)"[^>]*><\/script>/,
     (_, src) => `<script type="module">${read(src).replaceAll("</script", "<\\/script")}</script>`,
