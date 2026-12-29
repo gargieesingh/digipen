@@ -11,63 +11,57 @@ Your marks sit on top. The original stays untouched.
 
 **[Download for Windows](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe)** &nbsp; · &nbsp; **[Download for Linux](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage)** &nbsp; · &nbsp; **[Other installers](#downloads)**
 
-Free and open source. Linux is in preview.
+A free, open-source screen annotation tool for Windows and Linux.
 
 <br>
 
-<img src="docs/demos/document.gif" width="100%" alt="DigiPen over Acrobat on Windows. A pen circles Cape Lookout, changes colour and underlines the trail distance.">
+<img src="docs/demos/document.gif" width="100%" alt="In Acrobat on Windows, the pen circles Cape Lookout and underlines the distance. The highlighter marks a line in yellow.">
 
 </div>
 
 <br>
 
-**Try it on a PDF.** Pick the pen, circle a heading and hover over the colour square to change ink. On Windows, move your mouse to use the document underneath. Bring a supported pen back into range to keep drawing.
+**Try it on a PDF.** Circle a heading with the pen, then switch to the highlighter and drag across a line. Hover over the colour square to change ink.
 
-<br>
+On Windows, move your mouse to use the document underneath. Bring a supported pen back into range to keep drawing.
 
----
+<br><br>
 
-<h2 align="center">Show where the numbers changed</h2>
+<img align="right" width="54%" hspace="16" src="docs/demos/traffic.gif" alt="The laser follows a rise in daily sessions, circles the peak and fades.">
 
-<p align="center">Trace the spike with the laser. Lift your pen and the trail fades away.<br>Your earlier notes stay on screen.</p>
+### Show where the numbers changed
 
-<br>
+Trace a spike with the laser while you explain it. Lift your pen and the trail fades, leaving your earlier notes in place.
 
-<p align="center">
-  <img src="docs/demos/traffic.gif" width="94%" alt="The laser follows a rise in daily sessions, circles the high point and fades.">
-</p>
+<br clear="both"><br><br>
 
-<br>
+<img align="left" width="54%" hspace="16" src="docs/demos/review.gif" alt="An arrow points to the margin setting in DigiPen’s toolbar code.">
 
----
+### Point to the line you’re discussing
 
-<h2 align="center">Point to the line you’re discussing</h2>
+Open Shapes and drag an arrow to the line of code you want to discuss. Undo removes the arrow without changing the file.
 
-<p align="center">Open Shapes and drag an arrow to a line of code.<br>Use Undo to take it back without touching the file.</p>
+<br clear="both"><br><br>
 
-<br>
+<img align="right" width="54%" hspace="16" src="docs/demos/geometry.gif" alt="A geometry lesson uses Sketch for a square, Fill for a solid circle and Sketch for a triangle.">
 
-<p align="center">
-  <img src="docs/demos/review.gif" width="94%" alt="An arrow points to the margin setting in DigiPen’s toolbar layout code.">
-</p>
+### Teach with shapes
 
-<br>
+How many straight sides does a circle have? Draw it between a square and a triangle so your class can compare.
 
----
+Choose **Sketch** for pencil shading or **Fill** for solid colour. The Shapes button shows the last shape you picked.
 
-<h2 align="center">Move the tools out of the way</h2>
+<br clear="both"><br><br>
 
-<p align="center">Click the chevron to fold the toolbar into a single button.<br>Bring it back, dock it on the right or drag the dotted handle wherever you need it.</p>
+<img align="left" width="54%" hspace="16" src="docs/demos/desktop.gif" alt="The toolbar folds into a pen button, reopens and docks on the right edge of the Windows desktop.">
 
-<br>
+### Move the tools out of the way
 
-<p align="center">
-  <img src="docs/demos/desktop.gif" width="94%" alt="The toolbar collapses, reopens and docks on the right edge of the Windows desktop.">
-</p>
+Click the chevron to fold the toolbar into one button. Click the pen to bring it back.
 
-<br>
+Dock it on the right or drag the dotted handle to move it anywhere on the screen.
 
----
+<br clear="both"><br>
 
 ## Downloads
 
