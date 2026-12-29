@@ -198,6 +198,9 @@ footer button:hover,
 }
 .verb {
   display: inline-block;
+  /* Reserve the width of “Teach from” and align shorter verbs against the suffix. */
+  width: 5.35em;
+  text-align: right;
   overflow: clip;
   vertical-align: bottom;
   white-space: nowrap;
@@ -1014,6 +1017,9 @@ canvas {
   h1 em {
     display: table;
     margin: auto;
+  }
+  .verb {
+    text-align: center;
   }
 
   .hero {
