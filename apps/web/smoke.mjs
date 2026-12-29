@@ -114,6 +114,12 @@ try {
     await control("Stop pen and mouse demo").click();
     await control("Play GitHub contribution demo").click();
     const contribution = page.locator("#contribute img");
+    // Wait for the picture to switch from the reduced-motion poster to the film.
+    // A source change during decode() rejects the pending decode of the poster.
+    await page.waitForFunction(() => {
+      const img = document.querySelector("#contribute img");
+      return img.currentSrc === img.src && img.complete;
+    });
     await contribution.evaluate((img) => img.decode());
     assert.equal(await contribution.evaluate((img) => img.naturalWidth), 960);
     await control("Stop GitHub contribution demo").click();
