@@ -1,94 +1,102 @@
-![DigiPen running on the Windows desktop](docs/diagrams/laser-pen.png)
+<div align="center">
+
+<img src="docs/demos/digipen.webp" width="84" alt="">
 
 # DigiPen
 
-[Downloads](#downloads) · [Getting started](#getting-started) · [Linux support](LINUX_SUPPORT.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
+### Draw on whatever’s on your screen.
 
-**Draw over your desktop without leaving the app you’re using.**
+Circle a detail in a PDF, highlight a slide or sketch over a paused video.<br>
+Your marks sit on top. The original stays untouched.
 
-DigiPen is an on-screen annotation tool for teaching, studying, presenting, reviewing designs and explaining ideas. It places a transparent drawing layer above your applications, so you can annotate a document, browser, slide, video or desktop without changing its contents or switching to a separate whiteboard.
+**[Download for Windows](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe)** &nbsp; · &nbsp; **[Download for Linux](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage)** &nbsp; · &nbsp; **[Other installers](#downloads)**
 
-On Windows, DigiPen automatically switches between drawing and normal desktop interaction. Bring a supported pen near its tablet or display to start drawing; use a mouse or touchpad to return to the underlying application while your annotations remain visible.
+Free and open source. Linux is in preview.
+
+<br>
+
+<img src="docs/demos/document.gif" width="100%" alt="DigiPen over Acrobat on Windows. A pen circles Cape Lookout, changes colour and underlines the trail distance.">
+
+</div>
+
+<br>
+
+**Try it on a PDF.** Pick the pen, circle a heading and hover over the colour square to change ink. On Windows, move your mouse to use the document underneath. Bring a supported pen back into range to keep drawing.
+
+<br>
+
+---
+
+<h2 align="center">Show where the numbers changed</h2>
+
+<p align="center">Trace the spike with the laser. Lift your pen and the trail fades away.<br>Your earlier notes stay on screen.</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/demos/traffic.gif" width="94%" alt="The laser follows a rise in daily sessions, circles the high point and fades.">
+</p>
+
+<br>
+
+---
+
+<h2 align="center">Point to the line you’re discussing</h2>
+
+<p align="center">Open Shapes and drag an arrow to a line of code.<br>Use Undo to take it back without touching the file.</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/demos/review.gif" width="94%" alt="An arrow points to the margin setting in DigiPen’s toolbar layout code.">
+</p>
+
+<br>
+
+---
+
+<h2 align="center">Move the tools out of the way</h2>
+
+<p align="center">Click the chevron to fold the toolbar into a single button.<br>Bring it back, dock it on the right or drag the dotted handle wherever you need it.</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/demos/desktop.gif" width="94%" alt="The toolbar collapses, reopens and docks on the right edge of the Windows desktop.">
+</p>
+
+<br>
+
+---
 
 ## Downloads
 
-**[Latest stable installers and checksums](https://github.com/gargieesingh/digipen/releases/latest)** · [All releases](https://github.com/gargieesingh/digipen/releases)
-
-Select an asset under **Assets**. If the repository is private, sign in with an account that has access.
-
-| Desktop | Download | What to expect |
+| Your computer | Download | First step |
 | --- | --- | --- |
-| Windows | Setup .exe | Full toolbar and automatic switching on supported pen drivers |
-| Linux X11 (preview) | .deb, .rpm or .AppImage | Full toolbar on composited x86-64 desktops. Physical tablet validation is pending |
-| Linux Wayland (preview) | Same Linux build with [extra dependencies](LINUX_SUPPORT.md#manual-wayland-drawing) | Manual drawing on layer-shell desktops. Current source builds also offer [shared ink](LINUX_SUPPORT.md#shared-ink-trial). No automatic switching |
-| GNOME Wayland | [Separate Shell trial](integrations/gnome/README.md) | Manual multi-monitor drawing, shapes, selection, text and laser. Separate build and test account required. Tablet support needs hardware validation |
+| Windows | [Windows installer](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe) | Run the installer and open DigiPen. |
+| Ubuntu, Linux Mint or Debian | [DEB package](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.deb) | Open the file in your software installer. |
+| Fedora | [RPM package](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen-1.1.0-1.x86_64.rpm) | Open the file in your software installer. |
+| Other Linux distributions | [AppImage](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage) | In file properties, allow the file to run as a program, then double-click it. |
 
-See [Linux installation and troubleshooting](LINUX_SUPPORT.md). Flatpak, Snap and Arch builds are for testing only. There are no store listings.
-
-## DigiPen in action
-
-![Floating annotation toolbar](docs/diagrams/toolbar.png)
-
-**Shape tools and sketch control**
-
-![Shape palette with outline, sketch and shape icons](docs/diagrams/shape-tools.png)
-
-**Outline, solid fill and pencil-style sketch fill**
-
-![Circle, cloud and diamond shapes with solid and sketched fills](docs/diagrams/shape-styles.png)
-
-**Laser pointer**
-
-![Temporary glowing laser writing on the Windows desktop](docs/diagrams/desktop-demo.png)
-
-**Text annotations**
-
-![Editable text on the desktop](docs/diagrams/text-tool.png)
-
-## Features
-
-This table describes the Windows app on the current branch. Released builds and Linux previews can differ. See [Downloads](#downloads) for platform details.
-
-| Tool | What it does |
-|---|---|
-| Pen | Freehand writing with smooth, pressure-sensitive strokes on supported devices. |
-| Highlighter | Translucent ink for highlighting content. |
-| Colors and sizes | Hover or click the current color or size to open the palette or five size presets. |
-| Text | Place and edit text anywhere on the screen. |
-| Select | Select, move, resize, recolor and delete annotations. |
-| Shapes | Cloud, rectangle/square, circle/ellipse, triangle, diamond, line and arrow. Closed shapes have natural pencil-like outlines. |
-| Outline, Fill and Sketch | Hollow shapes, solid-color fills or fine diagonal pencil hatching clipped to the shape. |
-| Connected arrows | Attach endpoints to nearby shapes; connections follow shapes when moved or resized. |
-| Laser pointer | A temporary white-core, red-rimmed trail that remains visible during writing and fades together after lifting the pen. |
-| Stroke eraser | Remove whole strokes or objects. |
-| Undo and Clear All | Undo up to 25 recent edits or clear annotations. |
-| Automatic input switching | Switch between pen drawing and normal mouse/touchpad interaction. |
-| Multi-monitor support | The toolbar opens on the cursor display on Windows and X11. Pen, highlighter, eraser and laser strokes can cross extended displays. |
-
-### Shapes and sketching
-
-Hover over Shapes to preview the options or click to keep them open. On the vertical toolbar the paint bucket and pencil control fill and sketch. Use the square tool to draw a rectangle as well; hold Shift while dragging to constrain supported shapes. Sketch generates pencil-like shading instead of a solid color. Connected arrows attach to a shape outline and update their endpoints when shapes move or resize.
+These downloads are for 64-bit Intel and AMD computers. [Latest release and checksums](https://github.com/gargieesingh/digipen/releases/latest)
 
 ## Getting started
 
-For Linux, follow the [Linux setup guide](LINUX_SUPPORT.md). On Windows, start here.
+**Windows** · Press **Ctrl + Shift + D** to start drawing. To draw with a mouse, hold **Alt** while dragging. Release **Alt** to click or scroll normally. DigiPen stays available in the system tray.
 
-1. Download the Windows `.exe` from [Releases](https://github.com/gargieesingh/digipen/releases).
-2. Run the installer.
-3. Launch DigiPen; it remains available in the notification area (system tray).
-4. Bring your supported pen into range, hold Alt to draw with a mouse, or press Ctrl+Shift+D.
+**Linux** · Open DigiPen from your apps or run the AppImage. If you see a **Draw** button, click it to start and **Stop** to return to your desktop. Some Linux desktops have fewer tools or need extra setup. If the toolbar doesn’t appear, follow the [Linux guide](LINUX_SUPPORT.md).
 
-No development toolchain is needed to use the built installer. Use the SHA256SUMS file from the same release to check the download.
+**Your first mark** · Choose the pen or highlighter. Hover over the colour square to pick a colour and the size dot to pick a width. Choose **Text** to type a note.
 
-### Updates
+<details>
+<summary>Which Linux desktops work?</summary>
 
-**Already using 1.0.0?** Install v1.1.0 or later manually once. Builds without a verification key also need this one-time upgrade.
+Linux Mint Cinnamon with X11 is the recommended starting point for the full toolbar. On supported Wayland desktops, you start and stop drawing manually. [GNOME on Wayland](integrations/gnome/README.md) needs a separate experimental extension. [Check your setup](LINUX_SUPPORT.md).
 
-In a configured release, the Windows and X11 tray app checks for updates shortly after launch and daily while running. It downloads a signed installer in the background and asks before installation. Finish your work first because restarting clears the current annotations.
+</details>
 
-Choose **Update DigiPen** from the system tray to retry or install later. If the updater is unavailable, it offers to open the official releases page. Private releases require a signed-in browser with access. The separate Wayland launcher and GNOME extension still require manual updates. See the [update guide](docs/updates.md) for setup and testing.
-
-## Windows controls
+<details>
+<summary>Windows controls and shortcuts</summary>
 
 | Action | Control |
 |---|---|
@@ -104,7 +112,10 @@ Choose **Update DigiPen** from the system tray to retry or install later. If the
 | Clear annotations | Trash button |
 | Close session | Toolbar X; DigiPen stays available in the tray |
 
-The toolbar and shape panel are protected from drawing gestures so a pen can select tools instead of drawing over them. Automatic switching depends on Windows and the device driver reporting pen activity correctly; the shortcut remains a fallback.
+</details>
+
+<details>
+<summary>How it works, architecture and development</summary>
 
 ## How it works
 
@@ -220,14 +231,6 @@ DigiPen/
 
 The diagrams above are editable Mermaid code within this README.
 
-## Contributing
-
-You can help by testing a tablet, reproducing an issue, improving the guides or contributing code. Start with the [contributor guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
-
-- [Report a bug or request a feature](https://github.com/gargieesingh/digipen/issues/new/choose). Include your build and desktop session for bug reports.
-- [Report a security concern privately](SECURITY.md).
-- [Read the coding agent instructions](AGENTS.md) if you use an AI assistant.
-
 ## Development
 
 Use Node.js 22.x and pnpm 10.28.0. You can run the shared drawing tests without a native desktop build.
@@ -240,6 +243,16 @@ pnpm --filter @digipen/ink-engine test
 To run the desktop application, install the [native prerequisites](CONTRIBUTING.md#desktop-application) and run `pnpm dev` from the repository root. The [contributor guide](CONTRIBUTING.md) covers Rust tests, frontend checks and manual testing.
 
 [PLAN.md](PLAN.md) and [REQUIREMENTS.md](REQUIREMENTS.md) are historical references. For current behavior, consult the source, tests and platform guides.
+
+</details>
+
+## Contributing
+
+You can help by testing a tablet, reproducing an issue, improving the guides or contributing code. Start with the [contributor guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
+
+- [Report a bug or request a feature](https://github.com/gargieesingh/digipen/issues/new/choose). Include your build and desktop session for bug reports.
+- [Report a security concern privately](SECURITY.md).
+- [Read the coding agent instructions](AGENTS.md) if you use an AI assistant.
 
 ## License
 
