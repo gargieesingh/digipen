@@ -11,6 +11,11 @@ class TestSelection(unittest.TestCase):
     def selected(self, *paths):
         return plan(paths, "pull_request", "selective", True)[2]
 
+    def test_website(self):
+        self.assertFalse(self.selected("apps/web/style.css", ".github/workflows/web.yml"))
+        engine = "packages/ink-engine/src/editor.ts"
+        self.assertEqual(self.selected(engine, "apps/web/main.js"), self.selected(engine))
+
     def test_pr22(self):
         paths = [
             ".github/workflows/gnome.yml",

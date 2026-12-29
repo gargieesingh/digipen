@@ -1,0 +1,16 @@
+{
+  "name": "@digipen/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node pack.mjs"
+  },
+  "dependencies": {
+    "@digipen/ink-engine": "workspace:*",
+    "lucide": "0.468.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.7"
+  }
+}

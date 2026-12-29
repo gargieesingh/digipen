@@ -69,6 +69,8 @@ def expand(requested):
 
 
 def affected(path):
+    if path.startswith("apps/web/") or path == ".github/workflows/web.yml":
+        return set(), "standalone website"
     if path.startswith(".github/releases/"):
         return FULL, "release control"
     if path.startswith("docs/") or path.endswith(".md"):
