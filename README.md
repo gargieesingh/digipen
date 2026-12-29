@@ -15,39 +15,47 @@ Draw over documents, slides and videos without changing the original files.
 
 </div>
 
+### Index
+
+- [Features](#features)
+- [Downloads](#downloads)
+- [Getting started](#getting-started)
+  - [Linux compatibility](#which-linux-desktops-work)
+  - [Windows controls and shortcuts](#windows-controls-and-shortcuts)
+- [How it works](#how-it-works)
+  - [System architecture](#system-architecture) · [Data flow](#data-flow-from-the-pen-to-the-screen)
+  - [Technology stack](#technology-stack) · [Project structure](#project-structure)
+- [Development](#development) · [Contributing](#contributing) · [License](#license)
+
 ### Features
 
-**Pen and highlighter** · Write freehand or highlight text. On Windows, bring a supported pen into range to draw. Move your mouse to use the app underneath.
+#### Pen and highlighter
 
-Expand a feature below to see it in action.
+Write freehand or highlight text. On Windows, bring a supported pen into range to draw. Move your mouse to use the app underneath.
 
-<details>
-<summary><strong>Laser pointer</strong> · Point to a detail with a trail that fades when you lift the pen.</summary>
+#### Laser pointer
 
-![A laser traces a rise in daily sessions, circles the peak and fades.](docs/demos/traffic.gif)
+Point to a detail with a trail that fades when you lift the pen.
 
-</details>
+<img src="docs/demos/traffic.gif" width="50%" alt="A laser traces a rise in daily sessions, circles the peak and fades.">
 
-<details>
-<summary><strong>Arrows</strong> · Mark a line of code or connect two shapes.</summary>
+#### Arrows
 
-![An arrow points to the margin setting in DigiPen’s toolbar code.](docs/demos/review.gif)
+Mark a line of code or connect two shapes.
 
-</details>
+<img src="docs/demos/review.gif" width="50%" alt="An arrow points to the margin setting in DigiPen’s toolbar code.">
 
-<details>
-<summary><strong>Shapes and fills</strong> · Draw outlines, add solid colour or use pencil shading.</summary>
+#### Shapes and fills
 
-![A geometry lesson shows a sketched square, a solid circle and a sketched triangle.](docs/demos/geometry.gif)
+Draw outlines, add solid colour or use pencil shading.
 
-</details>
+<img src="docs/demos/geometry.gif" width="50%" alt="A geometry lesson shows a sketched square, a solid circle and a sketched triangle.">
 
-<details>
-<summary><strong>Floating toolbar</strong> · Drag, minimise or dock the toolbar at the top or right edge.</summary>
+#### Floating toolbar
 
-![The toolbar folds into a pen button, reopens and docks on the right of the desktop.](docs/demos/desktop.gif)
+Drag, minimise or dock the toolbar at the top or right edge.
 
-</details>
+<img src="docs/demos/desktop.gif" width="50%" alt="The toolbar folds into a pen button, reopens and docks on the right of the desktop.">
 
 ## Downloads
 
@@ -68,15 +76,11 @@ These downloads are for 64-bit Intel and AMD computers. [Latest release and chec
 
 **Your first mark** · Choose the pen or highlighter. Hover over the colour square to pick a colour and the size dot to pick a width. Choose **Text** to type a note.
 
-<details>
-<summary>Which Linux desktops work?</summary>
+### Which Linux desktops work?
 
 Linux Mint Cinnamon with X11 is the recommended starting point for the full toolbar. On supported Wayland desktops, you start and stop drawing manually. [GNOME on Wayland](integrations/gnome/README.md) needs a separate experimental extension. [Check your setup](LINUX_SUPPORT.md).
 
-</details>
-
-<details>
-<summary>Windows controls and shortcuts</summary>
+### Windows controls and shortcuts
 
 | Action | Control |
 |---|---|
@@ -91,11 +95,6 @@ Linux Mint Cinnamon with X11 is the recommended starting point for the full tool
 | Delete selected content | Delete / Backspace |
 | Clear annotations | Trash button |
 | Close session | Toolbar X; DigiPen stays available in the tray |
-
-</details>
-
-<details>
-<summary>How it works, architecture and development</summary>
 
 ## How it works
 
@@ -223,8 +222,6 @@ pnpm --filter @digipen/ink-engine test
 To run the desktop application, install the [native prerequisites](CONTRIBUTING.md#desktop-application) and run `pnpm dev` from the repository root. The [contributor guide](CONTRIBUTING.md) covers Rust tests, frontend checks and manual testing.
 
 [PLAN.md](PLAN.md) and [REQUIREMENTS.md](REQUIREMENTS.md) are historical references. For current behavior, consult the source, tests and platform guides.
-
-</details>
 
 ## Contributing
 
