@@ -12,7 +12,7 @@ On Windows, DigiPen automatically switches between drawing and normal desktop in
 
 ## Downloads
 
-**[DigiPen 1.0.0 installers and checksums](https://github.com/gargieesingh/digipen/releases/tag/v1.0.0)** · [All releases](https://github.com/gargieesingh/digipen/releases)
+**[Latest stable installers and checksums](https://github.com/gargieesingh/digipen/releases/latest)** · [All releases](https://github.com/gargieesingh/digipen/releases)
 
 Select an asset under **Assets**. If the repository is private, sign in with an account that has access.
 
@@ -82,7 +82,7 @@ No development toolchain is needed to use the built installer. Use the SHA256SUM
 
 ### Updates
 
-**Already using 1.0.0?** Download and install the first updater-enabled release manually. Older builds cannot add a new tray command by themselves.
+**Already using 1.0.0?** Install v1.1.0 or later manually once. Builds without a verification key also need this one-time upgrade.
 
 In a configured release, the Windows and X11 tray app checks for updates shortly after launch and daily while running. It downloads a signed installer in the background and asks before installation. Finish your work first because restarting clears the current annotations.
 

@@ -1,29 +1,40 @@
-name: Draft desktop release
+name: Publish signed desktop release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [.github/releases/stable.txt]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: digipen-stable
+  cancel-in-progress: false
+
 jobs:
   version:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check tag against desktop versions
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_KEY: ${{ vars.DIGIPEN_UPDATE_PUBLIC_KEY }}
         run: |
-          python3 - <<'PY'
-          import json, os, pathlib, tomllib
-          root = pathlib.Path("apps/desktop/src-tauri")
-          version = json.loads((root / "tauri.conf.json").read_text())["version"]
-          cargo = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
-          if cargo != version or os.environ["GITHUB_REF_NAME"] != "v" + version:
-              raise SystemExit("Tag, Cargo and Tauri versions must match")
-          PY
+          set -euo pipefail
+          test -n "$PUBLIC_KEY"
+          version=$(python3 .github/releases/version.py)
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          test "$latest" != "v$version"
+          test "$(printf '%s\n' "$latest" "v$version" | sort -V | tail -1)" = "v$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
   windows:
     needs: version
@@ -39,8 +50,11 @@ jobs:
     with:
       full: true
 
-  draft:
-    needs: [windows, linux]
+  publish:
+    needs: [version, windows, linux]
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      DIGIPEN_UPDATE_PUBLIC_KEY: ${{ vars.DIGIPEN_UPDATE_PUBLIC_KEY }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -61,8 +75,8 @@ jobs:
         with:
           name: DigiPen-windows-installer
           path: assets
+      - run: sudo apt-get update && sudo apt-get install -y minisign
       - name: Sign the final installers
-        if: vars.DIGIPEN_UPDATE_PUBLIC_KEY != ''
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -73,26 +87,29 @@ jobs:
             test -s "$file"
             pnpm --filter @digipen/desktop exec tauri signer sign "$PWD/$file"
           done
-      - name: Assemble updater manifest
-        if: vars.DIGIPEN_UPDATE_PUBLIC_KEY != ''
-        run: python3 .github/releases/updates.py assets "$GITHUB_REF_NAME"
-      - name: Create private draft for review
+      - name: Verify the feed and four signatures with the app's public key
+        run: |
+          python3 .github/releases/updates.py assets "$TAG"
+          python3 .github/releases/verify.py assets "$TAG"
+      - name: Stage all assets before publishing
         working-directory: assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          files=(*.exe deb/*.deb rpm/*.rpm appimage/*.AppImage)
-          if [[ -s latest.json ]]; then
-            files+=(latest.json)
-          else
-            echo '::warning::No update key configured. This draft is for manual installation only.'
-          fi
+          files=(*.exe deb/*.deb rpm/*.rpm appimage/*.AppImage latest.json)
           for file in "${files[@]}"; do
-            test -s "$file"
             (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")
           done > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --draft --prerelease --generate-notes \
-            --notes "Linux is an experimental x86-64 X11 preview. Review LINUX_SUPPORT.md before installation. Wayland manual drawing requires layer-shell." \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --generate-notes --title "DigiPen ${TAG#v}" \
+            --notes "Install once manually if upgrading from the original 1.0.0. Windows and X11 support signed updates. Linux remains a preview. See LINUX_SUPPORT.md." \
             SHA256SUMS "${files[@]}"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Check public feed and every installer without GitHub credentials
+        run: |
+          for delay in 0 10 30 60 120; do
+            sleep "$delay"
+            if python3 .github/releases/verify.py assets "$TAG" --public; then exit 0; fi
+          done
+          exit 1
