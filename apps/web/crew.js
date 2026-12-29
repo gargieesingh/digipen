@@ -1,6 +1,6 @@
 import { animate, inView, scroll, stagger } from "framer-motion/dom";
 
-// Only the verb's letters move. The highlighted suffix stays in normal flow.
+// Keep each phrase in one text run so it uses the same kerning as the suffix.
 const words = ["Draw on", "Annotate", "Write on"];
 const verb = document.querySelector(".verb");
 const header = verb.closest("h1");
@@ -8,34 +8,27 @@ const motion = matchMedia("(prefers-reduced-motion: reduce)");
 let wordIndex = 0,
   rotating = false;
 
-function letters(text) {
-  verb.replaceChildren(
-    ...Array.from(text, (letter) => {
-      const span = document.createElement("span");
-      span.textContent = letter === " " ? "\u00a0" : letter;
-      return span;
-    }),
-  );
-}
+const phrase = document.createElement("span");
+verb.replaceChildren(phrase);
 async function rotate() {
   if (rotating || motion.matches || document.hidden || header.getBoundingClientRect().bottom < 0)
     return;
   rotating = true;
   await animate(
-    [...verb.children],
+    phrase,
     { y: "-105%", opacity: 0, rotateX: 60 },
-    { duration: 0.32, delay: stagger(0.02), ease: "easeIn" },
+    { duration: 0.32, ease: "easeIn" },
   );
   wordIndex = (wordIndex + 1) % words.length;
-  letters(words[wordIndex]);
+  phrase.textContent = words[wordIndex];
   await animate(
-    [...verb.children],
+    phrase,
     { y: ["100%", "0%"], opacity: [0, 1], rotateX: [-60, 0] },
-    { duration: 0.47, delay: stagger(0.028), ease: [0.18, 0.85, 0.32, 1] },
+    { duration: 0.47, ease: [0.18, 0.85, 0.32, 1] },
   );
   rotating = false;
 }
-letters(words[0]);
+phrase.textContent = words[0];
 setInterval(rotate, 3200);
 if (!motion.matches) {
   animate(
@@ -43,11 +36,7 @@ if (!motion.matches) {
     { opacity: [0, 1], y: [16, 0] },
     { duration: 0.55, delay: stagger(0.09), ease: "easeOut" },
   );
-  animate(
-    [...verb.children],
-    { y: ["80%", "0%"], opacity: [0, 1] },
-    { duration: 0.44, delay: stagger(0.035), ease: "easeOut" },
-  );
+  animate(phrase, { y: ["80%", "0%"], opacity: [0, 1] }, { duration: 0.44, ease: "easeOut" });
   animate(
     ".sketch [data-friend]",
     { y: [35, 0], opacity: [0, 1], scale: [0.75, 1] },

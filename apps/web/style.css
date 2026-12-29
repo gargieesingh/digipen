@@ -208,9 +208,9 @@ footer button:hover,
 }
 .verb {
   display: flex;
-  width: 4.1em;
-  justify-content: space-between;
-  overflow: clip;
+  justify-content: flex-end;
+  width: 3.86em;
+  clip-path: inset(0 -0.4em);
   white-space: nowrap;
   line-height: 1.22;
   margin-block: -0.08em;
