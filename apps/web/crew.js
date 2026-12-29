@@ -1,10 +1,9 @@
 import { animate, inView, scroll, stagger } from "framer-motion/dom";
 
-// Slide each letter behind the heading's baseline, then re-center the phrase.
+// Only the verb's letters move. The highlighted suffix stays in normal flow.
 const words = ["Draw on", "Annotate", "Write on", "Teach from"];
 const verb = document.querySelector(".verb");
 const header = verb.closest("h1");
-const tail = header.querySelector("em");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 let wordIndex = 0,
   rotating = false;
@@ -22,7 +21,6 @@ async function rotate() {
   if (rotating || motion.matches || document.hidden || header.getBoundingClientRect().bottom < 0)
     return;
   rotating = true;
-  const position = tail.getBoundingClientRect().left;
   await animate(
     [...verb.children],
     { y: "-105%", opacity: 0, rotateX: 60 },
@@ -30,8 +28,6 @@ async function rotate() {
   );
   wordIndex = (wordIndex + 1) % words.length;
   letters(words[wordIndex]);
-  const offset = position - tail.getBoundingClientRect().left;
-  if (offset) animate(tail, { x: [offset, 0] }, { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] });
   await animate(
     [...verb.children],
     { y: ["100%", "0%"], opacity: [0, 1], rotateX: [-60, 0] },
