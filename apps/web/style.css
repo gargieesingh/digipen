@@ -152,17 +152,18 @@ footer button:hover,
 }
 .sketch {
   position: absolute;
-  top: 42%;
+  top: 27%;
+  --inset: 10%;
   width: clamp(145px, 14.6vw, 218px);
   z-index: 0;
 }
 .sketch.left {
-  left: 3%;
+  left: var(--inset);
   rotate: -7deg;
 }
 .sketch.right {
-  right: 3%;
-  rotate: 8deg;
+  right: var(--inset);
+  rotate: 7deg;
 }
 [data-friend] {
   display: block;
@@ -197,12 +198,7 @@ footer button:hover,
   }
 }
 .verb {
-  display: inline-block;
-  /* Reserve the width of “Teach from” and align shorter verbs against the suffix. */
-  width: 5.35em;
-  text-align: right;
   overflow: clip;
-  vertical-align: bottom;
   white-space: nowrap;
   line-height: 1.22;
   margin-block: -0.08em;
@@ -223,6 +219,9 @@ h3 {
   text-wrap: balance;
 }
 h1 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   font-size: clamp(47px, 6.9vw, 106px);
 }
 em {
@@ -1014,13 +1013,6 @@ canvas {
   h1 {
     font-size: min(14vw, 72px);
   }
-  h1 em {
-    display: table;
-    margin: auto;
-  }
-  .verb {
-    text-align: center;
-  }
 
   .hero {
     padding: 38px 12px 0;
@@ -1070,14 +1062,8 @@ canvas {
 
 @media (max-width: 1060px) {
   .sketch {
-    top: 60%;
+    --inset: 6%;
     width: 14%;
-  }
-  .sketch.left {
-    left: 2%;
-  }
-  .sketch.right {
-    right: 2%;
   }
   .try {
     left: 19%;
@@ -1099,10 +1085,6 @@ canvas {
   }
 }
 @media (max-width: 840px) {
-  .sketch {
-    width: 14vw;
-    top: 74%;
-  }
   .showcase {
     gap: 15px;
     grid-template-columns: 1fr 1fr;
@@ -1142,18 +1124,6 @@ canvas {
     margin: 0;
   }
 }
-@media (571px <= width <= 840px) {
-  .sketch {
-    width: 10vw;
-    top: 48%;
-  }
-  .sketch.left {
-    left: 1%;
-  }
-  .sketch.right {
-    right: 1%;
-  }
-}
 @media (max-width: 570px) {
   .scene:before {
     top: -76px;
@@ -1167,14 +1137,9 @@ canvas {
     font-size: min(12vw, 68px);
   }
   .sketch {
+    --inset: 1%;
     top: 26%;
     width: 16vw;
-  }
-  .sketch.left {
-    left: 1%;
-  }
-  .sketch.right {
-    right: 1%;
   }
   .try {
     left: 15%;
