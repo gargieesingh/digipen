@@ -1,49 +1,94 @@
-<img align="left" src="docs/demos/digipen.webp" width="68" alt="">
+<div align="center">
+
+<img src="docs/demos/digipen.webp" width="84" alt="">
 
 # DigiPen
 
-Draw on a PDF, explain a slide or point at a video without changing the original.
+### Draw on whatever’s on your screen.
 
-**[Download for Windows (.exe)](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe)** &nbsp; · &nbsp; **Linux preview** &nbsp; [AppImage](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage) · [Ubuntu / Debian](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.deb) · [Fedora / RPM](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen-1.1.0-1.x86_64.rpm)
+Circle a detail in a PDF, highlight a slide or sketch over a paused video.<br>
+Your marks sit on top. The original stays untouched.
 
-v1.1.0 · 64-bit Intel / AMD · [Latest release and checksums](https://github.com/gargieesingh/digipen/releases/latest) · [Linux setup](LINUX_SUPPORT.md)
+**[Download for Windows](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe)** &nbsp; · &nbsp; **[Download for Linux](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage)** &nbsp; · &nbsp; **[Other installers](#downloads)**
 
-![Circle a seed in red, open the palette and underline the seedling in indigo](docs/demos/pen.svg)
+Free and open source. Linux is in preview.
+
+<img src="docs/demos/orbit.gif" width="100%" alt="The pen circles Saturn’s year in red, picks indigo from the palette and underlines what the rings are made of.">
+
+</div>
+
+<br>
+
+<h2 align="center">Pick up your pen. Put it down. Keep going.</h2>
+
+<p align="center">On Windows, bring a supported pen near your tablet to draw.<br>Move your mouse to use the app underneath. Your notes stay visible.</p>
+
+<br>
+
+<img src="docs/demos/graph.gif" align="right" width="53%" alt="A red laser follows a chart, circles the busiest week and fades.">
+
+### Point out the peak
+
+Choose the laser and trace the rise in signups. Lift your pen and the trail fades, ready for the next slide.
+
+It leaves your drawings and undo history alone.
+
+<br clear="both"><br>
+
+<img src="docs/demos/arrows.gif" align="left" width="53%" alt="The Shapes menu opens and two arrows connect the steps in a checkout flow.">
+
+### Sketch the next step
+
+Hover over Shapes to pick an arrow. Connect two shapes you’ve drawn and the arrow follows when you move them.
+
+Try a solid fill or pencil shading to set one step apart.
+
+<br clear="both"><br>
+
+<img src="docs/demos/notes.gif" align="right" width="49%" alt="The toolbar folds into a pen button, opens again and moves to the right of a checklist.">
+
+### Keep the page in view
+
+Drag the dotted handle to move the toolbar. Use the panel button to switch between the top and right edges.
+
+Need more room? Click the chevron to shrink the toolbar. Click the pen to bring it back.
+
+### Make a quick correction
+
+Erase a whole stroke, move a note with Select or undo up to 25 edits.
+
+<br clear="both">
+
+<sub>Illustrated demos use the desktop toolbar with scripted pointer movements.</sub>
+
+## Downloads
+
+| Your computer | Download | First step |
+| --- | --- | --- |
+| Windows | [Windows installer](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe) | Run the installer and open DigiPen. |
+| Ubuntu, Linux Mint or Debian | [DEB package](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.deb) | Open the file in your software installer. |
+| Fedora | [RPM package](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen-1.1.0-1.x86_64.rpm) | Open the file in your software installer. |
+| Other Linux distributions | [AppImage](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage) | In file properties, allow the file to run as a program, then double-click it. |
+
+These downloads are for 64-bit Intel and AMD computers. [Latest release and checksums](https://github.com/gargieesingh/digipen/releases/latest)
 
 ## Getting started
 
-**Windows** · Run the installer, launch DigiPen and press **Ctrl + Shift + D**. Hold **Alt** to draw with a mouse. Release it to use the app underneath. With a supported tablet, bring the pen close to draw and move the mouse to return to your desktop.
+**Windows** · Press **Ctrl + Shift + D** to start drawing. To draw with a mouse, hold **Alt** while dragging. Release **Alt** to click or scroll normally. DigiPen stays available in the system tray.
 
-**Linux** · Use a composited X11 desktop for the full toolbar preview. KDE and Sway with Layer Shell support [manual Wayland drawing](LINUX_SUPPORT.md#manual-wayland-drawing). GNOME Wayland has a [separate experimental extension](integrations/gnome/README.md). Tablet testing is still in progress.
+**Linux** · Open DigiPen from your apps or run the AppImage. If you see a **Draw** button, click it to start and **Stop** to return to your desktop. Some Linux desktops have fewer tools or need extra setup. If the toolbar doesn’t appear, follow the [Linux guide](LINUX_SUPPORT.md).
 
-## DigiPen in action
-
-Hover or click the colour swatch to change ink. The size dot opens five widths. Drag the dotted handle to move the toolbar, or use the chevron to tuck it away. Click the pen to bring it back.
-
-![Open the size picker, minimize to the pen button and restore](docs/demos/toolbar.svg)
-
-### Point without leaving ink
-
-Use the laser to trace a path while you explain it. The trail fades when you lift the pen and leaves your undo history alone.
-
-![A glowing laser traces the last step and fades](docs/demos/laser.svg)
-
-### Connect ideas
-
-Open Shapes and choose an arrow. Attach its ends to shapes so it follows them when you move or resize them. Choose outline, solid fill or pencil shading for closed shapes.
-
-![The Shapes menu opens and arrows connect the three stages](docs/demos/shapes.svg)
-
-### Make room for your notes
-
-Use the panel button to dock on the right. Highlight a phrase, then switch to Text to add a question or a reminder.
-
-![The toolbar docks on the right as a lesson is highlighted and annotated](docs/demos/dock.svg)
-
-*These animated examples use captures of the Windows and X11 toolbar with scripted annotations.*
+**Your first mark** · Choose the pen or highlighter. Hover over the colour square to pick a colour and the size dot to pick a width. Choose **Text** to type a note.
 
 <details>
-<summary>Shortcuts, editing and multiple displays</summary>
+<summary>Which Linux desktops work?</summary>
+
+Linux Mint Cinnamon with X11 is the recommended starting point for the full toolbar. On supported Wayland desktops, you start and stop drawing manually. [GNOME on Wayland](integrations/gnome/README.md) needs a separate experimental extension. [Check your setup](LINUX_SUPPORT.md).
+
+</details>
+
+<details>
+<summary>Windows controls and shortcuts</summary>
 
 | Action | Control |
 |---|---|
@@ -59,15 +104,7 @@ Use the panel button to dock on the right. Highlight a phrase, then switch to Te
 | Clear annotations | Trash button |
 | Close session | Toolbar X; DigiPen stays available in the tray |
 
-Use Select to move, resize or recolour annotations. The eraser removes whole strokes or objects. Undo covers the last 25 edits. On Windows and X11 the toolbar opens on the cursor display. Drawing strokes can cross extended displays.
-
 </details>
-
-### Updates
-
-Windows and X11 check for signed updates after launch and daily while running. Choose **Update DigiPen** in the tray to check manually. Finish your notes before restarting because the overlay clears on restart.
-
-On v1.0.0 or a build without an update key, install the latest release manually once. The Wayland launcher and GNOME extension require manual updates. [Update guide](docs/updates.md)
 
 <details>
 <summary>How it works, architecture and development</summary>
