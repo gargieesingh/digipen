@@ -4,70 +4,58 @@
 
 # DigiPen
 
-### Draw on whatever’s on your screen.
-
-Circle a detail in a PDF, highlight a slide or sketch over a paused video.<br>
-Your marks sit on top. The original stays untouched.
+DigiPen is a free, open-source screen annotation tool for Windows and Linux.<br>
+Draw over documents, slides and videos without changing the original files.
 
 **[Download for Windows](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe)** &nbsp; · &nbsp; **[Download for Linux](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage)** &nbsp; · &nbsp; **[Other installers](#downloads)**
 
-Free and open source. Linux is in preview.
-
 <br>
 
-<img src="docs/demos/document.gif" width="100%" alt="DigiPen over Acrobat on Windows. A pen circles Cape Lookout, changes colour and underlines the trail distance.">
+<img src="docs/demos/document.gif" width="100%" alt="In Acrobat on Windows, the pen circles Cape Lookout and underlines the distance. The highlighter marks a line in yellow.">
 
 </div>
 
-<br>
+### Index
 
-**Try it on a PDF.** Pick the pen, circle a heading and hover over the colour square to change ink. On Windows, move your mouse to use the document underneath. Bring a supported pen back into range to keep drawing.
+- [Features](#features)
+- [Downloads](#downloads)
+- [Getting started](#getting-started)
+  - [Linux compatibility](#which-linux-desktops-work)
+  - [Windows controls and shortcuts](#windows-controls-and-shortcuts)
+- [How it works](#how-it-works)
+  - [System architecture](#system-architecture) · [Data flow](#data-flow-from-the-pen-to-the-screen)
+  - [Technology stack](#technology-stack) · [Project structure](#project-structure)
+- [Development](#development) · [Contributing](#contributing) · [License](#license)
 
-<br>
+### Features
 
----
+#### Pen and highlighter
 
-<h2 align="center">Show where the numbers changed</h2>
+Write freehand or highlight text. On Windows, bring a supported pen into range to draw. Move your mouse to use the app underneath.
 
-<p align="center">Trace the spike with the laser. Lift your pen and the trail fades away.<br>Your earlier notes stay on screen.</p>
+#### Laser pointer
 
-<br>
+Point to a detail with a trail that fades when you lift the pen.
 
-<p align="center">
-  <img src="docs/demos/traffic.gif" width="94%" alt="The laser follows a rise in daily sessions, circles the high point and fades.">
-</p>
+<img src="docs/demos/traffic.gif" width="50%" alt="A laser traces a rise in daily sessions, circles the peak and fades.">
 
-<br>
+#### Arrows
 
----
+Mark a line of code or connect two shapes.
 
-<h2 align="center">Point to the line you’re discussing</h2>
+<img src="docs/demos/review.gif" width="50%" alt="An arrow points to the margin setting in DigiPen’s toolbar code.">
 
-<p align="center">Open Shapes and drag an arrow to a line of code.<br>Use Undo to take it back without touching the file.</p>
+#### Shapes and fills
 
-<br>
+Draw outlines, add solid colour or use pencil shading.
 
-<p align="center">
-  <img src="docs/demos/review.gif" width="94%" alt="An arrow points to the margin setting in DigiPen’s toolbar layout code.">
-</p>
+<img src="docs/demos/geometry.gif" width="50%" alt="A geometry lesson shows a sketched square, a solid circle and a sketched triangle.">
 
-<br>
+#### Floating toolbar
 
----
+Drag, minimise or dock the toolbar at the top or right edge.
 
-<h2 align="center">Move the tools out of the way</h2>
-
-<p align="center">Click the chevron to fold the toolbar into a single button.<br>Bring it back, dock it on the right or drag the dotted handle wherever you need it.</p>
-
-<br>
-
-<p align="center">
-  <img src="docs/demos/desktop.gif" width="94%" alt="The toolbar collapses, reopens and docks on the right edge of the Windows desktop.">
-</p>
-
-<br>
-
----
+<img src="docs/demos/desktop.gif" width="50%" alt="The toolbar folds into a pen button, reopens and docks on the right of the desktop.">
 
 ## Downloads
 
@@ -88,15 +76,11 @@ These downloads are for 64-bit Intel and AMD computers. [Latest release and chec
 
 **Your first mark** · Choose the pen or highlighter. Hover over the colour square to pick a colour and the size dot to pick a width. Choose **Text** to type a note.
 
-<details>
-<summary>Which Linux desktops work?</summary>
+### Which Linux desktops work?
 
 Linux Mint Cinnamon with X11 is the recommended starting point for the full toolbar. On supported Wayland desktops, you start and stop drawing manually. [GNOME on Wayland](integrations/gnome/README.md) needs a separate experimental extension. [Check your setup](LINUX_SUPPORT.md).
 
-</details>
-
-<details>
-<summary>Windows controls and shortcuts</summary>
+### Windows controls and shortcuts
 
 | Action | Control |
 |---|---|
@@ -111,11 +95,6 @@ Linux Mint Cinnamon with X11 is the recommended starting point for the full tool
 | Delete selected content | Delete / Backspace |
 | Clear annotations | Trash button |
 | Close session | Toolbar X; DigiPen stays available in the tray |
-
-</details>
-
-<details>
-<summary>How it works, architecture and development</summary>
 
 ## How it works
 
@@ -243,8 +222,6 @@ pnpm --filter @digipen/ink-engine test
 To run the desktop application, install the [native prerequisites](CONTRIBUTING.md#desktop-application) and run `pnpm dev` from the repository root. The [contributor guide](CONTRIBUTING.md) covers Rust tests, frontend checks and manual testing.
 
 [PLAN.md](PLAN.md) and [REQUIREMENTS.md](REQUIREMENTS.md) are historical references. For current behavior, consult the source, tests and platform guides.
-
-</details>
 
 ## Contributing
 
