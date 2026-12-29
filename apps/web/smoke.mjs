@@ -128,6 +128,30 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
+
+  // Watch a full rotation including the frames between phrases.
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    offline: true,
+    reducedMotion: "no-preference",
+  });
+  await page.goto(pathToFileURL(process.argv[2]).href);
+  await page.evaluate(() => document.fonts.ready);
+  const suffix = page.locator("h1 em");
+  assert.equal((await suffix.textContent()).trim(), "your screen.");
+  const original = await suffix.boundingBox();
+  for (const verb of ["Draw on", "Annotate", "Write on", "Teach from", "Draw on"]) {
+    await page.waitForFunction(
+      (expected) => {
+        const text = document.querySelector(".verb").textContent.replaceAll("\u00a0", " ");
+        return text === expected;
+      },
+      verb,
+      { timeout: 8000 },
+    );
+    assert.deepEqual(await suffix.boundingBox(), original);
+  }
+  await page.close();
 } finally {
   await browser.close();
 }
