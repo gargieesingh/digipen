@@ -13,53 +13,61 @@ Your marks sit on top. The original stays untouched.
 
 Free and open source. Linux is in preview.
 
-<img src="docs/demos/orbit.gif" width="100%" alt="The pen circles Saturn’s year in red, picks indigo from the palette and underlines what the rings are made of.">
+<br>
+
+<img src="docs/demos/document.gif" width="100%" alt="DigiPen over Acrobat on Windows. A pen circles Cape Lookout, changes colour and underlines the trail distance.">
 
 </div>
 
 <br>
 
-<h2 align="center">Pick up your pen. Put it down. Keep going.</h2>
-
-<p align="center">On Windows, bring a supported pen near your tablet to draw.<br>Move your mouse to use the app underneath. Your notes stay visible.</p>
+**Try it on a PDF.** Pick the pen, circle a heading and hover over the colour square to change ink. On Windows, move your mouse to use the document underneath. Bring a supported pen back into range to keep drawing.
 
 <br>
 
-<img src="docs/demos/graph.gif" align="right" width="53%" alt="A red laser follows a chart, circles the busiest week and fades.">
+---
 
-### Point out the peak
+<h2 align="center">Show where the numbers changed</h2>
 
-Choose the laser and trace the rise in signups. Lift your pen and the trail fades, ready for the next slide.
+<p align="center">Trace the spike with the laser. Lift your pen and the trail fades away.<br>Your earlier notes stay on screen.</p>
 
-It leaves your drawings and undo history alone.
+<br>
 
-<br clear="both"><br>
+<p align="center">
+  <img src="docs/demos/traffic.gif" width="94%" alt="The laser follows a rise in daily sessions, circles the high point and fades.">
+</p>
 
-<img src="docs/demos/arrows.gif" align="left" width="53%" alt="The Shapes menu opens and two arrows connect the steps in a checkout flow.">
+<br>
 
-### Sketch the next step
+---
 
-Hover over Shapes to pick an arrow. Connect two shapes you’ve drawn and the arrow follows when you move them.
+<h2 align="center">Point to the line you’re discussing</h2>
 
-Try a solid fill or pencil shading to set one step apart.
+<p align="center">Open Shapes and drag an arrow to a line of code.<br>Use Undo to take it back without touching the file.</p>
 
-<br clear="both"><br>
+<br>
 
-<img src="docs/demos/notes.gif" align="right" width="49%" alt="The toolbar folds into a pen button, opens again and moves to the right of a checklist.">
+<p align="center">
+  <img src="docs/demos/review.gif" width="94%" alt="An arrow points to the margin setting in DigiPen’s toolbar layout code.">
+</p>
 
-### Keep the page in view
+<br>
 
-Drag the dotted handle to move the toolbar. Use the panel button to switch between the top and right edges.
+---
 
-Need more room? Click the chevron to shrink the toolbar. Click the pen to bring it back.
+<h2 align="center">Move the tools out of the way</h2>
 
-### Make a quick correction
+<p align="center">Click the chevron to fold the toolbar into a single button.<br>Bring it back, dock it on the right or drag the dotted handle wherever you need it.</p>
 
-Erase a whole stroke, move a note with Select or undo up to 25 edits.
+<br>
 
-<br clear="both">
+<p align="center">
+  <img src="docs/demos/desktop.gif" width="94%" alt="The toolbar collapses, reopens and docks on the right edge of the Windows desktop.">
+</p>
 
-<sub>Illustrated demos use the desktop toolbar with scripted pointer movements.</sub>
+<br>
+
+---
 
 ## Downloads
 
