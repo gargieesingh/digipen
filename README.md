@@ -4,14 +4,10 @@
 
 # DigiPen
 
-### Draw on whatever’s on your screen.
-
-Circle a detail in a PDF, highlight a slide or sketch over a paused video.<br>
-Your marks sit on top. The original stays untouched.
+DigiPen is a free, open-source screen annotation tool for Windows and Linux.<br>
+Draw over documents, slides and videos without changing the original files.
 
 **[Download for Windows](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_x64-setup.exe)** &nbsp; · &nbsp; **[Download for Linux](https://github.com/gargieesingh/digipen/releases/download/v1.1.0/DigiPen_1.1.0_amd64.AppImage)** &nbsp; · &nbsp; **[Other installers](#downloads)**
-
-A free, open-source screen annotation tool for Windows and Linux.
 
 <br>
 
@@ -19,49 +15,39 @@ A free, open-source screen annotation tool for Windows and Linux.
 
 </div>
 
-<br>
+### Features
 
-**Try it on a PDF.** Circle a heading with the pen, then switch to the highlighter and drag across a line. Hover over the colour square to change ink.
+**Pen and highlighter** · Write freehand or highlight text. On Windows, bring a supported pen into range to draw. Move your mouse to use the app underneath.
 
-On Windows, move your mouse to use the document underneath. Bring a supported pen back into range to keep drawing.
+Expand a feature below to see it in action.
 
-<br><br>
+<details>
+<summary><strong>Laser pointer</strong> · Point to a detail with a trail that fades when you lift the pen.</summary>
 
-<img align="right" width="54%" hspace="16" src="docs/demos/traffic.gif" alt="The laser follows a rise in daily sessions, circles the peak and fades.">
+![A laser traces a rise in daily sessions, circles the peak and fades.](docs/demos/traffic.gif)
 
-### Show where the numbers changed
+</details>
 
-Trace a spike with the laser while you explain it. Lift your pen and the trail fades, leaving your earlier notes in place.
+<details>
+<summary><strong>Arrows</strong> · Mark a line of code or connect two shapes.</summary>
 
-<br clear="both"><br><br>
+![An arrow points to the margin setting in DigiPen’s toolbar code.](docs/demos/review.gif)
 
-<img align="left" width="54%" hspace="16" src="docs/demos/review.gif" alt="An arrow points to the margin setting in DigiPen’s toolbar code.">
+</details>
 
-### Point to the line you’re discussing
+<details>
+<summary><strong>Shapes and fills</strong> · Draw outlines, add solid colour or use pencil shading.</summary>
 
-Open Shapes and drag an arrow to the line of code you want to discuss. Undo removes the arrow without changing the file.
+![A geometry lesson shows a sketched square, a solid circle and a sketched triangle.](docs/demos/geometry.gif)
 
-<br clear="both"><br><br>
+</details>
 
-<img align="right" width="54%" hspace="16" src="docs/demos/geometry.gif" alt="A geometry lesson uses Sketch for a square, Fill for a solid circle and Sketch for a triangle.">
+<details>
+<summary><strong>Floating toolbar</strong> · Drag, minimise or dock the toolbar at the top or right edge.</summary>
 
-### Teach with shapes
+![The toolbar folds into a pen button, reopens and docks on the right of the desktop.](docs/demos/desktop.gif)
 
-How many straight sides does a circle have? Draw it between a square and a triangle so your class can compare.
-
-Choose **Sketch** for pencil shading or **Fill** for solid colour. The Shapes button shows the last shape you picked.
-
-<br clear="both"><br><br>
-
-<img align="left" width="54%" hspace="16" src="docs/demos/desktop.gif" alt="The toolbar folds into a pen button, reopens and docks on the right edge of the Windows desktop.">
-
-### Move the tools out of the way
-
-Click the chevron to fold the toolbar into one button. Click the pen to bring it back.
-
-Dock it on the right or drag the dotted handle to move it anywhere on the screen.
-
-<br clear="both"><br>
+</details>
 
 ## Downloads
 
