@@ -1,0 +1,328 @@
+/* A captured browser window. The toolbar itself uses the site's own styles. */
+body {
+  background: #333;
+}
+#stage {
+  width: 1104px;
+  height: 621px;
+  overflow: hidden;
+  position: relative;
+}
+.desktop {
+  width: 1104px;
+  height: 621px;
+  position: relative;
+  overflow: hidden;
+  background: #dfe6ee;
+}
+.desktop .tools {
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+}
+.tools .pressed {
+  background: #dcdcdc !important;
+}
+.arrow,
+.tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+}
+.arrow {
+  filter: drop-shadow(1px 2px 1px #0005);
+}
+.tip:before,
+.tip:after {
+  content: "";
+  position: absolute;
+  background: #111;
+  box-shadow: 0 0 0 0.5px #fff;
+}
+.tip:before {
+  width: 17px;
+  height: 1.3px;
+  left: -8.5px;
+}
+.tip:after {
+  height: 17px;
+  width: 1.3px;
+  top: -8.5px;
+}
+.tip.laser:after {
+  display: none;
+}
+.tip.laser:before {
+  width: 11px;
+  height: 11px;
+  left: -5.5px;
+  top: -5.5px;
+  border-radius: 50%;
+  background: #ff2d2d;
+  box-shadow: 0 0 8px #ff2d2d;
+}
+
+.chrome {
+  height: 86.67px;
+  overflow: hidden;
+}
+/* The picture includes the invisible 7px resize border on each side of a window. */
+.chrome img {
+  width: 1120px;
+  margin-left: -7px;
+  display: block;
+}
+.page {
+  position: absolute;
+  left: 0;
+  top: 86.67px;
+  width: 1106px;
+}
+.device {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 20px 11px 16px;
+  border-radius: 13px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+  background: #23262b;
+  box-shadow: 0 5px 16px #0004;
+}
+.device.pen {
+  background: #d92f2f;
+}
+
+/* A Google Meet call seen by someone watching the presentation. */
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("./google-sans-flex.woff2");
+  font-weight: 100 1000;
+}
+.meet {
+  width: 1104px;
+  height: 621px;
+  position: relative;
+  background: #131314;
+  color: #e3e3e3;
+  font:
+    14px/1.4 "Google Sans Flex",
+    sans-serif;
+  letter-spacing: 0;
+}
+.meet :is(footer, .person) svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+  flex: none;
+}
+.shared {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: 834px;
+  height: 469px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.shared .desktop {
+  transform: scale(0.75543);
+  transform-origin: 0 0;
+}
+.people {
+  position: absolute;
+  left: 860px;
+  top: 14px;
+  width: 230px;
+  display: grid;
+  gap: 11px;
+}
+.person {
+  height: 149px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--room);
+}
+.person.speaking {
+  box-shadow: 0 0 0 3px #a8c7fa;
+}
+.person > b,
+.spoken b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 400;
+}
+.person > b {
+  width: 66px;
+  height: 66px;
+  font-size: 32px;
+  background: var(--color);
+}
+.person > span {
+  position: absolute;
+  left: 13px;
+  bottom: 9px;
+  color: #fff;
+  font-weight: 500;
+}
+.person em {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  width: 27px;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  border-radius: 50%;
+  color: #fff;
+  background: #1f1f1f99;
+}
+.person em svg {
+  width: 16px;
+  height: 16px;
+}
+.person em i {
+  display: none;
+  width: 3.5px;
+  border-radius: 2px;
+  background: #fff;
+}
+.speaking em {
+  background: #1a73e8;
+}
+.speaking em svg {
+  display: none;
+}
+.speaking em i {
+  display: block;
+}
+.spoken {
+  position: absolute;
+  left: 20px;
+  top: 495px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.spoken b {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+.spoken strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #c4c7c5;
+}
+.spoken span {
+  display: block;
+  font-size: 19px;
+  line-height: 1.3;
+}
+.meet footer {
+  position: absolute;
+  inset: auto 24px 12px;
+  width: auto;
+  height: 46px;
+  padding: 0;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  background: none;
+}
+.meet footer::before {
+  display: none;
+}
+.meet footer > * {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.meet footer > p {
+  font-size: 15px;
+  font-weight: 500;
+}
+.meet footer p i {
+  height: 15px;
+  border-left: 1px solid #8e918f;
+  margin: 0 12px;
+}
+.meet nav {
+  flex: none;
+  gap: 8px;
+}
+.meet nav span {
+  width: 50px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  background: #333537;
+}
+.meet nav .split {
+  width: 82px;
+  gap: 0;
+  justify-content: flex-start;
+  background: #282a2c;
+}
+.meet nav .split u {
+  width: 7px;
+  height: 7px;
+  margin: 5px 11px 0 14px;
+  border: solid #c4c7c5;
+  border-width: 1.7px 0 0 1.7px;
+  transform: rotate(45deg);
+}
+.meet nav .split svg {
+  box-sizing: content-box;
+  padding: 11px 14px;
+  border-radius: 22px;
+  background: #333537;
+}
+.meet nav .on {
+  border-radius: 14px;
+  color: #062e6f;
+  background: #a8c7fa;
+}
+.meet nav .thin {
+  width: 34px;
+}
+.meet nav .leave {
+  width: 68px;
+  color: #fff;
+  background: #dc362e;
+}
+.meet footer > div {
+  justify-content: flex-end;
+  gap: 24px;
+}
+.meet footer > div span {
+  position: relative;
+  display: flex;
+}
+.meet sup {
+  position: absolute;
+  right: -11px;
+  top: -8px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  background: #444746;
+}

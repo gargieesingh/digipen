@@ -119,143 +119,153 @@
           </div>
         </section>
       </div>
-      <section id="contribute">
-        <div class="instructions">
-          <h2>DigiPen is <em>open source.</em></h2>
-          <p>
-            Help improve the tools you use to annotate your screen. Found a bug or have a feature in
-            mind? <a href="https://github.com/gargieesingh/digipen/issues">Open an issue</a> or send
-            a pull request with your changes.
-          </p>
-          <a
-            class="button"
-            href="https://github.com/gargieesingh/digipen"
-            target="_blank"
-            rel="noopener"
-            ><span data-icon="Github"></span>View on GitHub</a
-          >
-        </div>
-        <div class="switching">
-          <button class="enlarge" aria-label="Enlarge GitHub contribution demo">
-            <picture data-clip="contribute">
-              <source
-                media="(prefers-reduced-motion: reduce)"
-                srcset="./contribute-still.webp?inline"
-              />
-              <img
-                decoding="async"
-                loading="lazy"
-                width="960"
-                height="600"
-                src="./contribute.webp?no-inline"
-                alt="Example contribution. From the DigiPen website, a contributor opens GitHub, requests a new pen color, then opens a pull request from a prepared branch."
-              />
-            </picture>
-            <span class="expand" data-icon="Maximize2"></span>
-          </button>
-          <button class="playback contribution"></button>
-        </div>
-      </section>
-      <section id="features">
-        <h2>One toolbar, <em>many uses.</em></h2>
+      <div class="scenic">
+        <section id="features">
+          <h2>One toolbar, <em>many uses.</em></h2>
 
-        <div class="showcase">
-          <article class="demo" data-demo="marker">
-            <div class="legend">
-              <span data-friend="marker"></span>
-              <div>
-                <h3>Teach a lesson</h3>
-                <p>Highlight the question, then write the answer right on the slide.</p>
+          <div class="showcase">
+            <article class="demo" data-demo="marker">
+              <div class="legend">
+                <span data-friend="marker"></span>
+                <div>
+                  <h3>Teach a lesson</h3>
+                  <p>Explain any diagram by drawing on it. No slides to prepare.</p>
+                </div>
               </div>
-            </div>
-            <button class="enlarge" aria-label="Enlarge Teach a lesson">
-              <picture data-clip="highlight"
+              <button class="enlarge" aria-label="Enlarge Teach a lesson">
+                <picture data-clip="lesson"
+                  ><source
+                    media="(prefers-reduced-motion: reduce)"
+                    srcset="./lesson-still.webp?inline" />
+                  <img
+                    decoding="async"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                    src="./lesson.webp?no-inline"
+                    alt="On Wikipedia’s Transformer article, the mouse opens the diagram. The pen highlights the caption, circles the encoder and the decoder, and labels them." /></picture
+                ><span class="expand" data-icon="Maximize2"></span>
+              </button>
+            </article>
+            <article class="demo" data-demo="pen">
+              <div class="legend">
+                <span data-friend="pen"></span>
+                <div>
+                  <h3>Sketch a connection</h3>
+                  <p>Add the missing piece as you talk through a design.</p>
+                </div>
+              </div>
+              <button class="enlarge" aria-label="Enlarge Sketch a connection">
+                <picture data-clip="sketch"
+                  ><source
+                    media="(prefers-reduced-motion: reduce)"
+                    srcset="./sketch-still.webp?inline" />
+                  <img
+                    decoding="async"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                    src="./sketch.webp?no-inline"
+                    alt="On a system design diagram on GitHub, the pen circles the Read API, draws a new box named cache, joins the two with an arrow and writes “most reads stop here”." /></picture
+                ><span class="expand" data-icon="Maximize2"></span>
+              </button>
+            </article>
+            <article class="demo" data-demo="laser">
+              <div class="legend">
+                <span data-friend="laser"></span>
+                <div>
+                  <h3>Share your screen</h3>
+                  <p>Point with a laser that everyone on the call can see.</p>
+                </div>
+              </div>
+              <button class="enlarge" aria-label="Enlarge Share your screen">
+                <picture data-clip="share"
+                  ><source
+                    media="(prefers-reduced-motion: reduce)"
+                    srcset="./share-still.webp?inline" />
+                  <img
+                    decoding="async"
+                    loading="lazy"
+                    width="1280"
+                    height="720"
+                    src="./share.webp?no-inline"
+                    alt="In a Google Meet call with example participants, the presenter’s laser follows South Asia’s line on an Our World in Data chart, circles its name and fades." /></picture
+                ><span class="expand" data-icon="Maximize2"></span>
+              </button>
+            </article>
+          </div>
+          <button class="playback demos"></button>
+        </section>
+      </div>
+      <div class="scenic mirrored">
+        <section id="guide">
+          <div class="instructions">
+            <h2>Stay in the <em>flow.</em></h2>
+            <p>
+              On Windows, bring a supported pen close to your tablet to draw over an app. Move your
+              mouse to click through the ink and keep working.
+            </p>
+            <p>
+              Using a mouse alone? Hold <kbd>Alt</kbd> to draw and release it to get back to your
+              app.
+            </p>
+          </div>
+          <div class="switching">
+            <button class="enlarge" aria-label="Enlarge pen and mouse demo">
+              <picture data-clip="flow"
                 ><source
                   media="(prefers-reduced-motion: reduce)"
-                  srcset="./highlight-still.webp?inline" />
+                  srcset="./flow-still.webp?inline" />
                 <img
                   decoding="async"
-                  width="640"
-                  height="360"
-                  src="./highlight.webp?inline"
-                  alt="Highlighting the question and writing the area of a triangle on a geometry slide." /></picture
-              ><span class="expand" data-icon="Maximize2"></span>
-            </button>
-          </article>
-          <article class="demo" data-demo="pen">
-            <div class="legend">
-              <span data-friend="pen"></span>
-              <div>
-                <h3>Sketch a connection</h3>
-                <p>Connect shapes as you talk through a plan.</p>
-              </div>
-            </div>
-            <button class="enlarge" aria-label="Enlarge Sketch a connection">
-              <picture data-clip="shapes"
-                ><source
+                  loading="lazy"
+                  width="1280"
+                  height="720"
+                  src="./flow.webp?no-inline"
+                  alt="In TensorFlow’s neural network playground, the pen circles 2 neurons and writes add 1? The toolbar hides when the mouse moves. The mouse adds a neuron and starts the training under the ink."
+              /></picture>
+              <span class="expand" data-icon="Maximize2"></span></button
+            ><button class="playback flow"></button>
+          </div>
+        </section>
+        <section id="contribute">
+          <div class="instructions">
+            <h2>DigiPen is <em>open source.</em></h2>
+            <p>
+              Help improve the tools you use to annotate your screen. Found a bug or have a feature
+              in mind? <a href="https://github.com/gargieesingh/digipen/issues">Open an issue</a> or
+              send a pull request with your changes.
+            </p>
+            <a
+              class="button"
+              href="https://github.com/gargieesingh/digipen"
+              target="_blank"
+              rel="noopener"
+              ><span data-icon="Github"></span>View on GitHub</a
+            >
+          </div>
+          <div class="switching">
+            <button class="enlarge" aria-label="Enlarge GitHub contribution demo">
+              <picture data-clip="contribute">
+                <source
                   media="(prefers-reduced-motion: reduce)"
-                  srcset="./shapes-still.webp?inline" />
+                  srcset="./contribute-still.webp?inline"
+                />
                 <img
                   decoding="async"
-                  width="640"
-                  height="360"
-                  src="./shapes.webp?inline"
-                  alt="Choosing shapes and connecting them with an arrow." /></picture
-              ><span class="expand" data-icon="Maximize2"></span>
+                  loading="lazy"
+                  width="960"
+                  height="600"
+                  src="./contribute.webp?no-inline"
+                  alt="Example contribution. From the DigiPen website, a contributor opens GitHub, requests a new pen color, then opens a pull request from a prepared branch."
+                />
+              </picture>
+              <span class="expand" data-icon="Maximize2"></span>
             </button>
-          </article>
-          <article class="demo" data-demo="laser">
-            <div class="legend">
-              <span data-friend="laser"></span>
-              <div>
-                <h3>Share your screen</h3>
-                <p>Trace a trend with the fading laser.</p>
-              </div>
-            </div>
-            <button class="enlarge" aria-label="Enlarge Share your screen">
-              <picture data-clip="laser"
-                ><source
-                  media="(prefers-reduced-motion: reduce)"
-                  srcset="./laser-still.webp?inline" />
-                <img
-                  decoding="async"
-                  width="640"
-                  height="360"
-                  src="./laser.webp?inline"
-                  alt="A laser pointer circles Thursday’s signups in a screen-sharing example." /></picture
-              ><span class="expand" data-icon="Maximize2"></span>
-            </button>
-          </article>
-        </div>
-        <button class="playback demos"></button>
-      </section>
-      <section id="guide">
-        <div class="instructions">
-          <h2>Stay in the <em>flow.</em></h2>
-          <p>
-            On Windows, bring a supported pen close to your tablet to draw over an app. Move your
-            mouse to click through the ink and keep working.
-          </p>
-          <p>
-            Using a mouse alone? Hold <kbd>Alt</kbd> to draw and release it to get back to your app.
-          </p>
-        </div>
-        <div class="switching">
-          <button class="enlarge" aria-label="Enlarge pen and mouse demo">
-            <picture data-clip="flow"
-              ><source media="(prefers-reduced-motion: reduce)" srcset="./flow-still.webp?inline" />
-              <img
-                decoding="async"
-                width="640"
-                height="360"
-                loading="lazy"
-                src="./flow.webp?no-inline"
-                alt="The mouse checks the first task. The stylus circles the next task from the tablet. The mouse checks that task through the ink."
-            /></picture>
-            <span class="expand" data-icon="Maximize2"></span></button
-          ><button class="playback flow"></button>
-        </div>
-      </section>
+            <button class="playback contribution"></button>
+          </div>
+        </section>
+      </div>
       <section id="faq">
         <div class="ask">
           <span data-friend="eraser"></span>
@@ -322,35 +332,6 @@
           </svg>
           Buy me a coffee
         </a>
-        <svg class="margin-art ink-loop" viewBox="0 0 350 295" fill="none" aria-hidden="true">
-          <path
-            pathLength="1"
-            d="M-20 262C58 290 192 196 132 139C79 87 72 234 199 193Q261 171 303 67M244 98L305 64 289 134"
-            stroke="#366cf6"
-            stroke-width="6"
-          />
-          <path
-            d="M148 23l5 26 23 12-26 4-12 23-5-25-22-12 25-4z"
-            fill="#ffdc43"
-            stroke="#222"
-            stroke-width="3"
-          />
-        </svg>
-        <svg class="margin-art ink-note" viewBox="0 0 350 295" fill="none" aria-hidden="true">
-          <path d="M68 125L48 104M88 113L79 84M45 147L17 133" stroke="#242320" stroke-width="4" />
-          <path
-            pathLength="1"
-            d="M368 84C282 76 202 105 162 159C134 198 154 231 183 216C228 191 182 99 100 168Q64 200 47 259"
-            stroke="#ef5244"
-            stroke-width="6"
-          />
-          <path
-            d="M268 198L276 224 304 231 279 241 272 266 260 243 236 236 260 225Z"
-            stroke="#242320"
-            stroke-width="3"
-            fill="#92e1bc"
-          />
-        </svg>
         <h2>
           Make your
           <em
