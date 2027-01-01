@@ -131,7 +131,7 @@ function scrollMotion() {
     },
     { margin: "0px 0px -4% 0px" },
   );
-  const stopInk = inView(".try svg, .ask svg, .margin-art, .finale h2 svg", (svg) => {
+  const stopInk = inView(".try svg, .ask svg, .finale h2 svg", (svg) => {
     const strokes = svg.querySelectorAll("path:not([fill]), path[fill=none]");
     if (strokes.length)
       animate(

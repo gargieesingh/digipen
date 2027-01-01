@@ -43,11 +43,17 @@ import symbols from "./toolbar.svg?raw";
 import credits from "../desktop/public/toolbar-icons.txt?raw";
 import dmLicense from "@fontsource-variable/dm-sans/LICENSE?raw";
 import caveatLicense from "@fontsource/caveat/LICENSE?raw";
+const sites = `Websites shown in the demos. DigiPen is not affiliated with them.
+"Transformer (deep learning)", Wikipedia contributors, CC BY-SA 4.0. Diagram by dvgodoy, github.com/dvgodoy/dl-visuals, CC BY 4.0. Drawn on for the demo.
+"Share of the population using the Internet", Our World in Data, CC BY 4.0. Drawn on for the demo.
+Google Meet is a trademark of Google LLC. The call is an illustration with made-up people. Icons: Material Symbols, Apache License 2.0. Font: Google Sans Flex, SIL Open Font License 1.1.
+Neural Network Playground, playground.tensorflow.org, Apache License 2.0.
+The System Design Primer by Donne Martin, github.com/donnemartin/system-design-primer, CC BY 4.0. Drawn on for the demo.`;
 const $ = (selector) => document.querySelector(selector);
 $("link[rel=icon]").href = logo;
 for (const img of document.querySelectorAll(".brand img")) img.src = logo;
 document.body.insertAdjacentHTML("afterbegin", symbols);
-$("#attribution pre").textContent = [credits, dmLicense, caveatLicense].join("\n\n");
+$("#attribution pre").textContent = [sites, credits, dmLicense, caveatLicense].join("\n\n");
 $("#credits").onclick = () => $("#attribution").showModal();
 function icon(node, size = 18) {
   if (typeof node === "string") {
