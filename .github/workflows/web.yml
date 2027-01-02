@@ -4,6 +4,7 @@ on:
     paths:
       [
         "apps/web/**",
+        "apps/desktop/package.json",
         "packages/ink-engine/**",
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
@@ -15,6 +16,7 @@ on:
     paths:
       [
         "apps/web/**",
+        "apps/desktop/package.json",
         "packages/ink-engine/**",
         "pnpm-lock.yaml",
         "pnpm-workspace.yaml",
@@ -36,19 +38,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @digipen/web...
-      - name: Resolve installer names from the published release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          files=$(gh release view v1.1.0 --json assets --jq '[.assets[].name] | @json')
-          echo "VITE_ASSETS=$files" >> "$GITHUB_ENV"
-          echo "$files"
       - run: pnpm --filter @digipen/web build
       - name: Exercise desktop and mobile playground offline
         run: |
           npm install --prefix "$RUNNER_TEMP/web" --ignore-scripts playwright-core@1.56.1
           cp apps/web/smoke.mjs "$RUNNER_TEMP/web/"
-          node "$RUNNER_TEMP/web/smoke.mjs" "$PWD/apps/web/dist/DigiPen.html" "$(which google-chrome)"
+          node "$RUNNER_TEMP/web/smoke.mjs" "$PWD/apps/web/dist/DigiPen.html" "$(which google-chrome)" "$(python3 .github/releases/version.py)"
       - uses: actions/upload-artifact@v4
         with:
           name: DigiPen-website

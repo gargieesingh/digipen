@@ -1,4 +1,5 @@
 import "./showcase.js";
+import { version } from "../desktop/package.json";
 import logo from "./digipen.png?inline";
 import desktop from "./coastal-trails.webp?inline";
 import {
@@ -74,16 +75,28 @@ for (const el of document.querySelectorAll("[data-icon]"))
     icon({ Maximize2, X, Github, Bug, Tag, Download, ArrowUpRight, RotateCcw }[el.dataset.icon]),
   );
 $("#linux").onclick = () => $("dialog").showModal();
-const files = JSON.parse(
-  import.meta.env.VITE_ASSETS ||
-    '["DigiPen_1.1.0_x64-setup.exe","DigiPen_1.1.0_amd64.deb","DigiPen-1.1.0-1.x86_64.rpm","DigiPen_1.1.0_amd64.AppImage"]',
-);
-for (const el of document.querySelectorAll("[data-file]")) {
-  const file = files.find((name) => name.endsWith("." + el.dataset.file));
-  if (!file) throw Error("Missing installer " + el.dataset.file);
-  el.href =
-    "https://github.com/gargieesingh/digipen/releases/download/v1.1.0/" + encodeURIComponent(file);
+const releases = "https://github.com/gargieesingh/digipen/releases/download/";
+function setDownloads(urls) {
+  const links = [...document.querySelectorAll("[data-file]")].map((el) => [
+    el,
+    urls.find((url) => url.startsWith(releases) && url.endsWith("." + el.dataset.file)),
+  ]);
+  // Switch every link together so a partial release never mixes versions.
+  if (links.every(([, url]) => url)) for (const [el, url] of links) el.href = url;
 }
+// Works offline. The published release below takes over when GitHub is reachable.
+setDownloads(
+  [
+    `DigiPen_${version}_x64-setup.exe`,
+    `DigiPen_${version}_amd64.deb`,
+    `DigiPen-${version}-1.x86_64.rpm`,
+    `DigiPen_${version}_amd64.AppImage`,
+  ].map((name) => releases + "v" + version + "/" + name),
+);
+fetch("https://api.github.com/repos/gargieesingh/digipen/releases/latest")
+  .then((response) => (response.ok ? response.json() : Promise.reject()))
+  .then(({ assets }) => setDownloads(assets.map((asset) => asset.browser_download_url)))
+  .catch(() => {}); // Keep the built-in links.
 
 $(".screen").src = desktop;
 const canvas = $("canvas");

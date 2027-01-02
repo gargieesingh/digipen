@@ -1,6 +1,8 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
+const version = process.argv[4];
+assert.match(version ?? "", /^\d+\.\d+\.\d+$/, "Pass the expected version");
 const browser = await chromium.launch({ executablePath: process.argv[3] });
 try {
   for (const width of [1440, 768, 390, 320]) {
@@ -15,7 +17,7 @@ try {
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("#linux").click();
-    assert.equal(await page.locator('[href*="/releases/download/v1.1.0/"]').count(), 4);
+    assert.equal(await page.locator(`[href*="/releases/download/v${version}/"]`).count(), 4);
     await page.keyboard.press("Escape");
     await page.locator(".try").click();
     await page.locator("canvas").scrollIntoViewIfNeeded();
@@ -132,6 +134,33 @@ try {
     await page.reload();
     await page.waitForFunction(() => scrollY === 0);
     assert.deepEqual(errors, []);
+    await page.close();
+  }
+
+  // A newly published release replaces the built-in links. Bad responses do not.
+  const base = "https://github.com/gargieesingh/digipen/releases/download/";
+  const names = ["a.exe", "a.deb", "a.rpm", "a.AppImage", "latest.json"];
+  const release = (urls) => ({
+    json: { assets: urls.map((browser_download_url) => ({ browser_download_url })) },
+  });
+  const live = names.map((name) => base + "v99.0.0/" + name);
+  for (const [response, expected] of [
+    [release(live), "v99.0.0"],
+    [release(live.slice(1)), "v" + version],
+    [release(live.map((url) => url.replace("github.com", "example.com"))), "v" + version],
+    [{ status: 403, json: { message: "rate limited" } }, "v" + version],
+  ]) {
+    const page = await browser.newPage();
+    await page.route("https://api.github.com/**", (route) =>
+      route.fulfill({ headers: { "access-control-allow-origin": "*" }, ...response }),
+    );
+    const settled = page.waitForEvent("requestfinished", (r) => r.url().includes("api.github.com"));
+    await page.goto(pathToFileURL(process.argv[2]).href);
+    await settled;
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    const links = await page.locator("[data-file]").evaluateAll((all) => all.map((a) => a.href));
+    assert.equal(links.length, 4);
+    for (const link of links) assert.ok(link.startsWith(base + expected + "/"), link);
     await page.close();
   }
 

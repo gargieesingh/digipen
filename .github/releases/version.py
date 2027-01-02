@@ -10,6 +10,7 @@ NATIVE = BASE / "src-tauri"
 MARKER = Path(".github/releases/stable.txt")
 CARGO = NATIVE / "Cargo.toml"
 LOCK = NATIVE / "Cargo.lock"
+README = Path("README.md")
 JSON_FILES = [BASE / "package.json", NATIVE / "tauri.conf.json"]
 
 
@@ -40,6 +41,12 @@ def bump(part):
             raise ValueError(f"Unexpected version field in {path}")
         path.write_text(text.replace(prefix + old + '"', prefix + new + '"', 1),
                         encoding="utf8", newline="\n")
+    # Direct installer links only. Other mentions of a version are history.
+    links = rf"(/releases/download/v){re.escape(old)}(/DigiPen[_-]){re.escape(old)}(?=[_-])"
+    text, count = re.subn(links, rf"\g<1>{new}\g<2>{new}", README.read_text(encoding="utf8"))
+    if not count:
+        raise ValueError("No installer links found in README.md")
+    README.write_text(text, encoding="utf8", newline="\n")
     MARKER.write_text(new + "\n", newline="\n")
     return version()
 
