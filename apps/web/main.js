@@ -76,13 +76,13 @@ for (const el of document.querySelectorAll("[data-icon]"))
 $("#linux").onclick = () => $("dialog").showModal();
 const files = JSON.parse(
   import.meta.env.VITE_ASSETS ||
-    '["DigiPen_1.0.0_x64-setup.exe","DigiPen_1.0.0_amd64.deb","DigiPen-1.0.0-1.x86_64.rpm","DigiPen_1.0.0_amd64.AppImage"]',
+    '["DigiPen_1.1.0_x64-setup.exe","DigiPen_1.1.0_amd64.deb","DigiPen-1.1.0-1.x86_64.rpm","DigiPen_1.1.0_amd64.AppImage"]',
 );
 for (const el of document.querySelectorAll("[data-file]")) {
   const file = files.find((name) => name.endsWith("." + el.dataset.file));
   if (!file) throw Error("Missing installer " + el.dataset.file);
   el.href =
-    "https://github.com/gargieesingh/digipen/releases/download/v1.0.0/" + encodeURIComponent(file);
+    "https://github.com/gargieesingh/digipen/releases/download/v1.1.0/" + encodeURIComponent(file);
 }
 
 $(".screen").src = desktop;

@@ -15,7 +15,7 @@ try {
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator("#linux").click();
-    assert.equal(await page.locator('[href*="/releases/download/v1.0.0/"]').count(), 4);
+    assert.equal(await page.locator('[href*="/releases/download/v1.1.0/"]').count(), 4);
     await page.keyboard.press("Escape");
     await page.locator(".try").click();
     await page.locator("canvas").scrollIntoViewIfNeeded();

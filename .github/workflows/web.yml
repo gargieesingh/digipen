@@ -40,7 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(gh release view v1.0.0 --json assets --jq '[.assets[].name] | @json')
+          files=$(gh release view v1.1.0 --json assets --jq '[.assets[].name] | @json')
           echo "VITE_ASSETS=$files" >> "$GITHUB_ENV"
           echo "$files"
       - run: pnpm --filter @digipen/web build
